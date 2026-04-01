@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
+import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/utils/supabase/server'
 
 export async function login(formData: FormData) {
@@ -18,7 +19,52 @@ export async function login(formData: FormData) {
   const { error } = await supabase.auth.signInWithPassword(data)
 
   if (error) {
-    return { error }
+    // Auto-provisioning check: If they used the .env credentials but the account doesn't exist yet
+    if (
+      (error.message.includes("Invalid login credentials") || error.message.includes("Email not confirmed")) &&
+      data.email === process.env.SETUP_ADMIN_EMAIL &&
+      data.password === process.env.SETUP_ADMIN_PASSWORD
+    ) {
+      
+      const supabaseAdmin = createSupabaseClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!
+      )
+
+      // 1. Create the user using Admin API
+      const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
+        email: data.email,
+        password: data.password,
+        email_confirm: true,
+        user_metadata: {
+          needs_password_change: true,
+          company_setup_completed: false,
+        }
+      })
+
+      if (authError && !authError.message.includes('already registered')) {
+        return { error: authError }
+      }
+
+      if (authData.user) {
+        // 2. Insert into profiles with 'super_admin' role
+        await supabaseAdmin
+          .from('profiles')
+          .insert({
+            id: authData.user.id,
+            role: 'super_admin',
+            full_name: 'Super Admin',
+          })
+        
+        // 3. Attempt to sign in again after creation
+        const { error: signInError } = await supabase.auth.signInWithPassword(data)
+        if (signInError) {
+          return { error: signInError }
+        }
+      }
+    } else {
+      return { error }
+    }
   }
 
   revalidatePath('/', 'layout')

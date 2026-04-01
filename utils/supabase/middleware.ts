@@ -37,16 +37,43 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (
-    !user &&
-    !request.nextUrl.pathname.startsWith('/login') &&
-    !request.nextUrl.pathname.startsWith('/auth') &&
-    !request.nextUrl.pathname.startsWith('/error')
-  ) {
-    // no user, potentially respond by redirecting the user to the login page
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    return NextResponse.redirect(url)
+  // if (!user) {
+  //   // allow public routes
+    if (
+!user &&
+      !request.nextUrl.pathname.startsWith('/login') &&
+      !request.nextUrl.pathname.startsWith('/auth') &&
+      !request.nextUrl.pathname.startsWith('/error')
+    ) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      return NextResponse.redirect(url)
+    // }
+  // } else {
+  //   // User is logged in
+  //   const needsPasswordChange = user.user_metadata?.needs_password_change === true
+  //   const setupCompleted = user.user_metadata?.company_setup_completed === true
+
+  //   // 1. Force password change if needed
+  //   if (needsPasswordChange && !request.nextUrl.pathname.startsWith('/login/change-password')) {
+  //     const url = request.nextUrl.clone()
+  //     url.pathname = '/login/change-password'
+  //     return NextResponse.redirect(url)
+  //   }
+
+  //   // 2. Force company setup if needed (and password is not needed)
+  //   if (!needsPasswordChange && !setupCompleted && !request.nextUrl.pathname.startsWith('/setup-company')) {
+  //     const url = request.nextUrl.clone()
+  //     url.pathname = '/setup-company'
+  //     return NextResponse.redirect(url)
+  //   }
+
+  //   // Optional: redirect to dashboard if setup is complete and they are on root
+  //   if (!needsPasswordChange && setupCompleted && request.nextUrl.pathname === '/') {
+  //     const url = request.nextUrl.clone()
+  //     url.pathname = '/dashboard'
+  //     return NextResponse.redirect(url)
+  //   }
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.

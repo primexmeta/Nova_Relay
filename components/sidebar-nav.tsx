@@ -1,199 +1,419 @@
-"use client"
+"use client";
 
-import Link from "next/link"
-import Image from "next/image"
-import { usePathname } from "next/navigation"
-import { useEffect, useState } from "react"
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, useRef, useCallback } from "react";
 import {
-    Users,
-    Mail,
-    FileText,
-    LogOut,
-    Settings,
-    LayoutDashboard,
-    Inbox,
-    Upload,
-    Link2,
-    TrendingUp,
-    ChevronRight,
-    MessagesSquare
-} from "lucide-react"
+  Users,
+  Mail,
+  FileText,
+  LogOut,
+  Settings,
+  LayoutDashboard,
+  Inbox,
+  Upload,
+  Link2,
+  TrendingUp,
+  ChevronDown,
+  MessagesSquare,
+  Search,
+  Bot,
+  MessageCircle,
+  Instagram,
+  Smartphone,
+  Code2,
+  Sparkles,
+} from "lucide-react";
 
 const emailLinks = [
-    { href: "/", label: "Contacts", icon: Users },
-    { href: "/campaigns", label: "Campaigns", icon: Mail },
-    { href: "/templates", label: "Templates", icon: FileText },
-    { href: "/audience", label: "Audience", icon: Upload },
-    { href: "/inbox", label: "Inbox", icon: Inbox },
-    { href: "/settings", label: "Settings", icon: Settings },
-]
+  { href: "/", label: "Contacts", icon: Users },
+  { href: "/campaigns", label: "Campaigns", icon: Mail },
+  { href: "/templates", label: "Templates", icon: FileText },
+  { href: "/audience", label: "Audience", icon: Upload },
+  { href: "/inbox", label: "Inbox", icon: Inbox },
+  { href: "/settings", label: "Settings", icon: Settings },
+];
 
 const whatsappLinks = [
-    { href: "/whatsapp", label: "Overview", icon: LayoutDashboard },
-    { href: "/whatsapp/campaigns", label: "Campaigns", icon: TrendingUp },
-    { href: "/whatsapp/connect", label: "Connect", icon: Link2 },
-    { href: "/whatsapp/audiences", label: "Audiences", icon: Users },
-    { href: "/whatsapp/groups", label: "Groups", icon: MessagesSquare },
-    { href: "/whatsapp/templates", label: "Templates", icon: FileText },
-    { href: "/whatsapp/settings", label: "Settings", icon: Settings },
-]
+  { href: "/whatsapp", label: "Overview", icon: LayoutDashboard },
+  { href: "/whatsapp/campaigns", label: "Campaigns", icon: TrendingUp },
+  { href: "/whatsapp/connect", label: "Connect", icon: Link2 },
+  { href: "/whatsapp/audiences", label: "Audiences", icon: Users },
+  { href: "/whatsapp/groups", label: "Groups", icon: MessagesSquare },
+  { href: "/whatsapp/templates", label: "Templates", icon: FileText },
+  { href: "/whatsapp/settings", label: "Settings", icon: Settings },
+];
+
+const instagramLinks = [
+  { href: "/instagram", label: "Overview", icon: LayoutDashboard },
+  { href: "/instagram/campaigns", label: "Campaigns", icon: TrendingUp },
+  // { href: "/instagram/connect", label: "Connect", icon: Link2 },
+  { href: "/instagram/audiences", label: "Audiences", icon: Users },
+  // { href: "/instagram/groups", label: "Groups", icon: MessagesSquare },
+  { href: "/instagram/templates", label: "Templates", icon: FileText },
+  { href: "/instagram/settings", label: "Settings", icon: Settings },
+];
+
+const smsLinks = [
+  { href: "/sms", label: "Overview", icon: LayoutDashboard },
+  { href: "/sms/campaigns", label: "Campaigns", icon: TrendingUp },
+  { href: "/sms/connect", label: "Connect", icon: Link2 },
+  { href: "/sms/audiences", label: "Audiences", icon: Users },
+  { href: "/sms/groups", label: "Groups", icon: MessagesSquare },
+  { href: "/sms/templates", label: "Templates", icon: FileText },
+  { href: "/sms/settings", label: "Settings", icon: Settings },
+];
+
+const toolsLinks = [
+  { href: "/leads-extractor", label: "Leads Extractor", icon: Search },
+];
 
 const whatsappApiLinks = [
-    { href: "/whatsapp-api/documentation", label: "API Docs", icon: FileText },
-    { href: "/whatsapp-api/settings", label: "API Settings", icon: Settings },
-]
+  { href: "/whatsapp-api/documentation", label: "API Docs", icon: FileText },
+  { href: "/whatsapp-api/settings", label: "API Settings", icon: Settings },
+];
+
+// Section config with icons and accent colors
+const sections = [
+  {
+    key: "email",
+    title: "Email",
+    icon: Mail,
+    links: emailLinks,
+    accent: "#1BA4E5",
+    pathPrefix: ["/", "/campaigns", "/templates", "/audience", "/inbox", "/settings"],
+  },
+  {
+    key: "whatsapp",
+    title: "WhatsApp",
+    icon: MessageCircle,
+    links: whatsappLinks,
+    accent: "#25D366",
+    pathPrefix: ["/whatsapp"],
+  },
+  {
+    key: "instagram",
+    title: "Instagram",
+    icon: Instagram,
+    links: instagramLinks,
+    accent: "#E1306C",
+    pathPrefix: ["/instagram"],
+  },
+  {
+    key: "sms",
+    title: "SMS",
+    icon: Smartphone,
+    links: smsLinks,
+    accent: "#8B5CF6",
+    pathPrefix: ["/sms"],
+  },
+  {
+    key: "api",
+    title: "API",
+    icon: Code2,
+    links: whatsappApiLinks,
+    accent: "#F59E0B",
+    pathPrefix: ["/whatsapp-api"],
+  },
+];
+
+// Detect which section should be open based on the current URL
+function detectSectionFromPath(pathname: string): string {
+  // Check specific sections first (longer prefixes first)
+  if (pathname.startsWith("/whatsapp-api")) return "api";
+  if (pathname.startsWith("/whatsapp")) return "whatsapp";
+  if (pathname.startsWith("/instagram")) return "instagram";
+  if (pathname.startsWith("/sms")) return "sms";
+  // Default to email for root-level pages
+  return "email";
+}
+
+// Animated collapsible section (extracted outside to avoid re-creating on every render)
+function NavSection({
+  sectionKey,
+  title,
+  icon: SectionIcon,
+  links,
+  accent,
+  isExpanded,
+  onToggle,
+  isActive,
+}: {
+  sectionKey: string;
+  title: string;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+  links: typeof emailLinks;
+  accent: string;
+  isExpanded: boolean;
+  onToggle: (key: string) => void;
+  isActive: (href: string) => boolean;
+}) {
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [contentHeight, setContentHeight] = useState(0);
+
+  useEffect(() => {
+    if (contentRef.current) {
+      setContentHeight(contentRef.current.scrollHeight);
+    }
+  }, [isExpanded, links]);
+
+  // Count active links in this section
+  const hasActiveLink = links.some((link) => isActive(link.href));
+
+  return (
+    <div className="sidebar-section">
+      {/* Section Header */}
+      <button
+        onClick={() => onToggle(sectionKey)}
+        className={`sidebar-section-btn ${isExpanded ? "sidebar-section-btn-expanded" : ""}`}
+        style={
+          {
+            "--section-accent": accent,
+          } as React.CSSProperties
+        }
+      >
+        <span className="sidebar-section-btn-left">
+          <span
+            className="sidebar-section-icon"
+            style={{
+              backgroundColor: isExpanded ? `${accent}18` : "transparent",
+              color: isExpanded ? accent : "var(--muted-fg)",
+            }}
+          >
+            <SectionIcon className="h-3.5 w-3.5" />
+          </span>
+          <span
+            className="sidebar-section-title"
+            style={{ color: isExpanded ? "var(--fg)" : "var(--muted-fg)" }}
+          >
+            {title}
+          </span>
+        </span>
+
+        <span className="sidebar-section-btn-right">
+          {/* Dot indicator when section has active link but is collapsed */}
+          {!isExpanded && hasActiveLink && (
+            <span
+              className="sidebar-active-dot"
+              style={{ backgroundColor: accent }}
+            />
+          )}
+          <ChevronDown
+            className="sidebar-chevron"
+            style={{
+              transform: isExpanded ? "rotate(0deg)" : "rotate(-90deg)",
+              color: isExpanded ? accent : "var(--muted-fg-light)",
+            }}
+          />
+        </span>
+      </button>
+
+      {/* Collapsible Links */}
+      <div
+        className="sidebar-links-wrapper"
+        style={{
+          height: isExpanded ? contentHeight : 0,
+          opacity: isExpanded ? 1 : 0,
+        }}
+      >
+        <div ref={contentRef} className="sidebar-links-inner">
+          {links.map((link) => {
+            const active = isActive(link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`sidebar-link ${active ? "sidebar-link-active" : ""}`}
+                style={
+                  active
+                    ? ({
+                        "--link-accent": accent,
+                      } as React.CSSProperties)
+                    : undefined
+                }
+              >
+                {active && (
+                  <span
+                    className="sidebar-link-indicator"
+                    style={{ backgroundColor: accent }}
+                  />
+                )}
+                <link.icon
+                  className="sidebar-link-icon"
+                  style={active ? { color: accent } : undefined}
+                />
+                <span className="sidebar-link-label">{link.label}</span>
+                {active && (
+                  <span
+                    className="sidebar-link-dot"
+                    style={{ backgroundColor: accent }}
+                  />
+                )}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function SidebarNav() {
-    const pathname = usePathname()
-    const [branding, setBranding] = useState<{
-        logo_url?: string;
-        company_name: string;
-    }>({
-        logo_url: '',
-        company_name: 'Marketing AI'
-    })
+  const pathname = usePathname();
 
-    // Fetch branding settings on mount
-    useEffect(() => {
-        const fetchBranding = async () => {
-            try {
-                const response = await fetch('/api/system-settings')
-                if (response.ok) {
-                    const data = await response.json()
-                    setBranding({
-                        logo_url: data.logo_url,
-                        company_name: data.company_name || 'Marketing AI'
-                    })
-                }
-            } catch (error) {
-                console.error('Failed to fetch branding:', error)
-            }
+  // Auto-detect section from URL, default to "email" for consistent initial render (SSR safe)
+  const [openSection, setOpenSection] = useState("email");
+
+  const [branding, setBranding] = useState<{
+    logo_url?: string;
+    company_name: string;
+  }>({
+    logo_url: "",
+    company_name: "Marketing AI",
+  });
+
+  // Update open section when URL changes
+  useEffect(() => {
+    const detected = detectSectionFromPath(pathname);
+    setOpenSection(detected);
+  }, [pathname]);
+
+  // Fetch branding settings on mount
+  useEffect(() => {
+    const fetchBranding = async () => {
+      try {
+        const response = await fetch("/api/system-settings");
+        if (response.ok) {
+          const data = await response.json();
+          setBranding({
+            logo_url: data.logo_url,
+            company_name: data.company_name || "Marketing AI",
+          });
         }
-        fetchBranding()
-    }, [])
+      } catch (error) {
+        console.error("Failed to fetch branding:", error);
+      }
+    };
+    fetchBranding();
+  }, []);
 
-    const handleLogout = async () => {
-        window.location.href = '/login'
-    }
+  const handleLogout = async () => {
+    window.location.href = "/login";
+  };
 
-    const isActive = (href: string) => {
-        if (href === "/whatsapp") return pathname === "/whatsapp"
-        if (href === "/") return pathname === "/"
-        return pathname === href || pathname.startsWith(href + "/")
-    }
+  const isActive = useCallback(
+    (href: string) => {
+      if (href === "/whatsapp") return pathname === "/whatsapp";
+      if (href === "/instagram") return pathname === "/instagram";
+      if (href === "/") return pathname === "/";
+      return pathname === href || pathname.startsWith(href + "/");
+    },
+    [pathname]
+  );
 
-    return (
-        <nav className="flex flex-col h-screen w-full border-r border-border/60 bg-white">
-            {/* Logo - Compact */}
-            <div className="h-14 flex items-center px-4 border-b border-border/60">
-                <Link href="/" className="flex items-center">
-                    {branding.logo_url ? (
-                        <Image
-                            src={branding.logo_url}
-                            alt={`${branding.company_name} Logo`}
-                            width={120}
-                            height={36}
-                            className="object-contain"
-                            priority
-                        />
-                    ) : (
-                        <Image
-                            src="/logo.svg"
-                            alt={`${branding.company_name} Logo`}
-                            width={120}
-                            height={36}
-                            className="object-contain"
-                            priority
-                        />
-                    )}
-                </Link>
-            </div>
+  // Toggle section — always keep one open (switch, don't close)
+  const toggleSection = useCallback((key: string) => {
+    setOpenSection(key);
+  }, []);
 
-            {/* Navigation - Compact spacing */}
-            <div className="flex-1 overflow-y-auto py-3 px-2 space-y-4">
-                {/* Email Section */}
-                <div className="space-y-0.5">
-                    <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                        Email
-                    </p>
-                    {emailLinks.map((link) => (
-                        <Link
-                            key={link.href}
-                            href={link.href}
-                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 ${isActive(link.href)
-                                ? "bg-primary/10 text-primary"
-                                : "text-foreground/65 hover:text-foreground hover:bg-gray-50"
-                                }`}
-                        >
-                            <link.icon className={`h-4 w-4 ${isActive(link.href) ? 'text-primary' : 'text-foreground/50'}`} />
-                            {link.label}
-                            {isActive(link.href) && <ChevronRight className="h-3 w-3 ml-auto text-primary/60" />}
-                        </Link>
-                    ))}
-                </div>
+  return (
+    <nav className="sidebar-root">
+      {/* Logo */}
+      <div className="sidebar-logo-area">
+        <Link href="/" className="sidebar-logo-link">
+          {branding.logo_url ? (
+            <Image
+              src={branding.logo_url}
+              alt={`${branding.company_name} Logo`}
+              width={120}
+              height={36}
+              className="object-contain"
+              priority
+            />
+          ) : (
+            <Image
+              src="/logo.svg"
+              alt={`${branding.company_name} Logo`}
+              width={120}
+              height={36}
+              className="object-contain"
+              priority
+            />
+          )}
+        </Link>
+      </div>
 
-                {/* WhatsApp Section */}
-                <div className="space-y-0.5">
-                    <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                        WhatsApp
-                    </p>
-                    {whatsappLinks.map((link) => (
-                        <Link
-                            key={link.href}
-                            href={link.href}
-                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 ${isActive(link.href)
-                                ? "bg-primary/10 text-primary"
-                                : "text-foreground/65 hover:text-foreground hover:bg-gray-50"
-                                }`}
-                        >
-                            <link.icon className={`h-4 w-4 ${isActive(link.href) ? 'text-primary' : 'text-foreground/50'}`} />
-                            {link.label}
-                            {isActive(link.href) && <ChevronRight className="h-3 w-3 ml-auto text-primary/60" />}
-                        </Link>
-                    ))}
-                </div>
+      {/* Navigation */}
+      <div className="sidebar-nav-scroll">
+        <div className="sidebar-nav-sections">
+          {sections.map((section) => (
+            <NavSection
+              key={section.key}
+              sectionKey={section.key}
+              title={section.title}
+              icon={section.icon}
+              links={section.links}
+              accent={section.accent}
+              isExpanded={openSection === section.key}
+              onToggle={toggleSection}
+              isActive={isActive}
+            />
+          ))}
+        </div>
 
-                {/* WhatsApp API Section */}
-                <div className="space-y-0.5">
-                    <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                        API
-                    </p>
-                    {whatsappApiLinks.map((link) => (
-                        <Link
-                            key={link.href}
-                            href={link.href}
-                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 ${isActive(link.href)
-                                ? "bg-primary/10 text-primary"
-                                : "text-foreground/65 hover:text-foreground hover:bg-gray-50"
-                                }`}
-                        >
-                            <link.icon className={`h-4 w-4 ${isActive(link.href) ? 'text-primary' : 'text-foreground/50'}`} />
-                            {link.label}
-                            {isActive(link.href) && <ChevronRight className="h-3 w-3 ml-auto text-primary/60" />}
-                        </Link>
-                    ))}
-                </div>
-            </div>
+        {/* Tools Quick Access */}
+        <div className="sidebar-tools-section">
+          <span className="sidebar-tools-label">Tools</span>
+          {toolsLinks.map((link) => {
+            const active = isActive(link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`sidebar-link ${active ? "sidebar-link-active" : ""}`}
+                style={
+                  active
+                    ? ({ "--link-accent": "#1BA4E5" } as React.CSSProperties)
+                    : undefined
+                }
+              >
+                {active && (
+                  <span
+                    className="sidebar-link-indicator"
+                    style={{ backgroundColor: "#1BA4E5" }}
+                  />
+                )}
+                <link.icon
+                  className="sidebar-link-icon"
+                  style={active ? { color: "#1BA4E5" } : undefined}
+                />
+                <span className="sidebar-link-label">{link.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
 
-            {/* User Section - Compact */}
-            <div className="p-3 border-t border-border/60">
-                <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">
-                    <div className="h-8 w-8 rounded-full bg-gradient-to-br from-primary to-[#5866D2] flex items-center justify-center">
-                        <span className="text-xs font-semibold text-white">AK</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                        <p className="text-[13px] font-medium text-foreground truncate">Aman Kumar</p>
-                        <p className="text-[11px] text-muted-foreground truncate">aman@primexmeta.com</p>
-                    </div>
-                    <button
-                        onClick={handleLogout}
-                        className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-gray-100 transition-all duration-150"
-                        aria-label="Log out"
-                    >
-                        <LogOut className="h-3.5 w-3.5" />
-                    </button>
-                </div>
-            </div>
-        </nav>
-    )
+      {/* User Section */}
+      <div className="sidebar-user-area">
+        <div className="sidebar-user-card">
+          <div className="sidebar-user-avatar">
+            <span>AK</span>
+          </div>
+          <div className="sidebar-user-info">
+            <p className="sidebar-user-name">Aman Kumar</p>
+            <p className="sidebar-user-email">aman@primexmeta.com</p>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="sidebar-logout-btn"
+            aria-label="Log out"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </nav>
+  );
 }
