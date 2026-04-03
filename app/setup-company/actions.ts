@@ -1,14 +1,15 @@
 "use server"
 
-import { createClient } from "@/utils/supabase/server"
+import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
+import { uploadBrandingFile } from "@/app/actions"
 
 export async function submitCompanySetup(formData: FormData) {
   const companyName = formData.get("companyName") as string
   const website = formData.get("website") as string
-  const logoUrl = formData.get("logoUrl") as string || "" // optional for now
-
+  const logoFile = formData.get("logoFile") as File | null
+  
   if (!companyName) {
     return { error: "Company name is required." }
   }
@@ -21,9 +22,20 @@ export async function submitCompanySetup(formData: FormData) {
     return { error: "You must be logged in to setup a company." }
   }
 
+  console.log("user details:", { user, authError })
+  // Upload logo if provided
+  let logoUrl = ""
+  if (logoFile && logoFile.size > 0) {
+    const uploadResult = await uploadBrandingFile(logoFile, 'logo')
+    if (uploadResult.error) {
+      return { error: "Failed to upload logo: " + uploadResult.error }
+    }
+    logoUrl = uploadResult.url || ""
+  }
+
   // Insert into companies table
   const { data: company, error: companyError } = await supabase
-    .from("companies")
+    .from("company_settings")
     .insert({
       name: companyName,
       website: website,
@@ -32,13 +44,14 @@ export async function submitCompanySetup(formData: FormData) {
     .select("id")
     .single()
 
+  console.log("Company insert result:", { company, companyError })
   if (companyError || !company) {
     return { error: "Failed to create company: " + (companyError?.message || "Unknown error") }
   }
 
   // Update profiles table with the new company_id
   const { error: profileError } = await supabase
-    .from("profiles")
+    .from("users_profile")
     .update({ company_id: company.id })
     .eq("id", user.id)
 
@@ -52,5 +65,5 @@ export async function submitCompanySetup(formData: FormData) {
   })
 
   revalidatePath("/", "layout")
-  redirect("/dashboard")
+  redirect("/")
 }

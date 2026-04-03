@@ -26,6 +26,9 @@ import {
   Sparkles,
 } from "lucide-react";
 
+interface SidebarNavProps {
+  user: any;
+}
 const emailLinks = [
   { href: "/", label: "Contacts", icon: Users },
   { href: "/campaigns", label: "Campaigns", icon: Mail },
@@ -67,6 +70,7 @@ const smsLinks = [
 
 const toolsLinks = [
   { href: "/leads-extractor", label: "Leads Extractor", icon: Search },
+  { href: "/staff", label: "Staff", icon: Users },
 ];
 
 const whatsappApiLinks = [
@@ -259,7 +263,7 @@ function NavSection({
   );
 }
 
-export function SidebarNav() {
+export function SidebarNav({ user }: SidebarNavProps) {
   const pathname = usePathname();
 
   // Auto-detect section from URL, default to "email" for consistent initial render (SSR safe)
@@ -273,30 +277,19 @@ export function SidebarNav() {
     company_name: "Marketing AI",
   });
 
+  // Initialize branding from passed `user` (prefer user's company logo/name)
+  useEffect(() => {
+    setBranding({
+      logo_url: user?.company_logo || "",
+      company_name: user?.company_name || "Marketing AI",
+    });
+  }, [user]);
+
   // Update open section when URL changes
   useEffect(() => {
     const detected = detectSectionFromPath(pathname);
     setOpenSection(detected);
   }, [pathname]);
-
-  // Fetch branding settings on mount
-  useEffect(() => {
-    const fetchBranding = async () => {
-      try {
-        const response = await fetch("/api/system-settings");
-        if (response.ok) {
-          const data = await response.json();
-          setBranding({
-            logo_url: data.logo_url,
-            company_name: data.company_name || "Marketing AI",
-          });
-        }
-      } catch (error) {
-        console.error("Failed to fetch branding:", error);
-      }
-    };
-    fetchBranding();
-  }, []);
 
   const handleLogout = async () => {
     window.location.href = "/login";
@@ -399,11 +392,11 @@ export function SidebarNav() {
       <div className="sidebar-user-area">
         <div className="sidebar-user-card">
           <div className="sidebar-user-avatar">
-            <span>AK</span>
+            <span>{user?.full_name ? user.full_name.charAt(0) : "U"}</span>
           </div>
           <div className="sidebar-user-info">
-            <p className="sidebar-user-name">Aman Kumar</p>
-            <p className="sidebar-user-email">aman@primexmeta.com</p>
+            <p className="sidebar-user-name">{user?.full_name || "Unknown User"}</p>
+            <p className="sidebar-user-email">{user?.email || "unknown@example.com"}</p>
           </div>
           <button
             onClick={handleLogout}

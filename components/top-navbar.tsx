@@ -31,7 +31,7 @@ const sectionTitles: Record<string, string> = {
   "system-settings": "System",
 }
 
-export function TopNavbar() {
+export function TopNavbar({ user }: { user?: any }) {
   const pathname = usePathname()
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -115,15 +115,15 @@ export function TopNavbar() {
             className="h-8 w-8 rounded-full bg-gradient-to-br from-[#5866D2] to-[#9534CF] flex items-center justify-center hover:ring-2 hover:ring-primary/20 transition-all duration-150"
             aria-label="Profile"
           >
-            <span className="text-xs font-semibold text-white">AK</span>
+            <span className="text-xs font-semibold text-white">{user?.full_name ? user.full_name.split(' ').map((n:string)=>n[0]).slice(0,2).join('') : (user?.email?.charAt(0) || 'U')}</span>
           </button>
 
           {/* Dropdown Menu */}
           {isProfileOpen && (
             <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-border overflow-hidden z-50">
               <div className="px-4 py-3 border-b border-border">
-                <p className="text-sm font-medium text-foreground">Aman Kumar</p>
-                <p className="text-xs text-muted-foreground">aman@primexmeta.com</p>
+                <p className="text-sm font-medium text-foreground">{user?.full_name || 'Unknown User'}</p>
+                <p className="text-xs text-muted-foreground">{user?.email || 'unknown@example.com'}</p>
               </div>
               <div className="py-1">
                 <Link

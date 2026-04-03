@@ -1,17 +1,56 @@
 "use client"
 
-import { useTransition } from "react"
+import { useTransition, useState } from "react"
 import { submitCompanySetup } from "./actions"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
-import { Loader2, Building, Image as ImageIcon, Link2 } from "lucide-react"
+import { Loader2, Building, Image as ImageIcon, Link2, X, Upload } from "lucide-react"
+import Image from "next/image"
 
 export default function SetupCompanyPage() {
   const [isPending, startTransition] = useTransition()
+  const [logoPreview, setLogoPreview] = useState<string>("")
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+
+  function handleLogoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (file) {
+      // Validate file type
+      const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml', 'image/webp']
+      if (!validTypes.includes(file.type)) {
+        toast.error('Invalid file type. Please upload PNG, JPG, SVG, or WebP images.')
+        return
+      }
+
+      // Validate file size (2MB max)
+      if (file.size > 2 * 1024 * 1024) {
+        toast.error('File size too large. Maximum size is 2MB.')
+        return
+      }
+
+      setLogoFile(file)
+      // Create preview URL
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setLogoPreview(reader.result as string)
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  function handleRemoveLogo() {
+    setLogoFile(null)
+    setLogoPreview("")
+  }
 
   async function handleSetup(formData: FormData) {
+    // Add logo file to form data if exists
+    if (logoFile) {
+      formData.set('logoFile', logoFile)
+    }
+
     startTransition(async () => {
       const { error } = await submitCompanySetup(formData)
       if (error) {
@@ -71,20 +110,48 @@ export default function SetupCompanyPage() {
                 />
               </div>
 
-              {/* In the future, this should be a file upload for logo_url */}
+              {/* Logo Upload */}
               <div className="space-y-2">
-                <Label htmlFor="logoUrl" className="text-sm font-medium flex items-center gap-2">
-                  <ImageIcon className="h-4 w-4 text-muted-foreground" />
-                  Company Logo URL (Optional)
+                <Label className="text-sm font-medium flex items-center gap-2">
+                  <Upload className="h-4 w-4 text-muted-foreground" />
+                  Company Logo (Optional)
                 </Label>
-                <Input
-                  id="logoUrl"
-                  name="logoUrl"
-                  type="url"
-                  placeholder="https://example.com/logo.png"
-                  disabled={isPending}
-                  className="h-11"
-                />
+                <div className="flex items-start gap-4">
+                  {logoPreview ? (
+                    <div className="relative w-32 h-20 border-2 rounded-lg overflow-hidden bg-white flex items-center justify-center p-2">
+                      <Image
+                        src={logoPreview}
+                        alt="Logo preview"
+                        fill
+                        className="object-contain"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleRemoveLogo}
+                        disabled={isPending}
+                        className="absolute top-1 right-1 h-6 w-6 rounded-full bg-destructive text-white flex items-center justify-center hover:bg-destructive/90 transition-colors"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="w-32 h-20 border-2 border-dashed rounded-lg flex items-center justify-center bg-muted/30">
+                      <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                  )}
+                  <div className="flex-1 space-y-2">
+                    <Input
+                      type="file"
+                      accept="image/png,image/jpeg,image/jpg,image/svg+xml,image/webp"
+                      onChange={handleLogoChange}
+                      disabled={isPending}
+                      className="cursor-pointer h-11"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      PNG, JPG, SVG, or WebP. Max 2MB.
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <Button

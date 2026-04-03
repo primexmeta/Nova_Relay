@@ -1,24 +1,28 @@
 import { SidebarNav } from "@/components/sidebar-nav";
 import { TopNavbar } from "@/components/top-navbar";
 import { SidebarProvider } from "@/components/sidebar-provider";
+import { getUser } from "@/lib/auth.actions";
 
-export default function DashboardLayout({
+export default async function DashboardLayout ({
     children,
 }: {
     children: React.ReactNode;
 }) {
+
+    const user = await getUser();
+    console.log("DashboardLayout user", user);
     return (
         <SidebarProvider>
             <div className="flex min-h-screen bg-[#F8F9FC]">
                 {/* Sidebar - Narrower, hidden on mobile */}
                 <aside className="fixed left-0 top-0 z-40 h-screen w-56 hidden lg:block shadow-sm">
-                    <SidebarNav />
+                    <SidebarNav user={user} />
                 </aside>
 
                 {/* Main content area */}
                 <div className="flex-1 lg:pl-56 flex flex-col min-h-screen w-full">
                     {/* Top navbar */}
-                    <TopNavbar />
+                    <TopNavbar user={user} />
 
                     {/* Page content - Responsive padding */}
                     <main className="flex-1 p-3 sm:p-5">
