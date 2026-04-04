@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, Save, Mail, Key } from "lucide-react";
 
 interface ProfileFormProps {
-    userEmail: string;
+    userEmail?: string;
     userName: string;
 }
 
