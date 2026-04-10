@@ -28,6 +28,7 @@ import {
 
 interface SidebarNavProps {
   user: any;
+  enabledSections?: Record<string, boolean> | null;
 }
 const emailLinks = [
   { href: "/", label: "Contacts", icon: Users },
@@ -263,8 +264,12 @@ function NavSection({
   );
 }
 
-export function SidebarNav({ user }: SidebarNavProps) {
+export function SidebarNav({ user, enabledSections: initialEnabledSections }: SidebarNavProps) {
   const pathname = usePathname();
+
+  const [enabledSections, setEnabledSections] = useState<Record<string, boolean> | null>(
+    typeof initialEnabledSections === 'undefined' ? null : initialEnabledSections
+  );
 
   // Auto-detect section from URL, default to "email" for consistent initial render (SSR safe)
   const [openSection, setOpenSection] = useState("email");
@@ -340,7 +345,10 @@ export function SidebarNav({ user }: SidebarNavProps) {
       {/* Navigation */}
       <div className="sidebar-nav-scroll">
         <div className="sidebar-nav-sections">
-          {sections.map((section) => (
+          {(enabledSections
+            ? sections.filter((s) => enabledSections[s.key] !== false)
+            : sections
+          ).map((section) => (
             <NavSection
               key={section.key}
               sectionKey={section.key}
