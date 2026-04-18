@@ -2,6 +2,7 @@
 export const dynamic = "force-dynamic";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { getSmsCampaignsWithStats } from "@/app/sms-actions";
 import {
   Send,
   CheckCircle2,
@@ -14,6 +15,14 @@ import {
 } from "lucide-react";
 
 export default async function SMSDashboard() {
+  const campaigns = await getSmsCampaignsWithStats();
+
+  const totalCampaigns = campaigns.length;
+  const totalSent = campaigns.reduce((sum, c) => sum + c.stats.sent, 0);
+  const totalDelivered = campaigns.reduce((sum, c) => sum + c.stats.delivered, 0);
+  const totalAudiences = new Set(campaigns.map(c => c.audience_id).filter(Boolean)).size;
+  const deliveryRate = totalSent > 0 ? ((totalDelivered / totalSent) * 100).toFixed(1) : '0';
+
   return (
     <div className="w-full space-y-8">
       {/* Page Header */}
@@ -49,30 +58,30 @@ export default async function SMSDashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
-            label: "Active Lists",
-            value: "42",
-            icon: Users,
+            label: "Campaigns",
+            value: String(totalCampaigns),
+            icon: TrendingUp,
             color: "text-violet-600",
             bg: "bg-violet-500/10",
           },
           {
             label: "Messages Sent",
-            value: "12,480",
+            value: totalSent.toLocaleString(),
             icon: Send,
             color: "text-blue-600",
             bg: "bg-blue-500/10",
           },
           {
             label: "Delivery Rate",
-            value: "98.2%",
+            value: `${deliveryRate}%`,
             icon: CheckCircle2,
             color: "text-emerald-600",
             bg: "bg-emerald-500/10",
           },
           {
-            label: "Engagement",
-            value: "24.6%",
-            icon: BarChart3,
+            label: "Audiences",
+            value: String(totalAudiences),
+            icon: Users,
             color: "text-amber-600",
             bg: "bg-amber-500/10",
           },

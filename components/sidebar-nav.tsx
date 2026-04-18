@@ -64,7 +64,6 @@ const smsLinks = [
   { href: "/sms/campaigns", label: "Campaigns", icon: TrendingUp },
   { href: "/sms/connect", label: "Connect", icon: Link2 },
   { href: "/sms/audiences", label: "Audiences", icon: Users },
-  { href: "/sms/groups", label: "Groups", icon: MessagesSquare },
   { href: "/sms/templates", label: "Templates", icon: FileText },
   { href: "/sms/settings", label: "Settings", icon: Settings },
 ];
