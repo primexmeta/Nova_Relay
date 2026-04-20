@@ -384,7 +384,7 @@ export function SidebarNav({
 
         {/* Tools Quick Access */}
         <div className="sidebar-tools-section">
-          <span className="sidebar-tools-label">Tools</span>
+          {/* <span className="sidebar-tools-label">Tools</span> */}
           {toolsLinks.map((link) => {
             const active = isActive(link.href);
             return (

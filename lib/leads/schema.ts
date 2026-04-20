@@ -11,6 +11,7 @@ export const insertLeadsTaskSchema = z.object({
   end_time: z.string().optional().nullable(),
   gap_interval: z.string().optional().nullable(),
   status: statusEnum.optional(),
+  ignore_previous_runs: z.boolean().optional(),
 });
 
 export type InsertLeadsTask = z.infer<typeof insertLeadsTaskSchema>;
