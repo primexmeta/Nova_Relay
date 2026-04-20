@@ -24,6 +24,7 @@ import {
   Smartphone,
   Code2,
   Sparkles,
+  ClipboardList,
 } from "lucide-react";
 
 interface SidebarNavProps {
@@ -36,6 +37,7 @@ const emailLinks = [
   { href: "/templates", label: "Templates", icon: FileText },
   { href: "/audience", label: "Audience", icon: Upload },
   { href: "/inbox", label: "Inbox", icon: Inbox },
+  { href: "/automation", label: "Automation", icon: Bot },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -46,6 +48,7 @@ const whatsappLinks = [
   { href: "/whatsapp/audiences", label: "Audiences", icon: Users },
   { href: "/whatsapp/groups", label: "Groups", icon: MessagesSquare },
   { href: "/whatsapp/templates", label: "Templates", icon: FileText },
+  { href: "/whatsapp/automation", label: "Automation", icon: Bot },
   { href: "/whatsapp/settings", label: "Settings", icon: Settings },
 ];
 
@@ -71,6 +74,13 @@ const smsLinks = [
 const toolsLinks = [
   { href: "/leads-extractor", label: "Leads Extractor", icon: Search },
   { href: "/staff", label: "Staff", icon: Users },
+];
+
+// System Logs — sub-links keyed by section so we can filter by enabledSections
+const systemLogLinks = [
+  { href: "/logs/whatsapp", label: "WhatsApp Logs", icon: MessageCircle, sectionKey: "whatsapp" },
+  { href: "/logs/email",    label: "Email Logs",    icon: Mail,          sectionKey: "email" },
+  { href: "/logs/sms",     label: "SMS Logs",      icon: Smartphone,    sectionKey: "sms" },
 ];
 
 const whatsappApiLinks = [
@@ -129,6 +139,7 @@ function detectSectionFromPath(pathname: string): string {
   if (pathname.startsWith("/whatsapp")) return "whatsapp";
   if (pathname.startsWith("/instagram")) return "instagram";
   if (pathname.startsWith("/sms")) return "sms";
+  if (pathname.startsWith("/logs")) return "logs";
   // Default to email for root-level pages
   return "email";
 }
@@ -360,6 +371,23 @@ export function SidebarNav({ user, enabledSections: initialEnabledSections }: Si
               isActive={isActive}
             />
           ))}
+        </div>
+
+        {/* Tools Quick Access */}
+        <div className="sidebar-tools-section">
+
+          <NavSection
+            sectionKey="logs"
+            title="System Logs"
+            icon={ClipboardList}
+            links={systemLogLinks.filter((l) =>
+              !enabledSections || enabledSections[l.sectionKey] !== false
+            )}
+            accent="#64748B"
+            isExpanded={openSection === "logs"}
+            onToggle={toggleSection}
+            isActive={isActive}
+          />
         </div>
 
         {/* Tools Quick Access */}
