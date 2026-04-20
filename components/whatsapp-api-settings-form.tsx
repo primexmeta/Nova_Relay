@@ -30,41 +30,41 @@ export function WhatsAppApiSettingsForm({ initialSettings }: WhatsAppApiSettings
         });
     };
 
-    const handleCopySecret = async () => {
-        if (!phoneSecret) {
-            toast.error("Please regenerate the secret first to copy it");
-            return;
-        }
-        try {
-            await navigator.clipboard.writeText(phoneSecret);
-            toast.success("Phone secret copied to clipboard!");
-        } catch (error) {
-            toast.error("Failed to copy to clipboard");
-        }
-    };
+    // const handleCopySecret = async () => {
+    //     if (!phoneSecret) {
+    //         toast.error("Please regenerate the secret first to copy it");
+    //         return;
+    //     }
+    //     try {
+    //         await navigator.clipboard.writeText(phoneSecret);
+    //         toast.success("Phone secret copied to clipboard!");
+    //     } catch (error) {
+    //         toast.error("Failed to copy to clipboard");
+    //     }
+    // };
 
-    const handleRegenerateSecret = async () => {
-        setIsRegenerating(true);
-        try {
-            const result = await regeneratePhoneSecret();
-            if (result.error) {
-                toast.error(result.error);
-            } else {
-                setPhoneSecret(result.secret || '');
-                toast.success(result.success || "Phone secret regenerated successfully!");
-            }
-        } catch (error) {
-            toast.error("Failed to regenerate phone secret");
-        } finally {
-            setIsRegenerating(false);
-        }
-    };
+    // const handleRegenerateSecret = async () => {
+    //     setIsRegenerating(true);
+    //     try {
+    //         const result = await regeneratePhoneSecret();
+    //         if (result.error) {
+    //             toast.error(result.error);
+    //         } else {
+    //             setPhoneSecret(result.secret || '');
+    //             toast.success(result.success || "Phone secret regenerated successfully!");
+    //         }
+    //     } catch (error) {
+    //         toast.error("Failed to regenerate phone secret");
+    //     } finally {
+    //         setIsRegenerating(false);
+    //     }
+    // };
 
     return (
         <form action={handleSubmit} className="space-y-6">
             <div className="space-y-4">
                 {/* Phone Secret Section */}
-                <div className="p-5 bg-gradient-to-br from-[#F8F9FC] to-white rounded-xl border-2 border-primary/20">
+                {/* <div className="p-5 bg-gradient-to-br from-[#F8F9FC] to-white rounded-xl border-2 border-primary/20">
                     <div className="space-y-4">
                         <div className="flex items-center gap-3">
                             <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center">
@@ -119,7 +119,7 @@ export function WhatsAppApiSettingsForm({ initialSettings }: WhatsAppApiSettings
                             </Button>
                         </div>
                     </div>
-                </div>
+                </div> */}
 
                 {/* Info Box */}
                 <div className="p-4 bg-muted/50 rounded-lg border border-border">

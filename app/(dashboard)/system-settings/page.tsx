@@ -1,9 +1,11 @@
 import { getSystemSettings, saveSystemSettings, uploadBrandingFile, deleteBrandingFile } from "@/app/actions";
+import { getWhatsAppApiSettings } from "@/app/whatsapp-actions";
 import { SystemSettingsForm } from "@/components/system-settings-form";
 import { Settings } from "lucide-react";
 
 export default async function SystemSettingsPage() {
     const settings = await getSystemSettings();
+    const whatsapp = await getWhatsAppApiSettings();
 
     // Wrapper for upload action that's compatible with client component
     const uploadActionWrapper = async (file: File, type: 'logo' | 'favicon') => {
@@ -46,6 +48,7 @@ export default async function SystemSettingsPage() {
                         saveAction={saveSystemSettings}
                         uploadAction={uploadActionWrapper}
                         deleteAction={deleteActionWrapper}
+                        whatsappSettings={whatsapp}
                     />
                 </div>
             </div>

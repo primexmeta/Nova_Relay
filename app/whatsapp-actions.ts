@@ -769,6 +769,7 @@ export type WhatsAppApiSettings = {
     break_max_minutes: number
     cooldown_min_seconds: number
     cooldown_max_seconds: number
+    phone_number: string
     phone_secret: string
     created_at: string
     updated_at: string
@@ -915,6 +916,7 @@ export async function getWhatsAppApiSettings(): Promise<WhatsAppApiSettings> {
                 break_max_minutes: 60,
                 cooldown_min_seconds: 2,
                 cooldown_max_seconds: 5,
+                phone_number: '',
                 phone_secret: '',
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString()
@@ -930,6 +932,7 @@ export async function getWhatsAppApiSettings(): Promise<WhatsAppApiSettings> {
                 break_max_minutes: 60,
                 cooldown_min_seconds: 2,
                 cooldown_max_seconds: 5,
+                phone_number: '',
                 phone_secret: '',
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString()
@@ -1033,8 +1036,13 @@ export async function saveWhatsAppApiSettings(formData: FormData) {
 /**
  * Regenerates the phone secret for WhatsApp API settings
  */
-export async function regeneratePhoneSecret() {
+export async function regeneratePhoneSecret(phoneNumber?: string) {
     const supabase = createSupabaseAdminClient()
+    
+    // Validate phone number
+    if (!phoneNumber || phoneNumber.trim() === '') {
+        return { error: 'Phone number is required to generate a phone secret' }
+    }
     
     // Generate a new random secret (32 characters)
     const newSecret = Array.from({ length: 32 }, () => 
@@ -1084,6 +1092,63 @@ export async function regeneratePhoneSecret() {
     
     revalidatePath('/whatsapp-api/settings')
     return { success: 'Phone secret regenerated successfully!', secret: newSecret }
+}
+
+/**
+ * Saves phone number to WhatsApp API settings
+ */
+export async function savePhoneNumber(phoneNumber: string) {
+    const supabase = createSupabaseAdminClient()
+    
+    // Validate phone number
+    if (!phoneNumber || phoneNumber.trim() === '') {
+        return { error: 'Phone number is required' }
+    }
+    
+    // Check if settings exist
+    const { data: existingSettings } = await supabase
+        .from('whatsapp_api_settings')
+        .select('id')
+        .limit(1)
+        .single()
+    
+    let error
+    if (existingSettings) {
+        // Update existing settings
+        const { error: updateError } = await supabase
+            .from('whatsapp_api_settings')
+            .update({ 
+                phone_number: phoneNumber,
+                updated_at: new Date().toISOString() 
+            })
+            .eq('id', existingSettings.id)
+        
+        error = updateError
+    } else {
+        // Insert new settings with phone number
+        const { error: insertError } = await supabase
+            .from('whatsapp_api_settings')
+            .insert({ 
+                phone_number: phoneNumber,
+                message_count: 100,
+                time_frame_minutes: 60,
+                break_min_minutes: 30,
+                break_max_minutes: 60,
+                cooldown_min_seconds: 2,
+                cooldown_max_seconds: 5,
+                phone_secret: ''
+            })
+        
+        error = insertError
+    }
+    
+    if (error) {
+        return { error: `Failed to save phone number: ${error.message}` }
+    }
+    
+    revalidatePath('/settings')
+    revalidatePath('/whatsapp-api/settings')
+    return { success: 'Phone number saved successfully!' }
 }
 
 /**
