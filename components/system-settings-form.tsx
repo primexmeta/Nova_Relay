@@ -43,7 +43,6 @@ export function SystemSettingsForm({
   deleteAction,
   whatsappSettings,
 }: SystemSettingsFormProps) {
-    console.log("phone_ secret in form:", whatsappSettings.phone_secret);
   const [isPending, startTransition] = useTransition();
   const [isUploading, setIsUploading] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);

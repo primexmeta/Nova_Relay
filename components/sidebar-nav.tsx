@@ -74,8 +74,7 @@ const toolsLinks = [
 ];
 
 const whatsappApiLinks = [
-  { href: "/whatsapp-api/documentation", label: "API Docs", icon: FileText },
-  { href: "/whatsapp-api/settings", label: "API Settings", icon: Settings },
+  { href: "/whatsapp-api/documentation", label: "WhatsApp", icon: FileText },
 ];
 
 // Section config with icons and accent colors
@@ -86,7 +85,14 @@ const sections = [
     icon: Mail,
     links: emailLinks,
     accent: "#1BA4E5",
-    pathPrefix: ["/", "/campaigns", "/templates", "/audience", "/inbox", "/settings"],
+    pathPrefix: [
+      "/",
+      "/campaigns",
+      "/templates",
+      "/audience",
+      "/inbox",
+      "/settings",
+    ],
   },
   {
     key: "whatsapp",
@@ -146,7 +152,10 @@ function NavSection({
 }: {
   sectionKey: string;
   title: string;
-  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
+  icon: React.ComponentType<{
+    className?: string;
+    style?: React.CSSProperties;
+  }>;
   links: typeof emailLinks;
   accent: string;
   isExpanded: boolean;
@@ -263,11 +272,19 @@ function NavSection({
   );
 }
 
-export function SidebarNav({ user, enabledSections: initialEnabledSections }: SidebarNavProps) {
+export function SidebarNav({
+  user,
+  enabledSections: initialEnabledSections,
+}: SidebarNavProps) {
   const pathname = usePathname();
 
-  const [enabledSections, setEnabledSections] = useState<Record<string, boolean> | null>(
-    typeof initialEnabledSections === 'undefined' ? null : initialEnabledSections
+  const [enabledSections, setEnabledSections] = useState<Record<
+    string,
+    boolean
+  > | null>(
+    typeof initialEnabledSections === "undefined"
+      ? null
+      : initialEnabledSections,
   );
 
   // Auto-detect section from URL, default to "email" for consistent initial render (SSR safe)
@@ -301,12 +318,15 @@ export function SidebarNav({ user, enabledSections: initialEnabledSections }: Si
 
   const isActive = useCallback(
     (href: string) => {
+      if (href === "/whatsapp-api/documentation") {
+        return pathname.startsWith("/whatsapp-api");
+      }
       if (href === "/whatsapp") return pathname === "/whatsapp";
       if (href === "/instagram") return pathname === "/instagram";
       if (href === "/") return pathname === "/";
       return pathname === href || pathname.startsWith(href + "/");
     },
-    [pathname]
+    [pathname],
   );
 
   // Toggle section — always keep one open (switch, don't close)
@@ -402,8 +422,12 @@ export function SidebarNav({ user, enabledSections: initialEnabledSections }: Si
             <span>{user?.full_name ? user.full_name.charAt(0) : "U"}</span>
           </div>
           <div className="sidebar-user-info">
-            <p className="sidebar-user-name">{user?.full_name || "Unknown User"}</p>
-            <p className="sidebar-user-email">{user?.email || "unknown@example.com"}</p>
+            <p className="sidebar-user-name">
+              {user?.full_name || "Unknown User"}
+            </p>
+            <p className="sidebar-user-email">
+              {user?.email || "unknown@example.com"}
+            </p>
           </div>
           <button
             onClick={handleLogout}
