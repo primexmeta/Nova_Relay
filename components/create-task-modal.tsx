@@ -1,13 +1,28 @@
-"use client"
+"use client";
 
 import { useState } from "react";
-import { Plus, Loader2, Target, MessageSquare, Clock, CalendarDays, Zap } from "lucide-react";
+import {
+  Plus,
+  Loader2,
+  Target,
+  MessageSquare,
+  Clock,
+  CalendarDays,
+  Zap,
+} from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { insertLeadsTaskSchema } from "@/lib/leads/schema";
 import { addLeadsTask } from "@/lib/leads/leads.action";
 
@@ -25,14 +40,15 @@ export function CreateTaskModal() {
       end_time: "",
       gap_interval: "24 hours",
       status: "active",
-    }
+      ignore_previous_runs: false,
+    },
   });
 
   const onSubmit = async (values: any) => {
     setIsSubmitting(true);
     // clean empty end time string to null to insert cleanly into postgres
     if (values.end_time === "") values.end_time = null;
-    
+
     const result = await addLeadsTask(values);
     setIsSubmitting(false);
 
@@ -63,14 +79,17 @@ export function CreateTaskModal() {
             Configure your automated extraction and messaging task here.
           </DialogDescription>
         </DialogHeader>
-        
-        <form onSubmit={form.handleSubmit(onSubmit)} className="px-6 py-5 space-y-5">
+
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="px-6 py-5 space-y-5"
+        >
           <div className="space-y-1.5">
             <label className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
               <Target className="w-4 h-4 text-slate-400" />
               Target Platform
             </label>
-            <select 
+            <select
               {...form.register("audience_type")}
               className="w-full border border-slate-200 bg-slate-50/50 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary focus:bg-white outline-none transition-all"
             >
@@ -80,7 +99,9 @@ export function CreateTaskModal() {
               <option value="email">Email</option>
             </select>
             {form.formState.errors.audience_type && (
-              <p className="text-xs text-red-500 mt-1">{form.formState.errors.audience_type.message}</p>
+              <p className="text-xs text-red-500 mt-1">
+                {form.formState.errors.audience_type.message}
+              </p>
             )}
           </div>
 
@@ -89,13 +110,15 @@ export function CreateTaskModal() {
               <MessageSquare className="w-4 h-4 text-slate-400" />
               Extraction Prompt
             </label>
-            <textarea 
+            <textarea
               {...form.register("prompt")}
               placeholder="e.g. Find real estate agents in Miami..."
               className="w-full border border-slate-200 bg-slate-50/50 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary focus:bg-white outline-none min-h-[90px] resize-none transition-all placeholder:text-slate-400"
             />
             {form.formState.errors.prompt && (
-              <p className="text-xs text-red-500 mt-1">{form.formState.errors.prompt.message}</p>
+              <p className="text-xs text-red-500 mt-1">
+                {form.formState.errors.prompt.message}
+              </p>
             )}
           </div>
 
@@ -105,57 +128,88 @@ export function CreateTaskModal() {
                 <CalendarDays className="w-4 h-4 text-slate-400" />
                 Start Time
               </label>
-              <input 
-                type="datetime-local" 
+              <input
+                type="datetime-local"
                 {...form.register("start_time")}
                 className="w-full border border-slate-200 bg-slate-50/50 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary focus:bg-white outline-none transition-all text-slate-700"
               />
               {form.formState.errors.start_time && (
-                <p className="text-xs text-red-500 mt-1">{form.formState.errors.start_time.message}</p>
+                <p className="text-xs text-red-500 mt-1">
+                  {form.formState.errors.start_time.message}
+                </p>
               )}
             </div>
-            
+
             <div className="space-y-1.5">
               <label className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
                 <CalendarDays className="w-4 h-4 text-slate-400" />
-                End Time <span className="text-xs text-slate-400 font-normal">(Optional)</span>
+                End Time{" "}
+                <span className="text-xs text-slate-400 font-normal">
+                  (Optional)
+                </span>
               </label>
-              <input 
-                type="datetime-local" 
+              <input
+                type="datetime-local"
                 {...form.register("end_time")}
                 className="w-full border border-slate-200 bg-slate-50/50 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary focus:bg-white outline-none transition-all text-slate-700"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
               <label className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-slate-400" />
                 Gap Interval
               </label>
-              <input 
-                type="text" 
+              <input
+                type="text"
                 placeholder="e.g. 24 hours, 30 minutes..."
                 {...form.register("gap_interval")}
                 className="w-full border border-slate-200 bg-slate-50/50 rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary focus:bg-white outline-none transition-all text-slate-700 placeholder:text-slate-400"
               />
               {form.formState.errors.gap_interval && (
-                <p className="text-xs text-red-500 mt-1">{form.formState.errors.gap_interval.message}</p>
+                <p className="text-xs text-red-500 mt-1">
+                  {form.formState.errors.gap_interval.message}
+                </p>
               )}
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-semibold text-slate-700 mb-2 block">
+                Optional
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer group">
+                <input
+                  type="checkbox"
+                  {...form.register("ignore_previous_runs")}
+                  className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-2 focus:ring-primary/20 focus:ring-offset-0 cursor-pointer"
+                />
+                <span className="text-sm text-slate-600 group-hover:text-slate-900 transition-colors">
+                  Ignore Previous Runs
+                </span>
+              </label>
+              {form.formState.errors.ignore_previous_runs && (
+                <p className="text-xs text-red-500 mt-1">
+                  {form.formState.errors.ignore_previous_runs.message}
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="pt-2">
-            <button 
-              type="submit" 
+            <button
+              type="submit"
               disabled={isSubmitting}
               className="w-full bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-lg px-4 py-2.5 flex items-center justify-center gap-2 transition-colors shadow-sm"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> 
+                  <Loader2 className="w-4 h-4 animate-spin" />
                   Generating Task...
                 </>
-              ) : "Launch Task"}
+              ) : (
+                "Launch Task"
+              )}
             </button>
           </div>
         </form>

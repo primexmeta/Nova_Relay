@@ -100,13 +100,13 @@ export function TopNavbar({ user }: { user?: any }) {
       {/* Right side - Actions */}
       <div className="flex items-center gap-2">
         {/* System Settings Button */}
-        <Link
+        {/* <Link
           href="/system-settings"
           className="h-8 w-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/5 transition-all duration-150"
           aria-label="System Settings"
         >
           <Settings className="h-4 w-4" />
-        </Link>
+        </Link> */}
 
         {/* Profile Dropdown */}
         <div className="relative" ref={dropdownRef}>
@@ -140,7 +140,7 @@ export function TopNavbar({ user }: { user?: any }) {
                   onClick={() => setIsProfileOpen(false)}
                 >
                   <Settings className="h-4 w-4 text-muted-foreground" />
-                  System Settings
+                  Company Settings
                 </Link>
               </div>
               <div className="border-t border-border py-1">
