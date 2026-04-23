@@ -56,8 +56,8 @@ export async function getEmailSendingLog(page = 1, pageSize = 50) {
         .from("email_sending_log")
         .select(
             `id, status, sent_at, error_message, created_at,
-             campaign:campaign_id(id, name),
-             contact:contact_id(id, email, name)`,
+             campaign:campaign_id(id, subject),
+             contact:contact_id(id, email, company_name)`,
             { count: "exact" }
         )
         .order("created_at", { ascending: false })
@@ -95,7 +95,7 @@ export async function getSmsSendingLog(page = 1, pageSize = 50) {
         .select(
             `id, status, sent_at, delivered_at, error_message, message_sid, created_at,
              campaign:campaign_id(id, name),
-             contact:contact_id(id, phone_number, name)`,
+             contact:contact_id(id, phone_number, company_name)`,
             { count: "exact" }
         )
         .order("created_at", { ascending: false })

@@ -17,7 +17,7 @@ const columns: LogColumn[] = [
             if (!c) return <span className="text-muted-foreground/40">—</span>;
             return (
                 <div className="flex flex-col leading-tight">
-                    <span className="font-medium text-foreground text-xs">{c.name ?? "—"}</span>
+                    <span className="font-medium text-foreground text-xs">{c.company_name ?? "—"}</span>
                     <span className="text-xs text-muted-foreground">{c.phone_number ?? ""}</span>
                 </div>
             );
