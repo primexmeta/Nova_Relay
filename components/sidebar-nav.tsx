@@ -32,13 +32,13 @@ interface SidebarNavProps {
   enabledSections?: Record<string, boolean> | null;
 }
 const emailLinks = [
-  { href: "/", label: "Contacts", icon: Users },
-  { href: "/campaigns", label: "Campaigns", icon: Mail },
-  { href: "/templates", label: "Templates", icon: FileText },
-  { href: "/audience", label: "Audience", icon: Upload },
-  { href: "/inbox", label: "Inbox", icon: Inbox },
-  { href: "/automation", label: "Automation", icon: Bot },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/email/contacts", label: "Contacts", icon: Users },
+  { href: "/email/campaigns", label: "Campaigns", icon: Mail },
+  { href: "/email/templates", label: "Templates", icon: FileText },
+  { href: "/email/audience", label: "Audience", icon: Upload },
+  { href: "/email/inbox", label: "Inbox", icon: Inbox },
+  { href: "/email/automation", label: "Automation", icon: Bot },
+  { href: "/email/settings", label: "Settings", icon: Settings },
 ];
 
 const whatsappLinks = [

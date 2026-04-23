@@ -17,19 +17,7 @@ export async function proxy(request: NextRequest) {
   };
 
   const featureRoutes = {
-    email: [
-      "/",
-      "/contacts",
-      "/audience",
-      "/campaigns",
-      "/inbox",
-      "/settings",
-      "/templates",
-      "/profile",
-      "/staff",
-      "/system-settings",
-      "/leads-extractor",
-    ],
+    email: ["/email"],
     whatsapp: ["/whatsapp"],
     instagram: ["/instagram"],
     sms: ["/sms"],
