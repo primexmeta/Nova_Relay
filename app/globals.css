@@ -281,6 +281,17 @@
   align-items: center;
 }
 
+.sidebar-compact-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #1BA4E5;
+  background: #eaf5ff;
+}
+
 /* Scrollable Nav */
 .sidebar-nav-scroll {
   flex: 1;
@@ -594,5 +605,46 @@
 
 .sidebar-nav-scroll:hover::-webkit-scrollbar-thumb {
   background: #E5E7EB;
+}
+
+/* Compact sidebar mode for inboxx route */
+.sidebar-root-compact .sidebar-logo-area {
+  justify-content: space-between;
+  padding: 0 6px;
+}
+
+.sidebar-root-compact .sidebar-section-btn {
+  justify-content: center;
+  padding: 7px 6px;
+}
+
+.sidebar-root-compact .sidebar-section-btn-left {
+  justify-content: center;
+}
+
+.sidebar-root-compact .sidebar-section-title,
+.sidebar-root-compact .sidebar-section-btn-right,
+.sidebar-root-compact .sidebar-link-label,
+.sidebar-root-compact .sidebar-link-dot,
+.sidebar-root-compact .sidebar-link-indicator,
+.sidebar-root-compact .sidebar-tools-label,
+.sidebar-root-compact .sidebar-user-info,
+.sidebar-root-compact .sidebar-logout-btn {
+  display: none;
+}
+
+.sidebar-root-compact .sidebar-link {
+  margin-left: 0;
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.sidebar-root-compact .sidebar-tools-section {
+  align-items: center;
+}
+
+.sidebar-root-compact .sidebar-user-card {
+  justify-content: center;
+  padding: 4px;
 }
 

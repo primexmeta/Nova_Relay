@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronRight, Settings, User, LogOut, Menu } from "lucide-react"
+import { ChevronRight, Settings, User, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { useState, useRef, useEffect } from "react"
@@ -31,7 +31,17 @@ const sectionTitles: Record<string, string> = {
   "system-settings": "System",
 }
 
-export function TopNavbar({ user }: { user?: any }) {
+export function TopNavbar({
+  user,
+  canToggleCompact = false,
+  isCompact = false,
+  onCompactToggle,
+}: {
+  user?: any
+  canToggleCompact?: boolean
+  isCompact?: boolean
+  onCompactToggle?: () => void
+}) {
   const pathname = usePathname()
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -78,8 +88,8 @@ export function TopNavbar({ user }: { user?: any }) {
 
   return (
     <header className="h-12 border-b border-border/60 bg-white sticky top-0 z-30 flex items-center justify-between px-3 sm:px-5">
-      {/* Left side - Menu button + Breadcrumb */}
-      <div className="flex items-center gap-2">
+      {/* Left side - Menu button + Breadcrumb + Compact toggle */}
+      <div className="flex items-center gap-3">
         {/* Mobile menu toggle */}
         <button
           onClick={toggleSidebar}
@@ -95,10 +105,24 @@ export function TopNavbar({ user }: { user?: any }) {
           <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50 hidden sm:block" />
           <span className="text-[13px] font-semibold text-foreground">{pageTitle}</span>
         </div>
+
+        {/* Compact toggle - left side */}
+        {canToggleCompact && (
+          <button
+            type="button"
+            onClick={onCompactToggle}
+            className="hidden lg:flex h-8 w-8 rounded-md items-center justify-center text-muted-foreground hover:text-foreground hover:bg-gray-100 transition-all"
+            aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+            title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {isCompact ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+          </button>
+        )}
       </div>
 
       {/* Right side - Actions */}
       <div className="flex items-center gap-2">
+
         {/* System Settings Button */}
         {/* <Link
           href="/system-settings"

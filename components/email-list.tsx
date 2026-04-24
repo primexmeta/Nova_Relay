@@ -301,7 +301,7 @@ export default function EmailList() {
         {filteredEmails.map((email) => (
           <div
             key={email.id}
-            onClick={() => router.push(`/inboxx/${email.id}`)}
+            onClick={() => router.push(`/email/inboxx/${email.id}`)}
             className={`flex items-center group cursor-pointer border-b border-[#f0f0f0] transition-colors ${
               !email.read
                 ? "bg-[#f2f6fc] hover:shadow-[inset_0_-1px_0_#dadce0,inset_0_1px_0_#dadce0]"
