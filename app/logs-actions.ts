@@ -13,18 +13,18 @@ const supabase = createClient(
 export async function getWhatsAppSendingLog(page = 1, pageSize = 50) {
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
-
+ 
     const { data, error, count } = await supabase
         .from("whatsapp_sending_log")
         .select(
             `id, status, sent_at, delivered_at, read_at, error_message, message_id, created_at,
-             campaign:campaign_id(id, subject),
+             campaign:campaign_id(id, name),
              contact:contact_id(id, phone_number, name)`,
             { count: "exact" }
         )
         .order("created_at", { ascending: false })
         .range(from, to);
-
+ 
     if (error) throw new Error(error.message);
     return { rows: data ?? [], total: count ?? 0 };
 }
@@ -89,18 +89,18 @@ export async function getEmailAutomationLog(page = 1, pageSize = 50) {
 export async function getSmsSendingLog(page = 1, pageSize = 50) {
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
-
+ 
     const { data, error, count } = await supabase
         .from("sms_sending_log")
         .select(
             `id, status, sent_at, delivered_at, error_message, message_sid, created_at,
-             campaign:campaign_id(id, subject),
+             campaign:campaign_id(id, name),
              contact:contact_id(id, phone_number, company_name)`,
             { count: "exact" }
         )
         .order("created_at", { ascending: false })
         .range(from, to);
-
+ 
     if (error) throw new Error(error.message);
     return { rows: data ?? [], total: count ?? 0 };
 }
