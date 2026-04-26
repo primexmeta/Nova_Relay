@@ -18,7 +18,7 @@ export async function getWhatsAppSendingLog(page = 1, pageSize = 50) {
         .from("whatsapp_sending_log")
         .select(
             `id, status, sent_at, delivered_at, read_at, error_message, message_id, created_at,
-             campaign:campaign_id(id, name),
+             campaign:campaign_id(id, subject),
              contact:contact_id(id, phone_number, name)`,
             { count: "exact" }
         )
@@ -94,7 +94,7 @@ export async function getSmsSendingLog(page = 1, pageSize = 50) {
         .from("sms_sending_log")
         .select(
             `id, status, sent_at, delivered_at, error_message, message_sid, created_at,
-             campaign:campaign_id(id, name),
+             campaign:campaign_id(id, subject),
              contact:contact_id(id, phone_number, company_name)`,
             { count: "exact" }
         )

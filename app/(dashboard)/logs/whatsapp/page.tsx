@@ -24,7 +24,7 @@ const sendingColumns: LogColumn[] = [
             );
         },
     },
-    { key: "campaign", label: "Campaign", render: (_: any, row: any) => row.campaign?.name ?? <span className="text-muted-foreground/40">—</span> },
+    { key: "campaign", label: "Campaign", render: (_: any, row: any) => row.campaign?.subject ?? <span className="text-muted-foreground/40">—</span> },
     { key: "status", label: "Status", render: (v: string) => <StatusBadge value={v} /> },
     { key: "sent_at", label: "Sent", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },
     { key: "delivered_at", label: "Delivered", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },

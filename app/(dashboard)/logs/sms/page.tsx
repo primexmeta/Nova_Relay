@@ -23,7 +23,7 @@ const columns: LogColumn[] = [
             );
         },
     },
-    { key: "campaign", label: "Campaign", render: (_: any, row: any) => row.campaign?.name ?? <span className="text-muted-foreground/40">—</span> },
+    { key: "campaign", label: "Campaign", render: (_: any, row: any) => row.campaign?.subject ?? <span className="text-muted-foreground/40">—</span> },
     { key: "status", label: "Status", render: (v: string) => <StatusBadge value={v} /> },
     { key: "message_sid", label: "Twilio SID", render: (v: string | null) => v ? <span className="font-mono text-xs">{v}</span> : <span className="text-muted-foreground/40">—</span> },
     { key: "sent_at", label: "Sent", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },
