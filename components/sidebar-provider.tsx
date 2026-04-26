@@ -22,9 +22,11 @@ export function useSidebar() {
 
 interface SidebarProviderProps {
     children: ReactNode
+    user?: any
+    enabledSections?: Record<string, boolean> | null
 }
 
-export function SidebarProvider({ children }: SidebarProviderProps) {
+export function SidebarProvider({ children, user, enabledSections }: SidebarProviderProps) {
     const [isOpen, setIsOpen] = useState(false)
 
     const open = () => setIsOpen(true)
@@ -34,7 +36,7 @@ export function SidebarProvider({ children }: SidebarProviderProps) {
     return (
         <SidebarContext.Provider value={{ isOpen, open, close, toggle }}>
             {children}
-            <MobileSidebar isOpen={isOpen} onClose={close} />
+            <MobileSidebar isOpen={isOpen} onClose={close} user={user} enabledSections={enabledSections} />
         </SidebarContext.Provider>
     )
 }
