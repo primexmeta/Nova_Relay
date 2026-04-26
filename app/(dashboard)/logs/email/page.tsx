@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getFeatureFlags } from "@/app/actions/featureFlags";
 import { getEmailSendingLog, getEmailAutomationLog } from "@/app/logs-actions";
 import { LogTable, LogColumn, StatusBadge, formatTs } from "@/components/log-table";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Mail, Send, Bot } from "lucide-react";
 
 const PAGE_SIZE = 50;
@@ -18,13 +18,13 @@ const sendingColumns: LogColumn[] = [
             if (!c) return <span className="text-muted-foreground/40">—</span>;
             return (
                 <div className="flex flex-col leading-tight">
-                    <span className="font-medium text-foreground text-xs">{c.name ?? "—"}</span>
+                    <span className="font-medium text-foreground text-xs">{c.company_name ?? "—"}</span>
                     <span className="text-xs text-muted-foreground">{c.email ?? ""}</span>
                 </div>
             );
         },
     },
-    { key: "campaign", label: "Campaign", render: (_: any, row: any) => row.campaign?.name ?? <span className="text-muted-foreground/40">—</span> },
+    { key: "campaign", label: "Campaign", render: (_: any, row: any) => row.campaign?.subject ?? <span className="text-muted-foreground/40">—</span> },
     { key: "status", label: "Status", render: (v: string) => <StatusBadge value={v} /> },
     { key: "sent_at", label: "Sent", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },
     { key: "error_message", label: "Error", render: (v: string | null) => v ? <span className="text-xs text-red-500 max-w-[180px] truncate block" title={v}>{v}</span> : <span className="text-muted-foreground/40">—</span> },
@@ -72,45 +72,40 @@ export default async function EmailLogsPage({
                 </div>
             </div>
 
-            <Accordion type="multiple" defaultValue={["sending"]} className="space-y-3">
-                <AccordionItem value="sending" className="border border-border rounded-xl bg-white overflow-hidden">
-                    <AccordionTrigger className="px-5 py-3.5 hover:no-underline hover:bg-muted/30 [&[data-state=open]]:bg-muted/20">
-                        <div className="flex items-center gap-2.5">
-                            <div className="h-7 w-7 rounded-md bg-[#1BA4E5]/10 flex items-center justify-center">
-                                <Send className="h-3.5 w-3.5 text-[#1BA4E5]" />
-                            </div>
-                            <div className="text-left">
-                                <p className="text-sm font-semibold text-foreground">Message Sending Log</p>
-                                <p className="text-xs text-muted-foreground font-normal">{sending.total} records</p>
-                            </div>
-                        </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="px-5 pb-5 pt-1">
-                        <LogTable rows={sending.rows} columns={sendingColumns} total={sending.total}
-                            page={sp} pageSize={PAGE_SIZE} basePath={BASE} pageParam="sp"
-                            emptyMessage="No campaign emails sent yet." />
-                    </AccordionContent>
-                </AccordionItem>
+            <Tabs defaultValue="sending" className="w-full">
+                <TabsList className="w-full h-12 bg-muted/50 border border-border rounded-xl p-1 grid grid-cols-2 gap-1">
+                    <TabsTrigger value="sending" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-foreground h-full gap-2 text-sm font-medium transition-all">
+                        <Send className="h-3.5 w-3.5 text-[#1BA4E5]" />
+                        <span>Sending Log</span>
+                        <span className="ml-1 text-[10px] font-semibold bg-[#1BA4E5]/10 text-[#1BA4E5] rounded-full px-2 py-0.5">{sending.total}</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="automation" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-foreground h-full gap-2 text-sm font-medium transition-all">
+                        <Bot className="h-3.5 w-3.5 text-violet-600" />
+                        <span>Automation Log</span>
+                        <span className="ml-1 text-[10px] font-semibold bg-violet-100 text-violet-600 rounded-full px-2 py-0.5">{automation.total}</span>
+                    </TabsTrigger>
+                </TabsList>
 
-                <AccordionItem value="automation" className="border border-border rounded-xl bg-white overflow-hidden">
-                    <AccordionTrigger className="px-5 py-3.5 hover:no-underline hover:bg-muted/30 [&[data-state=open]]:bg-muted/20">
-                        <div className="flex items-center gap-2.5">
-                            <div className="h-7 w-7 rounded-md bg-violet-100 flex items-center justify-center">
-                                <Bot className="h-3.5 w-3.5 text-violet-600" />
-                            </div>
-                            <div className="text-left">
-                                <p className="text-sm font-semibold text-foreground">Automation Reply Log</p>
-                                <p className="text-xs text-muted-foreground font-normal">{automation.total} records</p>
-                            </div>
+                <TabsContent value="sending" className="mt-4">
+                    <div className="border border-border rounded-xl bg-white overflow-hidden">
+                        <div className="p-5">
+                            <LogTable rows={sending.rows} columns={sendingColumns} total={sending.total}
+                                page={sp} pageSize={PAGE_SIZE} basePath={BASE} pageParam="sp"
+                                emptyMessage="No campaign emails sent yet." />
                         </div>
-                    </AccordionTrigger>
-                    <AccordionContent className="px-5 pb-5 pt-1">
-                        <LogTable rows={automation.rows} columns={automationColumns} total={automation.total}
-                            page={ap} pageSize={PAGE_SIZE} basePath={BASE} pageParam="ap"
-                            emptyMessage="No automated email replies sent yet." />
-                    </AccordionContent>
-                </AccordionItem>
-            </Accordion>
+                    </div>
+                </TabsContent>
+
+                <TabsContent value="automation" className="mt-4">
+                    <div className="border border-border rounded-xl bg-white overflow-hidden">
+                        <div className="p-5">
+                            <LogTable rows={automation.rows} columns={automationColumns} total={automation.total}
+                                page={ap} pageSize={PAGE_SIZE} basePath={BASE} pageParam="ap"
+                                emptyMessage="No automated email replies sent yet." />
+                        </div>
+                    </div>
+                </TabsContent>
+            </Tabs>
         </div>
     );
 }

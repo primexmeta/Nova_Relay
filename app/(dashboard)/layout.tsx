@@ -1,6 +1,5 @@
-import { SidebarNav } from "@/components/sidebar-nav";
-import { TopNavbar } from "@/components/top-navbar";
 import { SidebarProvider } from "@/components/sidebar-provider";
+import { DashboardShell } from "@/components/dashboard-shell";
 import { getUser } from "@/lib/auth.actions";
 import { getFeatureFlags } from "../actions/featureFlags";
 
