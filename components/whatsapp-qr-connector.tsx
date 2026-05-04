@@ -40,9 +40,8 @@ export function WhatsAppQRConnector() {
         if (data.authenticated) {
           setStatus('ready');
           setMessage('Already connected');
-          setSseConnected(true);
-          return;
         }
+        // Always continue to connect SSE for live updates
       })
       .catch(err => console.error('Status check failed:', err));
 
