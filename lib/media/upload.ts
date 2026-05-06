@@ -2,8 +2,10 @@
 
 import { put } from '@vercel/blob';
 
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;  // 10 MB for non-video
+const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB for video
 const MAX_FILES_PER_UPLOAD = 5;
+
 const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
   'application/vnd.ms-excel',
@@ -16,6 +18,17 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/webp',
   'text/csv',
   'text/plain',
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+  'video/x-msvideo',
+]);
+
+const VIDEO_MIME_TYPES = new Set([
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+  'video/x-msvideo',
 ]);
 
 export type UploadedFile = {
@@ -36,12 +49,17 @@ function validateFile(file: File) {
     throw new Error('Empty files cannot be uploaded.');
   }
 
-  if (file.size > MAX_FILE_SIZE_BYTES) {
-    throw new Error(`File \"${file.name}\" exceeds the 10MB limit.`);
+  if (!ALLOWED_MIME_TYPES.has(file.type)) {
+    throw new Error(`File type not allowed for "${file.name}".`);
   }
 
-  if (!ALLOWED_MIME_TYPES.has(file.type)) {
-    throw new Error(`File type not allowed for \"${file.name}\".`);
+  const sizeLimit = VIDEO_MIME_TYPES.has(file.type)
+    ? MAX_VIDEO_SIZE_BYTES
+    : MAX_FILE_SIZE_BYTES;
+
+  if (file.size > sizeLimit) {
+    const limitMB = sizeLimit / (1024 * 1024);
+    throw new Error(`File "${file.name}" exceeds the ${limitMB}MB limit.`);
   }
 }
 

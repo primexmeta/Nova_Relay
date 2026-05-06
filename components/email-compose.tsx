@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { uploadFiles, type UploadedFile } from "@/lib/media/upload";
+import { sendEmail } from "@/lib/email/sendEmail";
 
 export default function ComposeModal({ open, setOpen }: any) {
   const [minimized, setMinimized] = useState(false);
@@ -19,7 +20,42 @@ export default function ComposeModal({ open, setOpen }: any) {
   const [attachments, setAttachments] = useState<UploadedFile[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [to, setTo] = useState("");
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [isSending, setIsSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  async function handleSend() {
+    const recipients = to
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (!recipients.length) return;
+    if (!subject.trim() && !body.trim() && !attachments.length) return;
+
+    setSendError(null);
+    setIsSending(true);
+
+    try {
+      const result = await sendEmail({
+        to: recipients,
+        subject: subject.trim(),
+        text: body.trim(),
+        files: attachments.map((a) => ({ url: a.url, name: a.name })),
+      });
+
+      if (result.error) throw new Error(result.error.message);
+
+      setOpen(false);
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : "Failed to send.");
+    } finally {
+      setIsSending(false);
+    }
+  }
 
   if (!open) return null;
 
@@ -35,6 +71,7 @@ export default function ComposeModal({ open, setOpen }: any) {
       files.forEach((file) => formData.append("files", file));
 
       const uploaded = await uploadFiles(formData); 
+      console.log("Uploaded files:", uploaded);
       setAttachments((current) => [...current, ...uploaded]);
     } catch (error) {
       setUploadError(error instanceof Error ? error.message : "Upload failed.");
@@ -110,7 +147,7 @@ export default function ComposeModal({ open, setOpen }: any) {
             type="file"
             multiple
             hidden
-            accept=".csv,.doc,.docx,.gif,.jpeg,.jpg,.pdf,.png,.txt,.webp,.xls,.xlsx"
+            accept=".csv,.doc,.docx,.gif,.jpeg,.jpg,.mp4,.mov,.pdf,.png,.txt,.webp,.webm,.avi,.xls,.xlsx"
             onChange={handleFileChange}
           />
 
@@ -119,7 +156,12 @@ export default function ComposeModal({ open, setOpen }: any) {
             <div className="px-3 py-2 border-b border-[#eceff1]">
               <div className="flex items-center gap-2">
                 <span className="text-sm text-[#5f6368]">To</span>
-                <input className="flex-1 outline-none text-sm" />
+                <input
+                  className="flex-1 outline-none text-sm"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                  placeholder="recipient@example.com"
+                />
               </div>
             </div>
 
@@ -127,6 +169,8 @@ export default function ComposeModal({ open, setOpen }: any) {
               <input
                 placeholder="Subject"
                 className="w-full outline-none text-sm text-[#1f1f1f] placeholder:text-[#80868b]"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
               />
             </div>
           </div>
@@ -136,6 +180,8 @@ export default function ComposeModal({ open, setOpen }: any) {
             <textarea
               className="w-full h-full min-h-[230px] outline-none text-sm text-[#1f1f1f] resize-none"
               placeholder=""
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
             />
 
             {(attachments.length > 0 || uploadError) && (
@@ -172,14 +218,21 @@ export default function ComposeModal({ open, setOpen }: any) {
                 {uploadError && (
                   <p className="text-xs text-red-600">{uploadError}</p>
                 )}
+                {sendError && (
+                  <p className="text-xs text-red-600">{sendError}</p>
+                )}
               </div>
             )}
           </div>
 
           {/* Bottom Bar */}
           <div className="flex items-center gap-1 px-3 py-2 border-t border-[#eceff1]">
-            <button className="bg-[#0b57d0] hover:bg-[#0842a0] text-white px-5 py-1.5 rounded-full text-sm font-medium transition-colors">
-              Send
+            <button
+              onClick={handleSend}
+              disabled={isSending || isUploading}
+              className="bg-[#0b57d0] hover:bg-[#0842a0] disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-1.5 rounded-full text-sm font-medium transition-colors"
+            >
+              {isSending ? "Sending..." : "Send"}
             </button>
 
             <div className="flex items-center gap-0.5 ml-2">
@@ -199,8 +252,10 @@ export default function ComposeModal({ open, setOpen }: any) {
             </div>
 
             <div className="ml-auto flex items-center gap-0.5">
-              {isUploading && (
-                <span className="text-xs text-[#5f6368]">Uploading...</span>
+              {(isUploading || isSending) && (
+                <span className="text-xs text-[#5f6368]">
+                  {isUploading ? "Uploading..." : "Sending..."}
+                </span>
               )}
               <button className="p-2 rounded-full hover:bg-[#e8eaed] transition-colors">
                 <MoreVertical className="w-4 h-4 text-[#444746]" />

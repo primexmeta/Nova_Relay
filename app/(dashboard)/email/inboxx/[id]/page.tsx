@@ -339,7 +339,7 @@ export default function EmailDetailPage({ params }: { params: Promise<{ id: stri
         </div>
         <h2 className="text-lg font-semibold text-foreground">Email not found</h2>
         <p className="text-sm text-muted-foreground">This email doesn&apos;t exist or has been deleted.</p>
-        <Button variant="outline" onClick={() => router.push("/inboxx")} className="gap-2">
+        <Button variant="outline" onClick={() => router.push("/email/inboxx")} className="gap-2">
           <ArrowLeft className="w-4 h-4" />
           Back to Inbox
         </Button>
@@ -358,7 +358,7 @@ export default function EmailDetailPage({ params }: { params: Promise<{ id: stri
           variant="ghost"
           size="icon"
           className="h-9 w-9 text-[#444746] hover:bg-[#e8eaed]"
-          onClick={() => router.push("/inboxx")}
+          onClick={() => router.push("/email/inboxx")}
         >
           <ArrowLeft className="w-4 h-4" />
         </Button>
