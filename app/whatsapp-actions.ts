@@ -118,7 +118,7 @@ export async function deleteWhatsAppAudience(id: string) {
 export async function getWhatsAppContacts(audienceId?: string) {
     const supabase = createSupabaseAdminClient()
     let query = supabase
-        .from('whatsapp_contacts')
+        .from('whatsapp_audience_contacts')
         .select('*')
         .order('created_at', { ascending: false })
     
@@ -141,7 +141,7 @@ export async function createWhatsAppContact(formData: FormData) {
     const audience_id = formData.get('audience_id') as string
     
     const { data, error } = await supabase
-        .from('whatsapp_contacts')
+        .from('whatsapp_audience_contacts')
         .insert({ 
             phone_number, 
             name: name || null, 
@@ -183,7 +183,7 @@ export async function importWhatsAppContacts(
     }))
     
     const { data, error } = await supabase
-        .from('whatsapp_contacts')
+        .from('whatsapp_audience_contacts')
         .upsert(contactsToInsert, { onConflict: 'phone_number' })
         .select()
     
@@ -206,7 +206,7 @@ export async function updateWhatsAppContact(id: string, formData: FormData) {
     const company_name = formData.get('company_name') as string
     
     const { data, error } = await supabase
-        .from('whatsapp_contacts')
+        .from('whatsapp_audience_contacts')
         .update({ 
             phone_number, 
             name: name || null, 
@@ -225,7 +225,7 @@ export async function updateWhatsAppContact(id: string, formData: FormData) {
 export async function deleteWhatsAppContact(id: string) {
     const supabase = createSupabaseAdminClient()
     const { error } = await supabase
-        .from('whatsapp_contacts')
+        .from('whatsapp_audience_contacts')
         .delete()
         .eq('id', id)
     
@@ -241,7 +241,7 @@ export async function unsubscribeWhatsAppContact(contactId: string) {
     if (!contactId) return { error: "Invalid request. Contact ID is missing." }
     
     const { error } = await supabase
-        .from('whatsapp_contacts')
+        .from('whatsapp_audience_contacts')
         .update({ subscription_status: 'unsubscribed' })
         .eq('id', contactId)
     
@@ -257,7 +257,7 @@ export async function bulkDeleteWhatsAppContacts(contactIds: string[]) {
     }
     
     const { error } = await supabase
-        .from('whatsapp_contacts')
+        .from('whatsapp_audience_contacts')
         .delete()
         .in('id', contactIds)
     
@@ -275,7 +275,7 @@ export async function bulkUnsubscribeWhatsAppContacts(contactIds: string[]) {
     }
     
     const { error } = await supabase
-        .from('whatsapp_contacts')
+        .from('whatsapp_audience_contacts')
         .update({ subscription_status: 'unsubscribed' })
         .in('id', contactIds)
     
@@ -559,7 +559,7 @@ export async function checkWhatsAppAudienceForCampaign(audienceId: string, templ
     const supabase = createSupabaseAdminClient()
 
     const { data: contacts, error: contactsError } = await supabase
-        .from('whatsapp_contacts')
+        .from('whatsapp_audience_contacts')
         .select('id, phone_number')
         .eq('audience_id', audienceId)
         .eq('subscription_status', 'subscribed')
@@ -664,7 +664,7 @@ export async function resendWhatsAppCampaign(campaignId: string, campaignName: s
     
     // Get all contacts from the audience that are subscribed
     const { data: contacts, error: contactsError } = await supabase
-        .from('whatsapp_contacts')
+        .from('whatsapp_audience_contacts')
         .select('id, phone_number')
         .eq('audience_id', originalCampaign.audience_id)
         .eq('subscription_status', 'subscribed')
