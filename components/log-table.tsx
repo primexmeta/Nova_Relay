@@ -1,10 +1,22 @@
+"use client";
+
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import React, { useState } from "react";
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
 
 export interface LogColumn {
     key: string;
     label: string;
-    render?: (value: any, row: any) => React.ReactNode;
+    type?: "contact" | "campaign" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "default";
+    maxWidth?: string;
 }
 
 interface LogTableProps {
@@ -59,56 +71,174 @@ export function LogTable({
     pageParam = "page",
     emptyMessage = "No records found.",
 }: LogTableProps) {
+    const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
     const pageUrl = (p: number) => `${basePath}?${pageParam}=${p}`;
 
+    const toggleRow = (index: number) => {
+        const newExpandedRows = new Set(expandedRows);
+        if (newExpandedRows.has(index)) {
+            newExpandedRows.delete(index);
+        } else {
+            newExpandedRows.add(index);
+        }
+        setExpandedRows(newExpandedRows);
+    };
+
+    const renderCell = (column: LogColumn, value: any, row: any): React.ReactNode => {
+        const type = column.type || "default";
+
+        switch (type) {
+            case "contact": {
+                const c = row.contact;
+                if (!c) return <span className="text-muted-foreground/40">—</span>;
+                return (
+                    <div className="flex flex-col leading-tight">
+                        <span className="font-medium text-foreground text-xs">{c.name ?? "—"}</span>
+                        <span className="text-xs text-muted-foreground">{c.phone_number ?? ""}</span>
+                    </div>
+                );
+            }
+            case "campaign":
+                return row.campaign?.subject ?? <span className="text-muted-foreground/40">—</span>;
+            
+            case "status":
+                return <StatusBadge value={value} />;
+            
+            case "timestamp":
+                return <span className="text-xs text-muted-foreground">{formatTs(value) ?? "—"}</span>;
+            
+            case "error":
+                return value ? (
+                    <span className="text-xs text-red-500 max-w-[180px] truncate block" title={value}>
+                        {value}
+                    </span>
+                ) : (
+                    <span className="text-muted-foreground/40">—</span>
+                );
+            
+            case "text-mono":
+                return value ? <span className="font-mono text-xs">{value}</span> : <span className="text-muted-foreground/40">—</span>;
+            
+            case "text-truncate": {
+                const maxW = column.maxWidth || "200px";
+                return value ? (
+                    <span className={`text-xs truncate block`} style={{ maxWidth: maxW }} title={value}>
+                        {value}
+                    </span>
+                ) : (
+                    <span className="text-muted-foreground/40">—</span>
+                );
+            }
+            
+            case "default":
+            default:
+                return value != null ? String(value) : <span className="text-muted-foreground/50">—</span>;
+        }
+    };
+
     return (
         <div className="space-y-3">
-            <div className="overflow-x-auto rounded-xl border border-border bg-white">
-                <table className="w-full text-sm">
-                    <thead>
-                        <tr className="border-b border-border bg-muted/40">
+            <div className="rounded-xl border border-border bg-white">
+                <Table>
+                    <TableHeader>
+                        <TableRow className="bg-muted/40 hover:bg-muted/40">
+                            <TableHead className="w-10 px-4 py-2.5"></TableHead>
                             {columns.map((col) => (
-                                <th
+                                <TableHead
                                     key={col.key}
-                                    className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground whitespace-nowrap"
+                                    className="px-4 py-2.5 text-xs font-semibold"
                                 >
                                     {col.label}
-                                </th>
+                                </TableHead>
                             ))}
-                        </tr>
-                    </thead>
-                    <tbody>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
                         {rows.length === 0 ? (
-                            <tr>
-                                <td
-                                    colSpan={columns.length}
+                            <TableRow className="hover:bg-transparent">
+                                <TableCell
+                                    colSpan={columns.length + 1}
                                     className="px-4 py-10 text-center text-sm text-muted-foreground"
                                 >
                                     {emptyMessage}
-                                </td>
-                            </tr>
+                                </TableCell>
+                            </TableRow>
                         ) : (
-                            rows.map((row, i) => (
-                                <tr
-                                    key={row.id ?? i}
-                                    className="border-b border-border/50 last:border-0 hover:bg-muted/20 transition-colors"
-                                >
-                                    {columns.map((col) => (
-                                        <td key={col.key} className="px-4 py-2.5 whitespace-nowrap">
-                                            {col.render
-                                                ? col.render(row[col.key], row)
-                                                : row[col.key] != null
-                                                ? String(row[col.key])
-                                                : <span className="text-muted-foreground/50">—</span>}
-                                        </td>
-                                    ))}
-                                </tr>
-                            ))
+                            rows.map((row, i) => {
+                                const isExpanded = expandedRows.has(i);
+                                return (
+                                    <React.Fragment key={row.id ?? i}>
+                                        <TableRow
+                                            className="cursor-pointer group"
+                                            onClick={() => toggleRow(i)}
+                                        >
+                                            <TableCell className="px-4 py-2.5 text-center">
+                                                {isExpanded ? (
+                                                    <ChevronUp className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
+                                                ) : (
+                                                    <ChevronDown className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
+                                                )}
+                                            </TableCell>
+                                            {columns.map((col) => (
+                                                <TableCell key={col.key} className="px-4 py-2.5">
+                                                    {renderCell(col, row[col.key], row)}
+                                                </TableCell>
+                                            ))}
+                                        </TableRow>
+                                        {isExpanded && (
+                                            <TableRow className="bg-muted/10 hover:bg-muted/10">
+                                                <TableCell colSpan={columns.length + 1} className="px-8 py-6">
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-top-1 duration-200">
+                                                        {Object.entries(row)
+                                                            .filter(([_, value]) => typeof value !== "function")
+                                                            .map(([key, value]) => {
+                                                                const col = columns.find((c) => c.key === key);
+                                                                const label = col
+                                                                    ? col.label
+                                                                    : key.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
+
+                                                                let displayValue: React.ReactNode;
+                                                                if (value === null || value === undefined) {
+                                                                    displayValue = <span className="text-muted-foreground/50">—</span>;
+                                                                } else if (typeof value === "object") {
+                                                                    displayValue = (
+                                                                        <pre className="text-xs bg-muted/50 p-2 rounded max-h-40 overflow-auto whitespace-pre-wrap">
+                                                                            {JSON.stringify(value, null, 2)}
+                                                                        </pre>
+                                                                    );
+                                                                } else if (
+                                                                    key.endsWith("_at") ||
+                                                                    key === "created_at" ||
+                                                                    key === "timestamp"
+                                                                ) {
+                                                                    displayValue = formatTs(String(value));
+                                                                } else {
+                                                                    displayValue = String(value);
+                                                                }
+
+                                                                return (
+                                                                    <div key={key} className="space-y-1">
+                                                                        <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                                                            {label}
+                                                                        </dt>
+                                                                        <dd className="text-sm font-medium break-all whitespace-normal">
+                                                                            {displayValue}
+                                                                        </dd>
+                                                                    </div>
+                                                                );
+                                                            })}
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </React.Fragment>
+                                );
+                            })
                         )}
-                    </tbody>
-                </table>
+                    </TableBody>
+                </Table>
             </div>
 
             {/* Server-side pagination */}

@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { notFound } from "next/navigation";
 import { getFeatureFlags } from "@/app/actions/featureFlags";
 import { getWhatsAppSendingLog, getWhatsAppAutomationLog } from "@/app/logs-actions";
-import { LogTable, LogColumn, StatusBadge, formatTs } from "@/components/log-table";
+import { LogTable, LogColumn } from "@/components/log-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MessageCircle, Send, Bot } from "lucide-react";
 
@@ -11,34 +11,22 @@ const PAGE_SIZE = 50;
 const BASE = "/logs/whatsapp";
 
 const sendingColumns: LogColumn[] = [
-    {
-        key: "contact", label: "Recipient",
-        render: (_: any, row: any) => {
-            const c = row.contact;
-            if (!c) return <span className="text-muted-foreground/40">—</span>;
-            return (
-                <div className="flex flex-col leading-tight">
-                    <span className="font-medium text-foreground text-xs">{c.name ?? "—"}</span>
-                    <span className="text-xs text-muted-foreground">{c.phone_number ?? ""}</span>
-                </div>
-            );
-        },
-    },
-    { key: "campaign", label: "Campaign", render: (_: any, row: any) => row.campaign?.subject ?? <span className="text-muted-foreground/40">—</span> },
-    { key: "status", label: "Status", render: (v: string) => <StatusBadge value={v} /> },
-    { key: "sent_at", label: "Sent", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },
-    { key: "delivered_at", label: "Delivered", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },
-    { key: "read_at", label: "Read", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },
-    { key: "error_message", label: "Error", render: (v: string | null) => v ? <span className="text-xs text-red-500 max-w-[180px] truncate block" title={v}>{v}</span> : <span className="text-muted-foreground/40">—</span> },
+    { key: "contact", label: "Recipient", type: "contact" },
+    { key: "campaign", label: "Campaign", type: "campaign" },
+    { key: "status", label: "Status", type: "status" },
+    { key: "sent_at", label: "Sent", type: "timestamp" },
+    { key: "delivered_at", label: "Delivered", type: "timestamp" },
+    { key: "read_at", label: "Read", type: "timestamp" },
+    { key: "error_message", label: "Error", type: "error" },
 ];
 
 const automationColumns: LogColumn[] = [
-    { key: "contact_identifier", label: "Contact", render: (v: string) => <span className="font-mono text-xs">{v}</span> },
-    { key: "reply_type", label: "Type", render: (v: string) => <StatusBadge value={v} /> },
-    { key: "trigger_text", label: "Trigger", render: (v: string | null) => v ? <span className="text-xs max-w-[200px] truncate block" title={v}>{v}</span> : <span className="text-muted-foreground/40">—</span> },
-    { key: "reply_text", label: "Reply", render: (v: string | null) => v ? <span className="text-xs max-w-[220px] truncate block" title={v}>{v}</span> : <span className="text-muted-foreground/40">—</span> },
-    { key: "flow_step_id", label: "Step", render: (v: string | null) => v ? <span className="font-mono text-xs">{v}</span> : <span className="text-muted-foreground/40">—</span> },
-    { key: "sent_at", label: "Sent At", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },
+    { key: "contact_identifier", label: "Contact", type: "text-mono" },
+    { key: "reply_type", label: "Type", type: "status" },
+    { key: "trigger_text", label: "Trigger", type: "text-truncate", maxWidth: "200px" },
+    { key: "reply_text", label: "Reply", type: "text-truncate", maxWidth: "220px" },
+    { key: "flow_step_id", label: "Step", type: "text-mono" },
+    { key: "sent_at", label: "Sent At", type: "timestamp" },
 ];
 
 export default async function WhatsAppLogsPage({
