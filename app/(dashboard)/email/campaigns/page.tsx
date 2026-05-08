@@ -189,7 +189,7 @@ export default async function CampaignsPage() {
                                             className="cursor-pointer hover:bg-muted/50 transition-colors group border-b border-border/50 last:border-0"
                                         >
                                             <TableCell>
-                                                <Link href={`/campaigns/${campaign.id}`} className="flex items-center">
+                                                <Link href={`/email/campaigns/${campaign.id}`} className="flex items-center">
                                                     <Badge
                                                         variant={getStatusVariant()}
                                                         className="gap-1.5 capitalize"
@@ -200,7 +200,7 @@ export default async function CampaignsPage() {
                                                 </Link>
                                             </TableCell>
                                             <TableCell className="font-medium">
-                                                <Link href={`/campaigns/${campaign.id}`} className="flex items-center gap-2 group-hover:text-primary transition-colors">
+                                                <Link href={`/email/campaigns/${campaign.id}`} className="flex items-center gap-2 group-hover:text-primary transition-colors">
                                                     <span className="line-clamp-1">{campaign.subject}</span>
                                                 </Link>
                                             </TableCell>

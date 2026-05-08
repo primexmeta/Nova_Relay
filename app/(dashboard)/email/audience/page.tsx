@@ -120,7 +120,7 @@ export default async function AudiencePage({ searchParams }: AudiencePageProps) 
                                     </div>
                                 </div>
                             </div>
-                            <Link href={`/audience/${audience.id}`}>
+                            <Link href={`/email/audience/${audience.id}`}>
                                 <Button className="w-full group/btn font-medium" variant="outline">
                                     View Details
                                     <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover/btn:translate-x-1" />

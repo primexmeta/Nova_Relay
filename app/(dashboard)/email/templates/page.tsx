@@ -22,7 +22,7 @@ export default async function TemplatesPage() {
                         </p>
                     </div>
                 </div>
-                <Link href="/templates/new">
+                <Link href="/email/templates/new">
                     <Button className="gap-2 font-medium bg-primary hover:bg-primary/90">
                         <PlusCircle className="h-4 w-4" />
                         Create Template
@@ -41,7 +41,7 @@ export default async function TemplatesPage() {
                         <p className="text-sm text-muted-foreground text-center max-w-sm mb-6">
                             Create your first template to start sending beautiful emails
                         </p>
-                        <Link href="/templates/new">
+                        <Link href="/email/templates/new">
                             <Button className="gap-2 font-medium bg-primary hover:bg-primary/90">
                                 <PlusCircle className="h-4 w-4" />
                                 Create Template

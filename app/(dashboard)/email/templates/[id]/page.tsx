@@ -15,7 +15,7 @@ export default async function ViewTemplatePage({ params }: { params: Promise<{ i
                     <h1 className="text-3xl font-bold tracking-tight">{template.name}</h1>
                     <p className="text-muted-foreground">This is a preview of how your email will look.</p>
                 </div>
-                <Link href={`/templates/${template.id}/edit`}>
+                <Link href={`/email/templates/${template.id}/edit`}>
                     <Button variant="outline">
                         <Pencil className="mr-2 h-4 w-4" /> Edit Template
                     </Button>

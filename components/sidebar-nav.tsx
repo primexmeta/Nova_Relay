@@ -40,10 +40,12 @@ const emailLinks = [
   { href: "/email/inbox", label: "Inbox", icon: Inbox },
   { href: "/email/automation", label: "Automation", icon: Bot },
   { href: "/email/settings", label: "Settings", icon: Settings },
+  { href: "/email/contact", label: "Contact", icon: Users },
 ];
 
 const whatsappLinks = [
   { href: "/whatsapp", label: "Overview", icon: LayoutDashboard },
+  { href: "/whatsapp/contact", label: "Contacts", icon: Users },
   { href: "/whatsapp/campaigns", label: "Campaigns", icon: TrendingUp },
   { href: "/whatsapp/connect", label: "Connect", icon: Link2 },
   { href: "/whatsapp/audiences", label: "Audiences", icon: Users },
@@ -79,9 +81,14 @@ const toolsLinks = [
 
 // System Logs — sub-links keyed by section so we can filter by enabledSections
 const systemLogLinks = [
-  { href: "/logs/whatsapp", label: "WhatsApp Logs", icon: MessageCircle, sectionKey: "whatsapp" },
-  { href: "/logs/email",    label: "Email Logs",    icon: Mail,          sectionKey: "email" },
-  { href: "/logs/sms",     label: "SMS Logs",      icon: Smartphone,    sectionKey: "sms" },
+  {
+    href: "/logs/whatsapp",
+    label: "WhatsApp Logs",
+    icon: MessageCircle,
+    sectionKey: "whatsapp",
+  },
+  { href: "/logs/email", label: "Email Logs", icon: Mail, sectionKey: "email" },
+  { href: "/logs/sms", label: "SMS Logs", icon: Smartphone, sectionKey: "sms" },
 ];
 
 const whatsappApiLinks = [
@@ -201,7 +208,9 @@ function NavSection({
             <span
               className="sidebar-section-icon"
               style={{
-                backgroundColor: isSectionActive ? `${accent}18` : "transparent",
+                backgroundColor: isSectionActive
+                  ? `${accent}18`
+                  : "transparent",
                 color: isSectionActive ? accent : "var(--muted-fg)",
               }}
             >
@@ -209,7 +218,9 @@ function NavSection({
             </span>
             <span
               className="sidebar-section-title"
-              style={{ color: isSectionActive ? "var(--fg)" : "var(--muted-fg)" }}
+              style={{
+                color: isSectionActive ? "var(--fg)" : "var(--muted-fg)",
+              }}
             >
               {title}
             </span>
@@ -245,7 +256,9 @@ function NavSection({
             <span
               className="sidebar-section-icon"
               style={{
-                backgroundColor: isSectionActive ? `${accent}18` : "transparent",
+                backgroundColor: isSectionActive
+                  ? `${accent}18`
+                  : "transparent",
                 color: isSectionActive ? accent : "var(--muted-fg)",
               }}
             >
@@ -253,7 +266,9 @@ function NavSection({
             </span>
             <span
               className="sidebar-section-title"
-              style={{ color: isSectionActive ? "var(--fg)" : "var(--muted-fg)" }}
+              style={{
+                color: isSectionActive ? "var(--fg)" : "var(--muted-fg)",
+              }}
             >
               {title}
             </span>
@@ -445,13 +460,13 @@ export function SidebarNav({
 
         {/* Tools Quick Access */}
         <div className="sidebar-tools-section">
-
           <NavSection
             sectionKey="logs"
             title="System Logs"
             icon={ClipboardList}
-            links={systemLogLinks.filter((l) =>
-              !enabledSections || enabledSections[l.sectionKey] !== false
+            links={systemLogLinks.filter(
+              (l) =>
+                !enabledSections || enabledSections[l.sectionKey] !== false,
             )}
             accent="#64748B"
             isExpanded={!compact && openSection === "logs"}

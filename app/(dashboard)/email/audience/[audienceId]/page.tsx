@@ -49,7 +49,7 @@ export default async function AudienceDetailPage({ params, searchParams }: Audie
             {/* Breadcrumb */}
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Link 
-                    href="/audience" 
+                    href="/email/audience" 
                     className="hover:text-foreground transition-colors"
                 >
                     Categories
@@ -62,7 +62,7 @@ export default async function AudienceDetailPage({ params, searchParams }: Audie
             <header className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                 <div className="space-y-2">
                     <div className="flex items-center gap-3">
-                        <Link href="/audience">
+                        <Link href="/email/audience">
                             <Button variant="ghost" size="icon" className="h-9 w-9">
                                 <ArrowLeft className="h-4 w-4" />
                             </Button>
@@ -75,7 +75,7 @@ export default async function AudienceDetailPage({ params, searchParams }: Audie
                         </div>
                     </div>
                 </div>
-                <Link href={`/audience/${resolvedParams.audienceId}/import`}>
+                <Link href={`/email/audience/${resolvedParams.audienceId}/import`}>
                     <Button className="gap-2">
                         <UploadCloud className="h-4 w-4" />
                         Import Contacts
