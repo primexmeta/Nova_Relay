@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "vercel-build": "./scripts/vercel-build.sh"
+    "vercel-build": "bash scripts/vercel-build.sh"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
