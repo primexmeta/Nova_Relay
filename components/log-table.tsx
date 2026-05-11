@@ -17,6 +17,7 @@ export interface LogColumn {
     label: string;
     type?: "contact" | "campaign" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "default";
     maxWidth?: string;
+    render?: (value: any, row: any) => React.ReactNode;
 }
 
 interface LogTableProps {
@@ -87,6 +88,11 @@ export function LogTable({
     };
 
     const renderCell = (column: LogColumn, value: any, row: any): React.ReactNode => {
+        // If a custom render function is provided, use it
+        if (column.render) {
+            return column.render(value, row);
+        }
+
         const type = column.type || "default";
 
         switch (type) {

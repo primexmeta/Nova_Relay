@@ -1298,7 +1298,7 @@ export async function syncReceivedEmails() {
               new Date().toISOString(),
           };
         })
-        .filter((email: any) => email !== null); // Remove null entries
+        .filter((email: any): email is NonNullable<typeof email> => email !== null); // Remove null entries
 
       // Only upsert if we have valid emails
       if (emailsToUpsert.length > 0) {
