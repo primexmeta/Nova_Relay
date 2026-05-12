@@ -52,6 +52,7 @@ export async function updateSession(request: NextRequest) {
     // User is logged in
     const needsPasswordChange = user.user_metadata?.needs_password_change === true
     const setupCompleted = user.user_metadata?.company_setup_completed === true
+    const userRole = user.user_metadata?.role
 
     // 1. Force password change if needed
     if (needsPasswordChange && !request.nextUrl.pathname.startsWith('/login/change-password')) {
@@ -61,7 +62,12 @@ export async function updateSession(request: NextRequest) {
     }
 
     // 2. Force company setup if needed (and password is not needed)
-    if (!needsPasswordChange && !setupCompleted && !request.nextUrl.pathname.startsWith('/setup-company')) {
+    if (
+      userRole === 'super_admin' &&
+      !needsPasswordChange &&
+      !setupCompleted &&
+      !request.nextUrl.pathname.startsWith('/setup-company')
+    ) {
       const url = request.nextUrl.clone()
       url.pathname = '/setup-company'
       return NextResponse.redirect(url)

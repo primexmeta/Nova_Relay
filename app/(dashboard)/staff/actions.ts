@@ -56,7 +56,12 @@ export async function createStaff(formData: FormData): Promise<void> {
         email,
         password,
         email_confirm: true,
-        user_metadata: { role },
+        user_metadata: {
+          role,
+          // Staff/admin added under an existing company should skip onboarding gates.
+          company_setup_completed: true,
+          needs_password_change: false,
+        },
       });
 
     if (createErr) {

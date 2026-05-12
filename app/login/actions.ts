@@ -6,6 +6,20 @@ import { redirect } from "next/navigation";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/server";
 
+function toWrongCredentialsError(message?: string) {
+  const normalized = (message || "").toLowerCase();
+
+  const isCredentialLikeError =
+    normalized.includes("invalid login credentials") ||
+    normalized.includes("invalid credentials")
+
+  if (isCredentialLikeError) {
+    return { message: "Wrong credentials" };
+  }
+
+  return { message: message || "Wrong credentials" };
+}
+
 export async function login(formData: FormData) {
   const supabase = await createClient();
 
@@ -52,7 +66,7 @@ export async function login(formData: FormData) {
       console.log("user create in auth result:", { authData, authError });
 
       if (authError && !authError.message.includes("already registered")) {
-        return { error: authError };
+        return { error: toWrongCredentialsError(authError.message) };
       }
 
       if (authData.user) {
@@ -78,11 +92,11 @@ export async function login(formData: FormData) {
           await supabase.auth.signInWithPassword(data);
         console.log("Sign in after auto-provisioning:", { signInError });
         if (signInError) {
-          return { error: signInError };
+          return { error: toWrongCredentialsError(signInError.message) };
         }
       }
     } else {
-      return { error };
+      return { error: toWrongCredentialsError(error.message) };
     }
   }
 

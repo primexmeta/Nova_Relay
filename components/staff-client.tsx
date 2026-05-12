@@ -40,6 +40,7 @@ import {
 import {
   PlusIcon,
   Trash2,
+  Loader2,
   Search,
   Users,
   Shield,
@@ -47,6 +48,8 @@ import {
   UserCircle,
   MoreHorizontal,
   Filter,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { createStaff, deleteStaff } from "@/app/(dashboard)/staff/actions";
 import { toast } from "sonner";
@@ -135,6 +138,8 @@ export function StaffClient({ staff }: StaffClientProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [isCreatingMember, setIsCreatingMember] = useState(false);
 
   // Stats
   const stats = useMemo(() => {
@@ -162,12 +167,15 @@ export function StaffClient({ staff }: StaffClientProps) {
   }, [staff, searchQuery, roleFilter]);
 
   const handleCreateStaff = async (formData: FormData) => {
+    setIsCreatingMember(true);
     try {
       await createStaff(formData);
       setIsDialogOpen(false);
       toast.success("Staff member created successfully!");
     } catch (error) {
       toast.error((error as Error).message || "Failed to create staff member");
+    } finally {
+      setIsCreatingMember(false);
     }
   };
 
@@ -297,13 +305,28 @@ export function StaffClient({ staff }: StaffClientProps) {
 
                     <div className="space-y-2">
                       <Label htmlFor="password">Password</Label>
-                      <Input
-                        id="password"
-                        name="password"
-                        type="password"
-                        placeholder="••••••••"
-                        required
-                      />
+                      <div className="relative">
+                        <Input
+                          id="password"
+                          name="password"
+                          type={showPassword ? "text" : "password"}
+                          placeholder="••••••••"
+                          required
+                          className="pr-10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                          aria-label={showPassword ? "Hide password" : "Show password"}
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
                     </div>
 
                     <div className="space-y-2">
@@ -324,11 +347,20 @@ export function StaffClient({ staff }: StaffClientProps) {
 
                     <DialogFooter className="gap-2 sm:gap-0">
                       <DialogClose asChild>
-                        <Button variant="ghost" type="button">
+                        <Button variant="ghost" type="button" disabled={isCreatingMember}>
                           Cancel
                         </Button>
                       </DialogClose>
-                      <Button type="submit">Create Member</Button>
+                      <Button type="submit" disabled={isCreatingMember}>
+                        {isCreatingMember ? (
+                          <>
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                            Creating...
+                          </>
+                        ) : (
+                          "Create Member"
+                        )}
+                      </Button>
                     </DialogFooter>
                   </form>
                 </DialogContent>
@@ -419,7 +451,7 @@ export function StaffClient({ staff }: StaffClientProps) {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="h-8 w-8"
                           >
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
