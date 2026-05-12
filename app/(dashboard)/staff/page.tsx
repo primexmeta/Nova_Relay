@@ -4,6 +4,8 @@ import { StaffClient } from "@/components/staff-client";
 export default async function StaffPage() {
   const listRes = await getStaffList();
   const staff = Array.isArray(listRes?.data) ? listRes.data : [];
+  const currentUserRole =
+    typeof listRes?.currentUserRole === "string" ? listRes.currentUserRole : null;
 
   return (
     <div className="p-4 sm:p-6 max-w-6xl mx-auto">
@@ -15,7 +17,7 @@ export default async function StaffPage() {
         </p>
       </div>
 
-      <StaffClient staff={staff} />
+      <StaffClient staff={staff} currentUserRole={currentUserRole} />
     </div>
   );
 }

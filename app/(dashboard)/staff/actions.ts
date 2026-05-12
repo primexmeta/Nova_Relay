@@ -4,6 +4,9 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
 
+const requireForgotPasswordOnFirstLogin =
+  process.env.REQUIRE_FORGOT_PASSWORD_ON_FIRST_LOGIN === "true";
+
 export async function createStaff(formData: FormData): Promise<void> {
   try {
     const full_name = (formData.get("full_name") as string) || "";
@@ -60,7 +63,7 @@ export async function createStaff(formData: FormData): Promise<void> {
           role,
           // Staff/admin added under an existing company should skip onboarding gates.
           company_setup_completed: true,
-          needs_password_change: false,
+          needs_password_change: requireForgotPasswordOnFirstLogin,
         },
       });
 
@@ -189,7 +192,7 @@ export async function getStaffList() {
     // fetch current user's profile to scope by company
     const { data: currentProfile, error: profileFetchErr } = await supabase
       .from("users_profile")
-      .select("company_id")
+      .select("company_id, role")
       .eq("id", user.id)
       .single();
 
@@ -205,7 +208,7 @@ export async function getStaffList() {
 
     if (error) return { error: error.message };
 
-    return { data };
+    return { data, currentUserRole: (currentProfile as any)?.role || null };
   } catch (err) {
     console.error("getStaffList error", err);
     return { error: (err as Error).message || "Unexpected error" };

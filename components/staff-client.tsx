@@ -63,6 +63,7 @@ interface StaffMember {
 
 interface StaffClientProps {
   staff: StaffMember[];
+  currentUserRole: string | null;
 }
 
 const roleConfig: Record<
@@ -134,7 +135,7 @@ function formatDate(dateStr: string): string {
   });
 }
 
-export function StaffClient({ staff }: StaffClientProps) {
+export function StaffClient({ staff, currentUserRole }: StaffClientProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -445,7 +446,7 @@ export function StaffClient({ staff }: StaffClientProps) {
                       >
                         Protected
                       </Badge>
-                    ) : (
+                    ) : currentUserRole !== "staff" ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
@@ -470,7 +471,7 @@ export function StaffClient({ staff }: StaffClientProps) {
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    )}
+                    ) : null}
                   </TableCell>
                 </TableRow>
               );

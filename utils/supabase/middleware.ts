@@ -1,6 +1,9 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+const requireForgotPasswordOnFirstLogin =
+  process.env.REQUIRE_FORGOT_PASSWORD_ON_FIRST_LOGIN === 'true'
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -50,9 +53,20 @@ export async function updateSession(request: NextRequest) {
     }
   } else {
     // User is logged in
-    const needsPasswordChange = user.user_metadata?.needs_password_change === true
+    const needsPasswordChange =
+      requireForgotPasswordOnFirstLogin &&
+      user.user_metadata?.needs_password_change === true
     const setupCompleted = user.user_metadata?.company_setup_completed === true
     const userRole = user.user_metadata?.role
+
+    // Only super_admin can access setup-company, and only until setup is completed.
+    if (request.nextUrl.pathname.startsWith('/setup-company')) {
+      if (userRole !== 'super_admin' || setupCompleted) {
+        const url = request.nextUrl.clone()
+        url.pathname = '/'
+        return NextResponse.redirect(url)
+      }
+    }
 
     // 1. Force password change if needed
     if (needsPasswordChange && !request.nextUrl.pathname.startsWith('/login/change-password')) {

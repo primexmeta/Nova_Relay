@@ -25,7 +25,8 @@ export async function changePassword(formData: FormData) {
   // Optionally handle metaError (usually unlikely if first succeeded)
 
   revalidatePath("/", "layout")
-  
-  // User might still need to finish setup-company
-  redirect("/setup-company")
+
+  // Let middleware decide follow-up route by role.
+  // super_admin without setup will still be redirected to /setup-company.
+  redirect("/")
 }

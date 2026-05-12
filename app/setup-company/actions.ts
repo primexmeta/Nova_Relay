@@ -25,6 +25,10 @@ export async function submitCompanySetup(formData: FormData) {
     return { error: "You must be logged in to setup a company." };
   }
 
+  if (user.user_metadata?.role !== "super_admin") {
+    return { error: "Only super admin can complete company setup." };
+  }
+
   console.log("user details:", { user, authError });
   // Upload logo if provided
   let logoUrl = "";

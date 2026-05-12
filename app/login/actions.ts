@@ -6,6 +6,9 @@ import { redirect } from "next/navigation";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/utils/supabase/server";
 
+const requireForgotPasswordOnFirstLogin =
+  process.env.REQUIRE_FORGOT_PASSWORD_ON_FIRST_LOGIN === "true";
+
 function toWrongCredentialsError(message?: string) {
   const normalized = (message || "").toLowerCase();
 
@@ -57,7 +60,7 @@ export async function login(formData: FormData) {
           password: data.password,
           email_confirm: true,
           user_metadata: {
-            needs_password_change: true,
+            needs_password_change: requireForgotPasswordOnFirstLogin,
             company_setup_completed: false,
             role: "super_admin",
           },
