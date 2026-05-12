@@ -11,7 +11,7 @@ export async function proxy(request: NextRequest) {
 
   const roleProtectedRoutes = {
     "/whatsapp/connect": ["super_admin"],
-    "/system-settings": ["super_admin", "admin"],
+    "/system-settings": ["super_admin"],
     "/whatsapp-api/documentation": ["super_admin", "admin"],
     "/whatsapp-api/settings": ["super_admin", "admin"],
   };
