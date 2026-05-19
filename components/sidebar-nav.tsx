@@ -25,6 +25,7 @@ import {
   Code2,
   Sparkles,
   ClipboardList,
+  Webhook,
 } from "lucide-react";
 
 interface SidebarNavProps {
@@ -52,6 +53,7 @@ const whatsappLinks = [
   { href: "/whatsapp/groups", label: "Groups", icon: MessagesSquare },
   { href: "/whatsapp/templates", label: "Templates", icon: FileText },
   { href: "/whatsapp/automation", label: "Automation", icon: Bot },
+  { href: "/whatsapp/webhook-automation", label: "Webhook Automation", icon: Webhook },
   { href: "/whatsapp/settings", label: "Settings", icon: Settings },
 ];
 
