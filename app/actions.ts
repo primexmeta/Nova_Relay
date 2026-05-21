@@ -1361,6 +1361,8 @@ export async function getSystemSettings() {
         primary_color: "#1BA4E5",
         secondary_color: "#5866D2",
         accent_color: "#9534CF",
+        webhook_url: "",
+        webhook_password: "",
       };
     }
     throw new Error(`Failed to fetch system settings: ${error.message}`);
@@ -1383,6 +1385,8 @@ export async function saveSystemSettings(formData: FormData) {
   const primaryColor = formData.get("primary_color") as string;
   const secondaryColor = formData.get("secondary_color") as string;
   const accentColor = formData.get("accent_color") as string;
+  const webhookUrl = formData.get("webhook_url") as string;
+  const webhookPassword = formData.get("webhook_password") as string;
 
   // Validate required fields
   if (!companyName) {
@@ -1398,6 +1402,8 @@ export async function saveSystemSettings(formData: FormData) {
     primary_color: primaryColor || "#1BA4E5",
     secondary_color: secondaryColor || "#5866D2",
     accent_color: accentColor || "#9534CF",
+    webhook_url: webhookUrl || null,
+    webhook_password: webhookPassword || null,
     updated_at: new Date().toISOString(),
   };
 
