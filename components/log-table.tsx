@@ -15,7 +15,7 @@ import {
 export interface LogColumn {
     key: string;
     label: string;
-    type?: "contact" | "campaign" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "platform" | "latency" | "default";
+    type?: "contact" | "campaign" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "platform" | "latency" | "default" | "text";
     maxWidth?: string;
     render?: (value: any, row: any) => React.ReactNode;
 }
