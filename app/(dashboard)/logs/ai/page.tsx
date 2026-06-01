@@ -3,22 +3,23 @@ export const dynamic = "force-dynamic";
 import { notFound } from "next/navigation";
 import { getFeatureFlags } from "@/app/actions/featureFlags";
 import { getAiInteractionLog } from "@/app/logs-actions";
-import { LogColumn, LogTable, StatusBadge, formatTs } from "@/components/log-table";
+import { LogColumn, LogTable } from "@/components/log-table";
 import { Bot, MessageCircle, Mail } from "lucide-react";
 
 const PAGE_SIZE = 50;
 const BASE = "/logs/ai";
 
 const columns: LogColumn[] = [
-    { key: "platform", label: "Platform", render: (v: string) => <span className="text-xs uppercase tracking-wide font-semibold">{v}</span> },
+    { key: "platform", label: "Platform", type: "platform" },
     { key: "contact_identifier", label: "Contact", type: "text-mono" },
     { key: "model", label: "Model", type: "text-mono" },
-    { key: "status", label: "Status", render: (v: string) => <StatusBadge value={v} /> },
+    { key: "status", label: "Status", type: "status" },
+    { key: "final_prompt", label: "Final Prompt", type: "text-truncate", maxWidth: "280px" },
     { key: "user_input", label: "User Input", type: "text-truncate", maxWidth: "240px" },
     { key: "response_text", label: "Claude Response", type: "text-truncate", maxWidth: "260px" },
     { key: "error_message", label: "Error", type: "error" },
-    { key: "latency_ms", label: "Latency", render: (v: number | null) => <span className="text-xs text-muted-foreground">{typeof v === "number" ? `${v} ms` : "-"}</span> },
-    { key: "created_at", label: "Created", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "-"}</span> },
+    { key: "latency_ms", label: "Latency", type: "latency" },
+    { key: "created_at", label: "Created", type: "timestamp" },
 ];
 
 export default async function AiLogsPage({

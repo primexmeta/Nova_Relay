@@ -15,7 +15,7 @@ import {
 export interface LogColumn {
     key: string;
     label: string;
-    type?: "contact" | "campaign" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "default";
+    type?: "contact" | "campaign" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "platform" | "latency" | "default";
     maxWidth?: string;
     render?: (value: any, row: any) => React.ReactNode;
 }
@@ -137,6 +137,20 @@ export function LogTable({
                     <span className="text-muted-foreground/40">—</span>
                 );
             }
+            
+            case "platform":
+                return value ? (
+                    <span className="text-xs uppercase tracking-wide font-semibold">{value}</span>
+                ) : (
+                    <span className="text-muted-foreground/40">—</span>
+                );
+            
+            case "latency":
+                return typeof value === "number" ? (
+                    <span className="text-xs text-muted-foreground">{value} ms</span>
+                ) : (
+                    <span className="text-muted-foreground/40">—</span>
+                );
             
             case "default":
             default:
