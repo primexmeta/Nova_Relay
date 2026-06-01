@@ -91,6 +91,7 @@ const systemLogLinks = [
   },
   { href: "/logs/email", label: "Email Logs", icon: Mail, sectionKey: "email" },
   { href: "/logs/sms", label: "SMS Logs", icon: Smartphone, sectionKey: "sms" },
+  { href: "/logs/ai", label: "AI Logs", icon: Bot, sectionKey: "logs" },
 ];
 
 const whatsappApiLinks = [

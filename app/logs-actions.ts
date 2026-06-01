@@ -104,3 +104,24 @@ export async function getSmsSendingLog(page = 1, pageSize = 50) {
     if (error) throw new Error(error.message);
     return { rows: data ?? [], total: count ?? 0 };
 }
+
+// ─── AI Interaction Log ────────────────────────────────────────────────────
+
+export async function getAiInteractionLog(
+    platform: "whatsapp" | "email",
+    page = 1,
+    pageSize = 50
+) {
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    const { data, error, count } = await supabase
+        .from("ai_interaction_log")
+        .select("*", { count: "exact" })
+        .eq("platform", platform)
+        .order("created_at", { ascending: false })
+        .range(from, to);
+
+    if (error) throw new Error(error.message);
+    return { rows: data ?? [], total: count ?? 0 };
+}
