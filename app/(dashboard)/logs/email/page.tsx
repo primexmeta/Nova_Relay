@@ -11,33 +11,21 @@ const PAGE_SIZE = 50;
 const BASE = "/logs/email";
 
 const sendingColumns: LogColumn[] = [
-    {
-        key: "contact", label: "Recipient",
-        render: (_: any, row: any) => {
-            const c = row.contact;
-            if (!c) return <span className="text-muted-foreground/40">—</span>;
-            return (
-                <div className="flex flex-col leading-tight">
-                    <span className="font-medium text-foreground text-xs">{c.company_name ?? "—"}</span>
-                    <span className="text-xs text-muted-foreground">{c.email ?? ""}</span>
-                </div>
-            );
-        },
-    },
-    { key: "campaign", label: "Campaign", render: (_: any, row: any) => row.campaign?.subject ?? <span className="text-muted-foreground/40">—</span> },
-    { key: "status", label: "Status", render: (v: string) => <StatusBadge value={v} /> },
-    { key: "sent_at", label: "Sent", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },
-    { key: "error_message", label: "Error", render: (v: string | null) => v ? <span className="text-xs text-red-500 max-w-[180px] truncate block" title={v}>{v}</span> : <span className="text-muted-foreground/40">—</span> },
-    { key: "created_at", label: "Created", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },
+    { key: "contact", label: "Recipient", type:"contact"},
+    { key: "campaign", label: "Campaign", type: "campaign" },
+    { key: "status", label: "Status", type: "status" },
+    { key: "sent_at", label: "Sent", type: "timestamp" },
+    { key: "error_message", label: "Error", type: "error" },
+    { key: "created_at", label: "Created", type: "timestamp" },
 ];
 
 const automationColumns: LogColumn[] = [
-    { key: "contact_identifier", label: "Sender", render: (v: string) => <span className="text-xs font-medium">{v}</span> },
-    { key: "reply_type", label: "Type", render: (v: string) => <StatusBadge value={v} /> },
-    { key: "trigger_text", label: "Subject", render: (v: string | null) => v ? <span className="text-xs max-w-[200px] truncate block" title={v}>{v}</span> : <span className="text-muted-foreground/40">—</span> },
-    { key: "reply_text", label: "Reply", render: (v: string | null) => v ? <span className="text-xs max-w-[220px] truncate block" title={v}>{v}</span> : <span className="text-muted-foreground/40">—</span> },
-    { key: "flow_step_id", label: "Step", render: (v: string | null) => v ? <span className="font-mono text-xs">{v}</span> : <span className="text-muted-foreground/40">—</span> },
-    { key: "sent_at", label: "Sent At", render: (v: string) => <span className="text-xs text-muted-foreground">{formatTs(v) ?? "—"}</span> },
+    { key: "contact_identifier", label: "Sender", type: "contact" },
+    { key: "reply_type", label: "Type", type: "status" },
+    { key: "trigger_text", label: "Subject", type: "text" },
+    { key: "reply_text", label: "Reply", type: "text" },
+    { key: "flow_step_id", label: "Step", type: "text" },
+    { key: "sent_at", label: "Sent At", type: "timestamp" },
 ];
 
 export default async function EmailLogsPage({
@@ -56,6 +44,8 @@ export default async function EmailLogsPage({
         getEmailSendingLog(sp, PAGE_SIZE),
         getEmailAutomationLog(ap, PAGE_SIZE),
     ]);
+
+    console.log("Email Logs:", { sending });
 
     return (
         <div className="w-full space-y-5">

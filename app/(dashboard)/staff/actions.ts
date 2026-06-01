@@ -214,3 +214,92 @@ export async function getStaffList() {
     return { error: (err as Error).message || "Unexpected error" };
   }
 }
+
+// update password
+export async function updatePassword(formData: FormData): Promise<void> {
+  try {
+    const userId = formData.get("userId") as string;
+    const newPassword = formData.get("password") as string;
+
+    if (!userId || !newPassword) {
+      throw new Error("User ID and password are required.");
+    }
+
+    if (newPassword.length < 8) {
+      throw new Error("Password must be at least 8 characters long.");
+    }
+
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: authErr,
+    } = await supabase.auth.getUser();
+
+    if (authErr || !user) {
+      throw new Error("Unauthorized.");
+    }
+
+    const { data: profile, error: profileErr } = await supabase
+      .from("users_profile")
+      .select("role")
+      .eq("id", user.id)
+      .single();
+
+    if (profileErr) {
+      throw new Error(profileErr.message);
+    }
+
+    if (
+      !profile ||
+      (profile.role !== "super_admin" && profile.role !== "admin")
+    ) {
+      throw new Error("Forbidden.");
+    }
+
+    const supabaseAdmin = createSupabaseClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+
+    const { data: targetProfile, error: targetProfileErr } = await supabaseAdmin
+      .from("users_profile")
+      .select("role")
+      .eq("id", userId)
+      .single();
+
+    if (targetProfileErr) {
+      throw new Error(targetProfileErr.message || "Unable to verify target role.");
+    }
+
+    const targetRole = targetProfile?.role;
+    const actorRole = profile.role;
+
+    const canUpdate =
+      (actorRole === "super_admin" &&
+        (targetRole === "admin" || targetRole === "staff")) ||
+      (actorRole === "admin" && targetRole === "staff");
+
+    if (!canUpdate) {
+      throw new Error("Forbidden: insufficient permissions.");
+    }
+
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+      password: newPassword,
+      user_metadata: {
+        needs_password_change: requireForgotPasswordOnFirstLogin,
+      },
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    revalidatePath("/(dashboard)/staff");
+  } catch (err) {
+    console.error("updatePassword error", err);
+    throw new Error(
+      (err as Error).message || "Failed to update password"
+    );
+  }
+}

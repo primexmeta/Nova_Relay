@@ -4,12 +4,22 @@
  * Processes incoming WhatsApp messages and dispatches them to an external
  * webhook endpoint for automation workflows.
  *
- * HOW TO WIRE THE REAL API:
- *   1. Set WEBHOOK_AUTOMATION_URL in your .env file (or Vercel env vars).
- *   2. Optionally set WEBHOOK_AUTOMATION_SECRET for Bearer auth.
- *   3. Uncomment the fetch block inside `dispatchWebhook()`.
+ * HOW IT WORKS:
+ *   1. Webhook URL and password are configured in System Settings UI
+ *   2. Settings are stored in the system_settings table
+ *   3. This handler reads from DB and dispatches messages to the external API
+ *   4. Optionally override with WEBHOOK_SEND_MESSAGE_API env variable
  * ─────────────────────────────────────────────────────────────────────────────
  */
+
+import { createClient } from "@supabase/supabase-js";
+
+// Helper to create admin Supabase client
+const createSupabaseAdminClient = () =>
+  createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
 
 /** Shape of the payload sent to the external automation webhook */
 export interface WebhookPayload {
@@ -34,7 +44,39 @@ export interface WebhookDispatchResult {
 }
 
 /**
- * Builds and (optionally) dispatches a webhook payload to the external API.
+ * Fetches webhook settings from database
+ */
+async function getWebhookSettings(): Promise<{
+  webhook_url: string | null;
+  webhook_password: string | null;
+}> {
+  try {
+    const supabase = createSupabaseAdminClient();
+    const { data, error } = await supabase
+      .from("system_settings")
+      .select("webhook_url, webhook_password")
+      .single();
+
+    if (error || !data) {
+      console.warn(
+        "[WebhookHandler] No webhook settings found in database:",
+        error?.message
+      );
+      return { webhook_url: null, webhook_password: null };
+    }
+
+    return {
+      webhook_url: data.webhook_url,
+      webhook_password: data.webhook_password,
+    };
+  } catch (err) {
+    console.error("[WebhookHandler] Failed to fetch webhook settings:", err);
+    return { webhook_url: null, webhook_password: null };
+  }
+}
+
+/**
+ * Dispatches a webhook payload to the external automation API.
  *
  * @param payload - The structured data to send.
  * @returns A result object indicating success or failure.
@@ -49,47 +91,61 @@ export async function dispatchWebhook(
   });
 
   try {
-    // ─── TODO: Replace with real API endpoint ───────────────────────────────
-    // Uncomment the block below and set WEBHOOK_AUTOMATION_URL in your .env
-    // to activate live webhook dispatching.
-    //
-    // const WEBHOOK_URL =
-    //   process.env.WEBHOOK_AUTOMATION_URL || "https://your-api.com/webhook";
-    // const WEBHOOK_SECRET = process.env.WEBHOOK_AUTOMATION_SECRET || "";
-    //
-    // const response = await fetch(WEBHOOK_URL, {
-    //   method: "POST",
-    //   headers: {
-    //     "Content-Type": "application/json",
-    //     ...(WEBHOOK_SECRET
-    //       ? { Authorization: `Bearer ${WEBHOOK_SECRET}` }
-    //       : {}),
-    //   },
-    //   body: JSON.stringify(payload),
-    // });
-    //
-    // if (!response.ok) {
-    //   const text = await response.text();
-    //   console.error(
-    //     `[WebhookHandler] External API responded with ${response.status}:`,
-    //     text
-    //   );
-    //   return { success: false, status: response.status, error: text };
-    // }
-    //
-    // console.log(
-    //   `[WebhookHandler] Webhook dispatched successfully (${response.status})`,
-    //   payload
-    // );
-    // return { success: true, status: response.status };
-    // ────────────────────────────────────────────────────────────────────────
+    // Get webhook URL from env variable (priority) or database
+    let WEBHOOK_URL = process.env.WEBHOOK_SEND_MESSAGE_API;
+    let WEBHOOK_PASSWORD: string | null = null;
 
-    // Simulated success while the real API is not yet ready
+    // If not in env, fetch from database
+    if (!WEBHOOK_URL) {
+      const settings = await getWebhookSettings();
+      WEBHOOK_URL = settings.webhook_url || undefined;
+      WEBHOOK_PASSWORD = settings.webhook_password;
+    } else {
+      // If URL is from env, try to get password from database
+      const settings = await getWebhookSettings();
+      WEBHOOK_PASSWORD = settings.webhook_password;
+    }
+
+    // Validate that webhook URL is configured
+    if (!WEBHOOK_URL) {
+      const error =
+        "Webhook URL not configured. Please set it in System Settings or WEBHOOK_SEND_MESSAGE_API env variable.";
+      console.error(`[WebhookHandler] ${error}`);
+      return { success: false, error };
+    }
+
+    console.log(`[WebhookHandler] Dispatching to: ${WEBHOOK_URL}`);
+
+    // Make the API call
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+
+    // Add authorization if password is configured
+    if (WEBHOOK_PASSWORD) {
+      headers["Authorization"] = `Bearer ${WEBHOOK_PASSWORD}`;
+    }
+
+    const response = await fetch(WEBHOOK_URL, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const text = await response.text();
+      console.error(
+        `[WebhookHandler] External API responded with ${response.status}:`,
+        text
+      );
+      return { success: false, status: response.status, error: text };
+    }
+
     console.log(
-      "[WebhookHandler] (Simulated) Webhook payload ready — real API call is commented out.",
-      JSON.stringify(payload, null, 2)
+      `[WebhookHandler] Webhook dispatched successfully (${response.status})`,
+      payload
     );
-    return { success: true };
+    return { success: true, status: response.status };
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Unknown webhook dispatch error";

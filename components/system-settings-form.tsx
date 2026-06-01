@@ -19,6 +19,8 @@ interface SystemSettingsFormProps {
     primary_color: string;
     secondary_color: string;
     accent_color: string;
+    webhook_url?: string;
+    webhook_password?: string;
   };
   whatsappSettings: {
     phone_number?: string;
@@ -66,6 +68,8 @@ export function SystemSettingsForm({
     initialSettings.secondary_color,
   );
   const [accentColor, setAccentColor] = useState(initialSettings.accent_color);
+  const [webhookUrl, setWebhookUrl] = useState(initialSettings.webhook_url || "");
+  const [webhookPassword, setWebhookPassword] = useState(initialSettings.webhook_password || "");
 
   const handleFileUpload = async (file: File, type: "logo" | "favicon") => {
     setIsUploading(true);
@@ -126,6 +130,8 @@ export function SystemSettingsForm({
     formData.set("secondary_color", secondaryColor);
     formData.set("accent_color", accentColor);
     formData.set("phone_number", phoneNumber);
+    formData.set("webhook_url", webhookUrl);
+    formData.set("webhook_password", webhookPassword);
 
     startTransition(async () => {
       const result = await saveAction(formData);
@@ -352,6 +358,59 @@ export function SystemSettingsForm({
                 </>
               )}
             </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* Webhook Automation Configuration */}
+      <div className="p-5 bg-gradient-to-br from-[#F8F9FC] to-white rounded-xl border-2 border-primary/20">
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-emerald-500/10 to-[#25D366]/10 flex items-center justify-center">
+              <Key className="h-5 w-5 text-emerald-600" />
+            </div>
+            <div>
+              <Label className="text-base font-semibold text-foreground">
+                Webhook Automation Settings
+              </Label>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                Configure external webhook URL for WhatsApp message automation
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="webhook_url">Webhook URL</Label>
+              <Input
+                id="webhook_url"
+                name="webhook_url"
+                type="url"
+                placeholder="https://your-api.com/webhook"
+                value={webhookUrl}
+                onChange={(e) => setWebhookUrl(e.target.value)}
+                className="font-mono text-sm"
+              />
+              <p className="text-xs text-muted-foreground">
+                External API endpoint where incoming WhatsApp messages will be sent
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="webhook_password">Webhook Password (Optional)</Label>
+              <Input
+                id="webhook_password"
+                name="webhook_password"
+                type="password"
+                placeholder="Enter authorization password/secret"
+                value={webhookPassword}
+                onChange={(e) => setWebhookPassword(e.target.value)}
+                className="font-mono text-sm"
+              />
+              <p className="text-xs text-muted-foreground">
+                Optional Bearer token for securing webhook API calls
+              </p>
+            </div>
           </div>
         </div>
       </div>
