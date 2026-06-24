@@ -79,6 +79,7 @@ const smsLinks = [
 const toolsLinks = [
   { href: "/leads-extractor", label: "Leads Extractor", icon: Search },
   { href: "/staff", label: "Staff", icon: Users },
+  { href: "/mcp", label: "MCP Servers", icon: Sparkles },
 ];
 
 // System Logs — sub-links keyed by section so we can filter by enabledSections
@@ -482,7 +483,9 @@ export function SidebarNav({
         {/* Tools Quick Access */}
         <div className="sidebar-tools-section">
           {/* <span className="sidebar-tools-label">Tools</span> */}
-          {toolsLinks.map((link) => {
+          {toolsLinks
+            .filter((link) => link.href !== "/mcp" || user?.role === "super_admin")
+            .map((link) => {
             const active = isActive(link.href);
             return (
               <Link
