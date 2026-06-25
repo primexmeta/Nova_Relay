@@ -1350,22 +1350,26 @@ export async function getSystemSettings() {
     .single();
 
   if (error) {
-    // If no settings exist yet, return defaults
-    if (error.code === "PGRST116") {
-      return {
-        company_name: "Marketing AI",
-        tagline: "Powerful Email & WhatsApp Marketing",
-        support_email: "",
-        logo_url: "",
-        favicon_url: "",
-        primary_color: "#1BA4E5",
-        secondary_color: "#5866D2",
-        accent_color: "#9534CF",
-        webhook_url: "",
-        webhook_password: "",
-      };
+    // Fall back to default branding on ANY fetch error — no settings row yet
+    // (PGRST116) or the DB is briefly unreachable (e.g. PostgREST PGRST002
+    // schema-cache errors during a build). Branding must never crash the app/build.
+    if (error.code !== "PGRST116") {
+      console.error(
+        `getSystemSettings: falling back to defaults (${error.code ?? "?"}: ${error.message})`
+      );
     }
-    throw new Error(`Failed to fetch system settings: ${error.message}`);
+    return {
+      company_name: "Marketing AI",
+      tagline: "Powerful Email & WhatsApp Marketing",
+      support_email: "",
+      logo_url: "",
+      favicon_url: "",
+      primary_color: "#1BA4E5",
+      secondary_color: "#5866D2",
+      accent_color: "#9534CF",
+      webhook_url: "",
+      webhook_password: "",
+    };
   }
 
   return data;
