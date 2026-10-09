@@ -1,75 +1,61 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/utils/supabase/middleware";
 import { getFeatureFlags } from "./app/actions/featureFlags";
-import { getUser } from "./lib/auth.actions";
+
+const roleProtectedRoutes: Record<string, string[]> = {
+  "/whatsapp/connect": ["super_admin"],
+  "/system-settings": ["super_admin"],
+  "/whatsapp-api/documentation": ["super_admin", "admin"],
+  "/whatsapp-api/settings": ["super_admin", "admin"],
+};
+
+const featureRoutes = {
+  email: ["/email"],
+  whatsapp: ["/whatsapp"],
+  instagram: ["/instagram"],
+  sms: ["/sms"],
+};
+
+function matchesRoute(pathname: string, route: string) {
+  return pathname === route || pathname.startsWith(route + "/");
+}
 
 export async function proxy(request: NextRequest) {
-  const user = await getUser();
-
   const { pathname } = request.nextUrl;
   const flags = getFeatureFlags();
 
-  const roleProtectedRoutes = {
-    "/whatsapp/connect": ["super_admin"],
-    "/system-settings": ["super_admin"],
-    "/whatsapp-api/documentation": ["super_admin", "admin"],
-    "/whatsapp-api/settings": ["super_admin", "admin"],
-  };
-
-  const featureRoutes = {
-    email: ["/email"],
-    whatsapp: ["/whatsapp"],
-    instagram: ["/instagram"],
-    sms: ["/sms"],
-  };
-
-  if (user) {
-    for (const route in roleProtectedRoutes) {
-      const allowedRoles =
-        roleProtectedRoutes[route as keyof typeof roleProtectedRoutes];
-
-      const isMatch = pathname === route || pathname.startsWith(route + "/");
-
-      if (isMatch && !allowedRoles.includes(user.user_metadata.role)) {
-        return NextResponse.rewrite(new URL("/not-found", request.url));
-      }
-    }
-  }
-
-  let matchedFeature: keyof typeof flags | null = null;
-
-  for (const feature in featureRoutes) {
-    const routes = featureRoutes[feature as keyof typeof flags];
-    const match = routes.some(
-      (route) => pathname === route || pathname.startsWith(route + "/"),
-    );
-
-    if (match) {
-      matchedFeature = feature as keyof typeof flags;
-      break;
-    }
-  }
-
-  //  if (matchedFeature && !flags[matchedFeature]) {
-  //   // find first enabled feature
-  //   const enabledFeature = Object.keys(flags).find(
-  //     (f) => flags[f as keyof typeof flags]
-  //   ) as keyof typeof flags | undefined
-
-  //   if (enabledFeature) {
-  //     const redirectRoute = featureRoutes[enabledFeature][0]
-  //     return NextResponse.redirect(new URL(redirectRoute, request.url))
-  //   }
-
-  //   // none enabled → login
-  //   return NextResponse.redirect(new URL('/login', request.url))
-  // }
+  // Feature flags need no network call, so check them before touching Supabase.
+  const matchedFeature = (
+    Object.keys(featureRoutes) as Array<keyof typeof featureRoutes>
+  ).find((feature) =>
+    featureRoutes[feature].some((route) => matchesRoute(pathname, route)),
+  );
 
   if (matchedFeature && !flags[matchedFeature]) {
     return NextResponse.rewrite(new URL("/not-found", request.url));
   }
 
-  return await updateSession(request);
+  // This runs on every navigation and every link prefetch, so keep it to the
+  // single auth call inside updateSession. The role lives in the auth user's
+  // metadata, so no profile/company queries are needed here.
+  const { response, user } = await updateSession(request);
+
+  if (user) {
+    const role = user.user_metadata?.role;
+    const isForbidden = Object.entries(roleProtectedRoutes).some(
+      ([route, allowedRoles]) =>
+        matchesRoute(pathname, route) && !allowedRoles.includes(role),
+    );
+
+    if (isForbidden) {
+      const notFound = NextResponse.rewrite(new URL("/not-found", request.url));
+      // Carry over any refreshed session cookies.
+      response.cookies.getAll().forEach((cookie) => notFound.cookies.set(cookie));
+      return notFound;
+    }
+  }
+
+  return response;
 }
 
 export const config = {

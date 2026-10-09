@@ -1,6 +1,7 @@
 'use server';
 
 import { put } from '@vercel/blob';
+import { requireUser } from '@/lib/require-user';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;  // 10 MB for non-video
 const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB for video
@@ -64,6 +65,8 @@ function validateFile(file: File) {
 }
 
 export async function uploadFiles(formData: FormData): Promise<UploadedFile[]> {
+  await requireUser();
+
   const files = formData
     .getAll('files')
     .filter((entry): entry is File => entry instanceof File);

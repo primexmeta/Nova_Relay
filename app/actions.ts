@@ -3,6 +3,7 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { Resend } from "resend";
+import { requireUser } from "@/lib/require-user";
 
 // Helper to create the admin client to avoid repetition
 const createSupabaseAdminClient = (): SupabaseClient =>
@@ -13,6 +14,7 @@ const createSupabaseAdminClient = (): SupabaseClient =>
 
 // --- Audience Management Actions ---
 export async function getAudiences() {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase
     .from("audiences")
@@ -23,6 +25,7 @@ export async function getAudiences() {
 }
 
 export async function getAudienceById(id: string) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase
     .from("audiences")
@@ -34,6 +37,7 @@ export async function getAudienceById(id: string) {
 }
 
 export async function createAudience(formData: FormData) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const name = formData.get("name") as string;
   const description = formData.get("description") as string;
@@ -48,6 +52,7 @@ export async function createAudience(formData: FormData) {
 
 // --- Template Management Actions ---
 export async function getTemplates() {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase
     .from("templates")
@@ -58,6 +63,7 @@ export async function getTemplates() {
 }
 
 export async function getTemplateById(id: string) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase
     .from("templates")
@@ -69,6 +75,7 @@ export async function getTemplateById(id: string) {
 }
 
 export async function createTemplate(formData: FormData) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const newTemplate = {
     name: formData.get("name") as string,
@@ -83,6 +90,7 @@ export async function createTemplate(formData: FormData) {
 }
 
 export async function updateTemplate(id: string, formData: FormData) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const updatedTemplate = {
     name: formData.get("name") as string,
@@ -101,6 +109,7 @@ export async function updateTemplate(id: string, formData: FormData) {
 }
 
 export async function deleteTemplate(id: string) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const { error } = await supabase.from("templates").delete().eq("id", id);
   if (error) return { error: error.message };
@@ -125,6 +134,7 @@ export async function importContacts(
   contacts: ContactImport[],
   audienceId: string,
 ) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   if (!audienceId) return { error: "Audience ID is required." };
 
@@ -199,6 +209,7 @@ export async function getPaginatedContacts({
   sort,
   audienceId,
 }: GetContactsParams) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
@@ -306,6 +317,7 @@ export async function sendCampaign({
   audienceId: string;
   templateId: string;
 }) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   // Get settings from database, with fallback to environment variables
@@ -428,6 +440,7 @@ export async function scheduleCampaign({
   delayMax: number;
   contactIdsToSchedule: string[];
 }) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   if (!contactIdsToSchedule || contactIdsToSchedule.length === 0) {
@@ -478,6 +491,7 @@ export async function scheduleCampaign({
 
 // This function will get the detailed stats for a single campaign
 export async function getCampaignsWithStats() {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   const { data: campaignsList, error: campaignsError } = await supabase
@@ -528,6 +542,7 @@ export async function getCampaignsWithStats() {
  * Fetches details and granular stats for a single campaign.
  */
 export async function getCampaignDetails(campaignId: string) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   const campaignPromise = supabase
@@ -565,6 +580,7 @@ export async function rescheduleCampaign(
   campaignId: string,
   option: "all" | "failed_only",
 ) {
+  await requireUser();
   // --- DEBUG LOG #1: Check if the action starts and what it received ---
   console.log(`--- [ACTION] rescheduleCampaign started ---`);
   console.log(`Campaign ID: ${campaignId}, Option: ${option}`);
@@ -635,6 +651,7 @@ export async function rescheduleCampaign(
  * Only campaigns with status 'scheduled' or 'processing' can be paused.
  */
 export async function pauseCampaign(campaignId: string) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   // First, check the current status
@@ -673,6 +690,7 @@ export async function pauseCampaign(campaignId: string) {
  * Resumes a paused campaign by setting its status back to 'scheduled'.
  */
 export async function resumeCampaign(campaignId: string) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   // First, check the current status
@@ -711,6 +729,7 @@ export async function checkAudienceForCampaign(
   audienceId: string,
   templateId: string,
 ) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   const { data: contacts, error: contactsError } = await supabase
@@ -765,6 +784,7 @@ export async function checkAudienceForCampaign(
  * Gets all settings from the database
  */
 export async function getSettings() {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   // Get all settings including the new email fields
@@ -814,6 +834,7 @@ export async function getSettings() {
  * Saves settings to the database
  */
 export async function saveSettings(formData: FormData) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   const emailDisplayName = formData.get("email_display_name") as string;
@@ -865,6 +886,7 @@ export async function saveSettings(formData: FormData) {
  * Gets all unique receiving email addresses from inbox_emails
  */
 export async function getReceivingEmails() {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase
     .from("inbox_emails")
@@ -896,6 +918,7 @@ export async function getInboxEmails(
   page: number = 1,
   pageSize: number = 20,
 ) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
@@ -921,6 +944,7 @@ export async function getInboxEmails(
  * Gets a single inbox email by ID
  */
 export async function getInboxEmailById(emailId: string) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase
     .from("inbox_emails")
@@ -936,6 +960,7 @@ export async function getInboxEmailById(emailId: string) {
  * Marks an email as read
  */
 export async function markEmailAsRead(emailId: string) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const { error } = await supabase
     .from("inbox_emails")
@@ -952,6 +977,7 @@ export async function markEmailAsRead(emailId: string) {
  * Deletes an inbox email by ID
  */
 export async function deleteInboxEmail(emailId: string) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const { error } = await supabase
     .from("inbox_emails")
@@ -968,6 +994,7 @@ export async function deleteInboxEmail(emailId: string) {
  * Gets unread count for a specific email address
  */
 export async function getUnreadCount(toEmail: string) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
   const { count, error } = await supabase
     .from("inbox_emails")
@@ -991,6 +1018,7 @@ export async function replyToEmail({
   replyContent: string;
   fromEmail: string;
 }) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   // Get the original email details
@@ -1186,6 +1214,7 @@ export async function replyToEmail({
  * Uses cursor-based pagination to fetch all emails
  */
 export async function syncReceivedEmails() {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   // Get backend URL and ingest API key from settings
@@ -1379,6 +1408,7 @@ export async function getSystemSettings() {
  * Saves system branding settings
  */
 export async function saveSystemSettings(formData: FormData) {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   const companyName = formData.get("company_name") as string;
@@ -1472,6 +1502,7 @@ export async function uploadBrandingFile(
   file: File,
   type: "logo" | "favicon",
 ): Promise<{ url?: string; error?: string }> {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   try {
@@ -1530,6 +1561,7 @@ export async function uploadBrandingFile(
 export async function deleteBrandingFile(
   fileUrl: string,
 ): Promise<{ success?: string; error?: string }> {
+  await requireUser();
   const supabase = createSupabaseAdminClient();
 
   try {

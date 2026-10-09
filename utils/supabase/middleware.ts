@@ -49,7 +49,7 @@ export async function updateSession(request: NextRequest) {
     ) {
       const url = request.nextUrl.clone()
       url.pathname = '/login'
-      return NextResponse.redirect(url)
+      return { response: NextResponse.redirect(url), user }
     }
   } else {
     // User is logged in
@@ -64,7 +64,7 @@ export async function updateSession(request: NextRequest) {
       if (userRole !== 'super_admin' || setupCompleted) {
         const url = request.nextUrl.clone()
         url.pathname = '/'
-        return NextResponse.redirect(url)
+        return { response: NextResponse.redirect(url), user }
       }
     }
 
@@ -72,7 +72,7 @@ export async function updateSession(request: NextRequest) {
     if (needsPasswordChange && !request.nextUrl.pathname.startsWith('/login/change-password')) {
       const url = request.nextUrl.clone()
       url.pathname = '/login/change-password'
-      return NextResponse.redirect(url)
+      return { response: NextResponse.redirect(url), user }
     }
 
     // 2. Force company setup if needed (and password is not needed)
@@ -84,7 +84,7 @@ export async function updateSession(request: NextRequest) {
     ) {
       const url = request.nextUrl.clone()
       url.pathname = '/setup-company'
-      return NextResponse.redirect(url)
+      return { response: NextResponse.redirect(url), user }
     }
   }
 
@@ -101,5 +101,5 @@ export async function updateSession(request: NextRequest) {
   // If this is not done, you may be causing the browser and server to go out
   // of sync and terminate the user's session prematurely!
 
-  return supabaseResponse
+  return { response: supabaseResponse, user }
 }

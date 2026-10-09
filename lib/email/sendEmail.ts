@@ -2,6 +2,7 @@
 
 import { Resend } from 'resend';
 import { createClient } from '@supabase/supabase-js';
+import { requireUser } from '@/lib/require-user';
 
 const createSupabaseAdminClient = () =>
   createClient(
@@ -38,7 +39,34 @@ async function getResendApiKey(): Promise<string> {
   return data?.value || process.env.RESEND_API_KEY || '';
 }
 
+// The storage token is attached to the attachment request, so the URL must
+// point at our own Vercel Blob store and nowhere else.
+function assertOwnBlobUrl(url: string, name: string) {
+  let parsed: URL | null = null;
+  try {
+    parsed = new URL(url);
+  } catch {
+    // handled below
+  }
+
+  const storeId = process.env.BLOB_READ_WRITE_TOKEN?.match(
+    /^vercel_blob_rw_([A-Za-z0-9]+)_/,
+  )?.[1]?.toLowerCase();
+
+  const isOwnBlob =
+    parsed !== null &&
+    parsed.protocol === 'https:' &&
+    parsed.hostname.endsWith('.blob.vercel-storage.com') &&
+    (!storeId || parsed.hostname.startsWith(`${storeId}.`));
+
+  if (!isOwnBlob) {
+    throw new Error(`Attachment "${name}" is not a file uploaded through this app.`);
+  }
+}
+
 async function fetchAttachment(url: string, name: string) {
+  assertOwnBlobUrl(url, name);
+
   const res = await fetch(url, {
     headers: {
       Authorization: `Bearer ${process.env.BLOB_READ_WRITE_TOKEN}`,
@@ -72,6 +100,8 @@ export async function sendEmail({
   text: string;
   files: { url: string; name: string }[];
 }) {
+  await requireUser();
+
   const [fromEmail, resendApiKey] = await Promise.all([
     getFromEmail(),
     getResendApiKey(),

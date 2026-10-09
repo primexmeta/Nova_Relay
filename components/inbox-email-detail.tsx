@@ -49,6 +49,33 @@ function formatDate(date: Date): string {
     });
 }
 
+const EMAIL_FRAME_HEAD = `<base target="_blank"><style>
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 14px; line-height: 1.6; color: #1f2937; overflow-wrap: anywhere; }
+  img { max-width: 100%; height: auto; }
+  a { color: #1BA4E5; }
+</style>`;
+
+// Received email HTML comes from outside senders, so it is rendered in a
+// sandboxed iframe: without allow-scripts nothing in it can run in the dashboard.
+function EmailHtmlFrame({ html }: { html: string }) {
+    const [height, setHeight] = useState(300);
+
+    return (
+        <iframe
+            title="Email content"
+            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+            srcDoc={`<!doctype html><html><head>${EMAIL_FRAME_HEAD}</head><body>${html}</body></html>`}
+            className="w-full border-0"
+            style={{ height }}
+            onLoad={(e) => {
+                // allow-same-origin (still no scripts) lets us size the frame to its content
+                const doc = e.currentTarget.contentDocument;
+                if (doc) setHeight(doc.documentElement.scrollHeight);
+            }}
+        />
+    );
+}
+
 interface InboxEmailDetailProps {
     emailId: string;
     onEmailDeleted?: () => void;
@@ -356,10 +383,7 @@ export function InboxEmailDetail({ emailId, onEmailDeleted }: InboxEmailDetailPr
             {/* Email Body */}
             <div className="flex-1 overflow-y-auto px-6 py-5">
                 {email.html_content ? (
-                    <div
-                        className="prose prose-sm max-w-none dark:prose-invert prose-headings:font-semibold prose-a:text-primary"
-                        dangerouslySetInnerHTML={{ __html: email.html_content }}
-                    />
+                    <EmailHtmlFrame html={email.html_content} />
                 ) : email.text_content ? (
                     <div className="whitespace-pre-wrap text-sm leading-relaxed">
                         {email.text_content}

@@ -3,8 +3,10 @@ import { NextResponse } from "next/server";
 
 export async function GET() {
     try {
-        const settings = await getSystemSettings();
-        return NextResponse.json(settings);
+        // This route is public (the login page reads branding from it), so the
+        // webhook credentials must never be part of the response.
+        const { webhook_url, webhook_password, ...branding } = await getSystemSettings();
+        return NextResponse.json(branding);
     } catch (error) {
         console.error('Failed to fetch system settings:', error);
         return NextResponse.json(

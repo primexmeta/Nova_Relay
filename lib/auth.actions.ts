@@ -2,8 +2,11 @@
 
 import { createClient } from "@/utils/supabase/server"
 import { redirect } from "next/navigation"
+import { cache } from "react"
 
-export const getUser = async () => {
+// Memoized per request so the layout and the page share one lookup instead of
+// each paying for the auth + profile + company round trips.
+const loadUser = cache(async () => {
     try {
         const supabase = await createClient()
 
@@ -25,11 +28,13 @@ export const getUser = async () => {
             console.error("Profile fetch error:", profileError)
         }
 
-        const {data } = await supabase
-        .from("company_settings")
-        .select("name, logo_url")
-        .eq("id", profile?.company_id)
-        .single()
+        const { data } = profile?.company_id
+            ? await supabase
+                .from("company_settings")
+                .select("name, logo_url")
+                .eq("id", profile.company_id)
+                .single()
+            : { data: null }
 
         return {
             ...user,
@@ -44,7 +49,9 @@ export const getUser = async () => {
         console.error("Error getting user:", error)
         return null
     }
-}
+})
+
+export const getUser = async () => loadUser()
 
 export const logout = async () => {
     try {
