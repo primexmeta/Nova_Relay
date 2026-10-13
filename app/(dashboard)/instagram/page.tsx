@@ -3,27 +3,25 @@ export const dynamic = "force-dynamic";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import {
-  Send,
-  CheckCircle2,
-  Eye,
-  Users,
-  FileText,
-  TrendingUp,
+  Activity,
   ArrowRight,
+  Bot,
+  CheckCircle2,
   Instagram as InstagramIcon,
-  BarChart3,
+  Link2,
+  Plus,
+  Users,
+  XCircle,
+  Zap,
 } from "lucide-react";
-// import { getInstagramCampaignsWithStats } from "@/lib/instagram/campaigns.action"
+import { getInstagramStats } from "@/lib/instagram/automations.action";
 
 export default async function InstagramDashboard() {
-  // const campaigns = await getInstagramCampaignsWithStats()
-
-  // const totalCampaigns = campaigns.length
-  // const totalSent = campaigns.reduce((sum: number, c: any) => sum + (c.stats?.sent || 0), 0)
-  // const totalDelivered = campaigns.reduce((sum: number, c: any) => sum + (c.stats?.delivered || 0), 0)
-  // const totalRead = campaigns.reduce((sum: number, c: any) => sum + (c.stats?.read || 0), 0)
-  // const deliveryRate = totalSent > 0 ? ((totalDelivered / totalSent) * 100).toFixed(1) : '0'
-  // const readRate = totalSent > 0 ? ((totalRead / totalSent) * 100).toFixed(1) : '0'
+  const stats = await getInstagramStats();
+  const successRate =
+    stats.completed + stats.failed > 0
+      ? `${((stats.completed / (stats.completed + stats.failed)) * 100).toFixed(0)}%`
+      : "—";
 
   return (
     <div className="w-full space-y-8">
@@ -40,17 +38,17 @@ export default async function InstagramDashboard() {
                 Instagram Marketing
               </h1>
               <p className="text-white/80 text-sm">
-                DM campaigns, audiences & creative templates
+                Comment &amp; DM automations for your Instagram account
               </p>
             </div>
           </div>
-          <Link href="/instagram/campaigns">
+          <Link href={stats.connections ? "/instagram/automations/new" : "/instagram/connect"}>
             <Button
               size="sm"
               className="gap-2 font-medium bg-white text-pink-700 hover:bg-white/90 shadow-sm"
             >
-              <Send className="h-4 w-4" />
-              New Campaign
+              {stats.connections ? <Plus className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+              {stats.connections ? "New Automation" : "Connect Instagram"}
             </Button>
           </Link>
         </div>
@@ -60,30 +58,30 @@ export default async function InstagramDashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
-            label: "Campaigns",
-            value: "—",
-            icon: TrendingUp,
+            label: "Active Automations",
+            value: stats.activeAutomations.toLocaleString(),
+            icon: Zap,
             color: "text-pink-600",
             bg: "bg-pink-500/10",
           },
           {
-            label: "Messages Sent",
-            value: "—",
-            icon: Send,
+            label: "Runs",
+            value: stats.runs.toLocaleString(),
+            icon: Activity,
             color: "text-purple-600",
             bg: "bg-purple-500/10",
           },
           {
-            label: "Delivery Rate",
-            value: "—",
-            icon: CheckCircle2,
+            label: "Success Rate",
+            value: successRate,
+            icon: stats.failed > stats.completed ? XCircle : CheckCircle2,
             color: "text-emerald-600",
             bg: "bg-emerald-500/10",
           },
           {
-            label: "Read Rate",
-            value: "—",
-            icon: Eye,
+            label: "Contacts Reached",
+            value: stats.contacts.toLocaleString(),
+            icon: Users,
             color: "text-amber-600",
             bg: "bg-amber-500/10",
           },
@@ -113,28 +111,30 @@ export default async function InstagramDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {[
           {
-            title: "Campaigns",
-            href: "/instagram/campaigns",
-            icon: TrendingUp,
-            desc: "Create and manage DM broadcast campaigns",
+            title: "Connect",
+            href: "/instagram/connect",
+            icon: Link2,
+            desc: stats.connections
+              ? `${stats.connections} account${stats.connections === 1 ? "" : "s"} connected`
+              : "Link your Instagram Business or Creator account",
             color: "text-pink-600",
             bg: "bg-pink-500/10",
             hoverBg: "group-hover:bg-pink-500/20",
           },
           {
-            title: "Audiences",
-            href: "/instagram/audiences",
-            icon: Users,
-            desc: "Organize contact lists and segments",
+            title: "Automations",
+            href: "/instagram/automations",
+            icon: Bot,
+            desc: "Auto-DM commenters, answer DMs, story replies and Live comments",
             color: "text-purple-600",
             bg: "bg-purple-500/10",
             hoverBg: "group-hover:bg-purple-500/20",
           },
           {
-            title: "Templates",
-            href: "/instagram/templates",
-            icon: FileText,
-            desc: "Design and save reusable message templates",
+            title: "Activity",
+            href: "/instagram/activity",
+            icon: Activity,
+            desc: "See every reply your automations sent, and why any failed",
             color: "text-orange-600",
             bg: "bg-orange-500/10",
             hoverBg: "group-hover:bg-orange-500/20",
