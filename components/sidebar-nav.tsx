@@ -59,10 +59,8 @@ const whatsappLinks = [
 
 const instagramLinks = [
   { href: "/instagram", label: "Overview", icon: LayoutDashboard },
-  { href: "/instagram/connect", label: "Connect", icon: Link2 },
-  { href: "/instagram/automations", label: "Automations", icon: Bot },
-  { href: "/instagram/activity", label: "Activity", icon: ClipboardList },
   { href: "/instagram/campaigns", label: "Campaigns", icon: TrendingUp },
+  // { href: "/instagram/connect", label: "Connect", icon: Link2 },
   { href: "/instagram/audiences", label: "Audiences", icon: Users },
   // { href: "/instagram/groups", label: "Groups", icon: MessagesSquare },
   { href: "/instagram/templates", label: "Templates", icon: FileText },
