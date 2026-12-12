@@ -1,4 +1,5 @@
-import { verifySupabaseConnection, env, startWhatsAppSession, log, supabaseAdmin } from "./config";
+import { verifySupabaseConnection, env, startWhatsAppSession, log, supabaseAdmin, getIsClientReady, getWhatsAppClient } from "./config";
+import { startContactRefresh } from "./inbox";
 import { initRandomScheduler } from "./helpers";
 import { startAutomationTicker } from "./automations/ticker";
 
@@ -57,6 +58,8 @@ export const startServices = async (): Promise<boolean> => {
     initRandomScheduler();
     log.scheduler("WhatsApp scheduler started");
     startAutomationTicker();
+    // inbox: keep contact names and profile photos in step with WhatsApp
+    startContactRefresh(() => (getIsClientReady() ? getWhatsAppClient() : null));
     log.success("Server startup complete!");
     log.header("");
     return true;

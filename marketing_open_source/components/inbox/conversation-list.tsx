@@ -10,8 +10,9 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { startInboxConversation, syncInboxChats } from "@/app/inbox-actions"
-import { displayName, initialsOf, whenLabel, type Channel, type Conversation } from "@/lib/inbox/types"
+import { displayName, whenLabel, type Channel, type Conversation } from "@/lib/inbox/types"
 import { selectVisible, useInbox } from "./store"
+import { ContactAvatar } from "./contact-avatar"
 
 const FILTERS: Array<{ key: "all" | "unread"; label: string }> = [
     { key: "all", label: "All" }, { key: "unread", label: "Unread" },
@@ -89,11 +90,8 @@ function ConversationRow({ c, active, onClick }: { c: Conversation; active: bool
     const unread = c.unread_count > 0
     return (
         <button type="button" onClick={onClick}
-            className={`flex w-full items-center gap-3 border-b border-border/40 px-3 py-2.5 text-left transition-colors ${active ? "bg-teal-50" : "hover:bg-muted/60"}`}>
-            <span className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold bg-emerald-100 text-emerald-800`}>
-                {initialsOf(c)}
-                <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#25D366]" title="WhatsApp" />
-            </span>
+            className={`flex w-full items-center gap-3 border-b border-border/40 px-3 py-2.5 text-left transition-colors ${active ? "bg-muted" : "hover:bg-muted/60"}`}>
+            <ContactAvatar c={c} size={44} />
             <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
                     <span className={`truncate text-sm ${unread ? "font-semibold" : "font-medium"}`}>

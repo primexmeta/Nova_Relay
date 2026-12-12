@@ -5,10 +5,12 @@ import type { Message, MessageMedia } from "whatsapp-web.js";
 import { log } from "../config";
 import { isGroupChat } from "../channels/types";
 import { mediaKindOfMime, uploadBase64 } from "./media";
-import { insertMessage, setMessageMedia, updateMessageStatus, type MessageType } from "./store";
+import { insertMessage, setMessageMedia, updateMessageStatus, type MessageType, type Quote } from "./store";
 
 export * from "./store";
 export * from "./media";
+export * from "./contacts";
+export * from "./voice";
 
 // ─── WhatsApp Web ────────────────────────────────────────────────────────────
 
@@ -55,6 +57,21 @@ export const downloadWithTimeout = (msg: Message): Promise<MessageMedia | null> 
         new Promise<null>((resolve) => setTimeout(() => resolve(null), DOWNLOAD_TIMEOUT_MS)),
     ]).then((m) => m ?? null);
 
+/** Size in bytes of a base64 payload. */
+const sizeOfBase64 = (data: string) => Math.floor((data.length * 3) / 4) - (data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0);
+
+/** What a reply quotes, read from the message WhatsApp already has locally. */
+export const quoteOf = async (msg: Message): Promise<Quote | null> => {
+    if (!msg.hasQuotedMsg) return null;
+    try {
+        const q = await Promise.race([msg.getQuotedMessage(), new Promise<null>((r) => setTimeout(() => r(null), 5_000))]);
+        if (!q) return null;
+        return { waId: q.id?._serialized ?? null, body: q.body || PLACEHOLDER[String(q.type)] || null, type: webTypeOf(String(q.type)), fromMe: !!q.fromMe };
+    } catch {
+        return null;
+    }
+};
+
 const webName = (msg: Message) => ((msg as unknown as { _data?: { notifyName?: string } })._data?.notifyName) || null;
 
 /**
@@ -79,10 +96,14 @@ export const recordWebMessage = async (
     if (!body && !msg.hasMedia && !downloaded) return;
     let mediaUrl: string | null = null;
     let mediaMime: string | null = null;
+    let mediaName: string | null = null;
+    let mediaSize: number | null = null;
     try {
         const media = downloaded ?? (msg.hasMedia && type !== "other" && !opts.skipDownload ? await downloadWithTimeout(msg) : null);
         if (media?.data) {
             mediaMime = media.mimetype;
+            mediaName = media.filename ?? null;
+            mediaSize = sizeOfBase64(media.data);
             mediaUrl = await uploadBase64(media.data, media.mimetype, msg.id._serialized, media.filename);
         }
     } catch (e) {
@@ -96,6 +117,11 @@ export const recordWebMessage = async (
         body,
         mediaUrl,
         mediaMime,
+        mediaName,
+        mediaSize,
+        isVoice: String(msg.type) === "ptt",
+        deleted: String(msg.type) === "revoked",
+        quote: await quoteOf(msg),
         status: msg.fromMe ? "sent" : "received",
         waMessageId: msg.id._serialized,
         senderName: msg.fromMe ? null : webName(msg),
@@ -120,6 +146,6 @@ export const attachWebMedia = async (msg: Message): Promise<boolean> => {
     if (!media?.data) return false;
     const url = await uploadBase64(media.data, media.mimetype, msg.id._serialized, media.filename);
     if (!url) return false;
-    await setMessageMedia(msg.id._serialized, url, media.mimetype, mediaKindOfMime(media.mimetype));
+    await setMessageMedia(msg.id._serialized, url, media.mimetype, mediaKindOfMime(media.mimetype), { name: media.filename ?? null, size: sizeOfBase64(media.data) });
     return true;
 };

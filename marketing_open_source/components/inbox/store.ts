@@ -22,6 +22,7 @@ interface InboxState {
     setQuery: (q: string) => void
     prependMessages: (conversationId: string, rows: Message[], hasMore: boolean) => void
     upsertMessage: (row: Message) => void
+    removeMessage: (conversationId: string, id: string) => void
     setLoading: (conversationId: string, v: boolean) => void
     clearUnread: (conversationId: string) => void
 }
@@ -68,6 +69,8 @@ export const useInbox = create<InboxState>((set) => ({
         }),
     upsertMessage: (row) =>
         set((s) => ({ messages: { ...s.messages, [row.conversation_id]: mergeInto(s.messages[row.conversation_id] ?? [], row) } })),
+    removeMessage: (conversationId, id) =>
+        set((s) => ({ messages: { ...s.messages, [conversationId]: (s.messages[conversationId] ?? []).filter((m) => m.id !== id) } })),
     setLoading: (conversationId, v) => set((s) => ({ loading: { ...s.loading, [conversationId]: v } })),
     clearUnread: (conversationId) =>
         set((s) => {
@@ -81,6 +84,6 @@ export const selectVisible = (s: InboxState): Conversation[] => {
     const q = s.query.trim().toLowerCase()
     return Object.values(s.conversations)
         .filter((c) => (s.filter === "all" ? true : c.unread_count > 0))
-        .filter((c) => !q || (c.name ?? "").toLowerCase().includes(q) || (!!c.phone && !!q.replace(/\D/g, "") && c.phone.includes(q.replace(/\D/g, ""))) || (c.last_message_text ?? "").toLowerCase().includes(q))
+        .filter((c) => !q || [c.custom_name, c.name, c.push_name].some((n) => (n ?? "").toLowerCase().includes(q)) || (!!c.phone && !!q.replace(/\D/g, "") && c.phone.includes(q.replace(/\D/g, ""))) || (c.last_message_text ?? "").toLowerCase().includes(q))
         .sort((a, b) => (b.last_message_at ?? "").localeCompare(a.last_message_at ?? ""))
 }

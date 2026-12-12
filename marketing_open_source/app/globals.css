@@ -656,3 +656,14 @@
   padding: 4px;
 }
 
+
+/* WhatsApp chat wallpaper: the familiar beige with a faint doodle-like dot pattern; deep slate in dark mode */
+.wa-chat-bg {
+  background-color: #efeae2;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.dark .wa-chat-bg {
+  background-color: #0b141a;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+}

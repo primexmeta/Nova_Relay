@@ -412,7 +412,12 @@ create table public.wa_conversations (
     chat_id                text not null,
     -- the real phone number in digits; null for an @lid chat whose number WhatsApp has not shared
     phone                  text,
+    -- the name saved in the phone's contacts, or a business's verified name (refreshed from WhatsApp)
     name                   text,
+    -- the name the person set on their own WhatsApp profile ("~Aman" in WhatsApp)
+    push_name              text,
+    -- a name the owner typed in the dashboard; wins over the other two and is never overwritten
+    custom_name            text,
     last_message_text      text,
     last_message_at        timestamptz,
     last_message_direction text check (last_message_direction in ('in', 'out')),
@@ -420,6 +425,11 @@ create table public.wa_conversations (
     status                 text not null default 'open' check (status in ('open', 'closed')),
     labels                 text[] not null default '{}',
     blocked                boolean not null default false,
+    -- the contact's WhatsApp profile photo, copied to Storage; avatar_source is WhatsApp's file path, so a new photo is
+    -- spotted when it changes; null when they have none or hide it
+    avatar_url             text,
+    avatar_source          text,
+    avatar_checked_at      timestamptz,
     created_at             timestamptz not null default now(),
     updated_at             timestamptz not null default now(),
     constraint wa_conversations_channel_chat_id_key unique (channel, chat_id)
@@ -428,6 +438,8 @@ comment on table public.wa_conversations is
     'Live inbox: one row per WhatsApp chat, carrying what the chat list needs (last message, unread count, labels, '
     'blocked) so the list never scans messages.';
 create index wa_conversations_last_idx on public.wa_conversations (last_message_at desc nulls last);
+-- profile photo refresh picks the chats checked longest ago
+create index wa_conversations_avatar_checked_idx on public.wa_conversations (avatar_checked_at nulls first);
 
 create table public.wa_messages (
     id              uuid primary key default gen_random_uuid(),
@@ -447,6 +459,22 @@ create table public.wa_messages (
     client_ref      text,
     sender_name     text,
     error           text,
+    -- file name and size of an attachment (documents show them)
+    media_name      text,
+    media_size      bigint,
+    -- true for a recorded voice note (as opposed to an audio file)
+    is_voice        boolean not null default false,
+    -- the message this one replies to: its WhatsApp id plus a copy of what it said, so the quote shows even when
+    -- the original is not loaded
+    quoted_wa_id    text,
+    quoted_body     text,
+    quoted_type     text,
+    quoted_from_me  boolean,
+    -- emoji reactions: { "<sender id or 'me'>": "👍" }
+    reactions       jsonb not null default '{}'::jsonb,
+    edited_at       timestamptz,
+    -- deleted for everyone; body and file are cleared
+    deleted_at      timestamptz,
     created_at      timestamptz not null default now(),
     -- plain UNIQUE (NULLs never conflict) so ON CONFLICT (wa_message_id) works for PostgREST upserts
     constraint wa_messages_wa_message_id_key unique (wa_message_id)
@@ -464,7 +492,7 @@ create function public.wa_messages_after_insert() returns trigger
 as $$
 begin
     update public.wa_conversations
-    set last_message_text = coalesce(nullif(new.body, ''), case new.type
+    set last_message_text = case when new.deleted_at is not null then 'This message was deleted' else coalesce(nullif(new.body, ''), case new.type
             when 'image' then '📷 Photo'
             when 'video' then '🎥 Video'
             when 'audio' then '🎤 Voice message'
@@ -473,7 +501,7 @@ begin
             when 'location' then '📍 Location'
             when 'text' then ''
             else 'Message'
-        end),
+        end) end,
         last_message_at = new.created_at,
         last_message_direction = new.direction,
         unread_count = case when new.direction = 'in' then unread_count + 1 else unread_count end,

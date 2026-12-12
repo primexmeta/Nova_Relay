@@ -40,9 +40,9 @@ const wrap = async <T>(fn: () => Promise<T>): Promise<Result<T>> => {
 }
 
 /** Sends a text on the conversation's channel. `clientRef` ties the stored row to the optimistic bubble. */
-export async function sendInboxMessage(conversationId: string, text: string, clientRef: string) {
+export async function sendInboxMessage(conversationId: string, text: string, clientRef: string, replyTo?: string | null) {
     await requireOwner()
-    return wrap(() => callWorker<{ message: Message | null; wa_message_id: string | null }>("/inbox/send", { conversation_id: conversationId, text, client_ref: clientRef }))
+    return wrap(() => callWorker<{ message: Message | null; wa_message_id: string | null }>("/inbox/send", { conversation_id: conversationId, text, client_ref: clientRef, reply_to: replyTo ?? undefined }))
 }
 
 /** Clears unread and sends the "seen" receipt on the channel. */
@@ -91,4 +91,40 @@ export async function updateInboxConversation(conversationId: string, patch: { n
 export async function syncInboxChats() {
     await requireOwner()
     return wrap(() => callWorker<{ synced: number }>("/inbox/sync", {}))
+}
+
+/** React to a message (empty emoji removes your reaction). */
+export async function reactToInboxMessage(messageId: string, emoji: string) {
+    await requireOwner()
+    return wrap(() => callWorker<{ message: Message | null }>("/inbox/react", { message_id: messageId, emoji }))
+}
+
+/** Edit one of your own text messages (WhatsApp allows 15 minutes). */
+export async function editInboxMessage(messageId: string, text: string) {
+    await requireOwner()
+    return wrap(() => callWorker<{ message: Message | null }>("/inbox/edit", { message_id: messageId, text }))
+}
+
+/** Delete a message for everyone (your own) or only here. */
+export async function deleteInboxMessage(messageId: string, everyone: boolean) {
+    await requireOwner()
+    return wrap(() => callWorker<{ message?: Message | null; removed?: string }>("/inbox/delete", { message_id: messageId, everyone }))
+}
+
+/** Forward a message to another chat. */
+export async function forwardInboxMessage(messageId: string, conversationId: string) {
+    await requireOwner()
+    return wrap(() => callWorker<{ ok: true }>("/inbox/forward", { message_id: messageId, conversation_id: conversationId }))
+}
+
+/** Shows "typing…" to the contact. */
+export async function sendInboxTyping(conversationId: string) {
+    await requireOwner()
+    return wrap(() => callWorker<{ ok: true }>("/inbox/typing", { conversation_id: conversationId }))
+}
+
+/** Re-reads the contact's names and profile photo from WhatsApp. */
+export async function refreshInboxContact(conversationId: string, force = false) {
+    await requireOwner()
+    return wrap(() => callWorker<{ conversation: Conversation | null }>("/inbox/contact", { conversation_id: conversationId, force }))
 }

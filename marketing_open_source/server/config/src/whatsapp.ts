@@ -6,7 +6,7 @@ import * as path from "path";
 import { log } from "./logger";
 import { resolveChromePath } from "./chrome";
 import { processWhatsAppAutomation, processWhatsAppPollVote, processWhatsAppGroupMessage, processWhatsAppGroupMembership, processWhatsAppReaction } from "../../helpers";
-import { downloadWithTimeout, isSystemMessage, recordWebAck, recordWebMessage } from "../../inbox";
+import { downloadWithTimeout, ensureConversation, isSystemMessage, recordWebAck, recordWebMessage, refreshContact, setMessageDeleted, setMessageEdited, setMessageReaction } from "../../inbox";
 import { insertInboxMessage, updateSendingLogByMessageId, getConnection, updateConnection } from "../../supabase";
 
 /**
@@ -349,7 +349,16 @@ export const initializeWhatsAppClient = (): Client => {
             // Run automation engine only for new messages in personal chats (not groups)
             const isGroup = from.endsWith("@g.us");
             // Inbox (chat UI): DMs only, media goes to Storage
-            if (!isGroup) recordWebMessage(msg, downloaded, await phoneForChat(client, from)).catch((e) => log.error(`[Inbox] record incoming: ${e instanceof Error ? e.message : e}`));
+            if (!isGroup) {
+                const phone = await phoneForChat(client, from);
+                recordWebMessage(msg, downloaded, phone)
+                    // a message is a good moment to see whether their name or photo changed (at most hourly)
+                    .then(async () => {
+                        const conv = await ensureConversation("web", from, {}, phone);
+                        if (conv) await refreshContact(client, conv, 3600_000);
+                    })
+                    .catch((e) => log.error(`[Inbox] record incoming: ${e instanceof Error ? e.message : e}`));
+            }
             if (body && !isGroup && !isOldMessage) {
                 const senderName = ((msg as any)._data?.notifyName as string | undefined) || undefined;
                 processWhatsAppAutomation(from, body, inboxRow?.id, senderName).catch((err) =>
@@ -371,6 +380,16 @@ export const initializeWhatsAppClient = (): Client => {
         void (async () => recordWebMessage(msg, null, await phoneForChat(client, msg.to)))().catch((e) => log.error(`[Inbox] record outgoing: ${e instanceof Error ? e.message : e}`));
     });
 
+    // Inbox: deleted for everyone, edited, reacted to
+    client.on("message_revoke_everyone", (message: Message, revoked?: Message | null) => {
+        const id = revoked?.id?._serialized ?? message?.id?._serialized;
+        if (id) setMessageDeleted(id).catch(() => undefined);
+    });
+    client.on("message_edit", (message: Message, newBody: unknown) => {
+        const id = message?.id?._serialized;
+        if (id && typeof newBody === "string") setMessageEdited(id, newBody).catch(() => undefined);
+    });
+
     // Group membership — Invite Tracker
     client.on("group_join", (notification: GroupNotification) => {
         processWhatsAppGroupMembership("join", notification).catch(() => {});
@@ -382,6 +401,8 @@ export const initializeWhatsAppClient = (): Client => {
     // Reaction on a message — Giveaway "react to enter" requirement
     client.on("message_reaction", (reaction: Reaction) => {
         if (!reaction?.msgId || !reaction.senderId) return;
+        const fromMe = !!(reaction.id as unknown as { fromMe?: boolean } | undefined)?.fromMe;
+        setMessageReaction(reaction.msgId._serialized, fromMe ? "me" : reaction.senderId, reaction.reaction ?? "").catch(() => undefined);
         processWhatsAppReaction({
             chatId: reaction.msgId.remote,
             messageId: reaction.msgId._serialized,

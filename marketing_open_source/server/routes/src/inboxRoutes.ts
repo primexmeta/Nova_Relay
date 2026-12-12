@@ -4,7 +4,8 @@ import multer from "multer";
 import type { Message } from "whatsapp-web.js";
 import { authenticateJWT, getIsClientReady, getWhatsAppClient, log } from "../../config";
 import { channelUnavailableMessage, senderForChannel } from "../../channels";
-import { attachWebMedia, ensureConversation, getConversation, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, recordWebMessage, uploadMedia } from "../../inbox";
+import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, removeMessage, setMessageDeleted, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
+import type { Quote } from "../../inbox";
 import type { MessageType } from "../../inbox";
 
 // Worker side of the inbox (all under /v1/inbox). The dashboard reads wa_conversations /
@@ -20,13 +21,46 @@ const fail = (res: Response, error: unknown, status = 500) => {
 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 
+/** The message a dashboard reply quotes (by our row id), as the WhatsApp id to send with and the copy to store. */
+const replyTarget = async (replyTo: unknown, conversationId: string): Promise<{ quotedMessageId?: string; quote: Quote | null }> => {
+    const id = str(replyTo);
+    if (!id) return { quote: null };
+    const m = await getMessage(id);
+    if (!m || m.conversation_id !== conversationId || !m.wa_message_id) return { quote: null };
+    return {
+        quotedMessageId: m.wa_message_id,
+        quote: { waId: m.wa_message_id, body: m.deleted_at ? null : m.body, type: m.type, fromMe: m.direction === "out" },
+    };
+};
+
+/** The live WhatsApp message behind one of our rows, or an error to send back. */
+const liveMessage = async (res: Response, messageId: unknown) => {
+    const id = str(messageId);
+    const row = id ? await getMessage(id) : null;
+    if (!row || !row.wa_message_id) {
+        res.status(404).json({ error: "Message not found" });
+        return null;
+    }
+    const client = getIsClientReady() ? getWhatsAppClient() : null;
+    if (!client) {
+        res.status(503).json({ error: "WhatsApp is not connected" });
+        return null;
+    }
+    const msg = await client.getMessageById(row.wa_message_id).catch(() => null);
+    if (!msg) {
+        res.status(410).json({ error: "WhatsApp no longer has this message" });
+        return null;
+    }
+    return { row, msg, client };
+};
+
 /**
  * POST /inbox/send  Body: { conversation_id, text, client_ref? }
  * Sends on the conversation's channel and stores the message with the caller's client_ref,
  * so the optimistic bubble in the dashboard can be matched to the stored row.
  */
 router.post("/send", authenticateJWT, async (req: Request, res: Response) => {
-    const { conversation_id, text, client_ref } = req.body ?? {};
+    const { conversation_id, text, client_ref, reply_to } = req.body ?? {};
     if (typeof conversation_id !== "string" || typeof text !== "string" || !text.trim()) {
         res.status(400).json({ error: "conversation_id and text are required" });
         return;
@@ -46,16 +80,17 @@ router.post("/send", authenticateJWT, async (req: Request, res: Response) => {
         return;
     }
     const body = text.trim().slice(0, 4096);
+    const { quotedMessageId, quote } = await replyTarget(reply_to, conv.id);
     try {
-        const sent = await sender.sendText(conv.chat_id, body);
+        const sent = await sender.sendText(conv.chat_id, body, quotedMessageId ? { quotedMessageId } : undefined);
         const row = await insertMessage(
-            { channel: conv.channel, chatId: conv.chat_id, direction: "out", body, status: "sent", waMessageId: sent.id ?? null, clientRef: str(client_ref) ?? null },
+            { channel: conv.channel, chatId: conv.chat_id, direction: "out", body, status: "sent", waMessageId: sent.id ?? null, clientRef: str(client_ref) ?? null, quote },
             { merge: true }
         );
         res.json({ message: row, wa_message_id: sent.id ?? null });
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        await insertMessage({ channel: conv.channel, chatId: conv.chat_id, direction: "out", body, status: "failed", clientRef: str(client_ref) ?? null });
+        await insertMessage({ channel: conv.channel, chatId: conv.chat_id, direction: "out", body, status: "failed", clientRef: str(client_ref) ?? null, quote });
         fail(res, message, 502);
     }
 });
@@ -74,11 +109,12 @@ router.post("/media", authenticateJWT, upload.single("file"), async (req: Reques
     const conversationId = str(req.body?.conversation_id);
     const caption = (str(req.body?.caption) ?? "").trim().slice(0, 1024);
     const clientRef = str(req.body?.client_ref) ?? null;
+    const wantsVoice = req.body?.voice === "1";
     if (!file || !conversationId) {
         res.status(400).json({ error: "file and conversation_id are required" });
         return;
     }
-    const mime = file.mimetype || "application/octet-stream";
+    let mime = file.mimetype || "application/octet-stream";
     const kind = mediaKindOfMime(mime);
     if (file.size > (LIMITS[kind] ?? LIMITS.document!)) {
         res.status(413).json({ error: `${kind} files can be at most ${Math.round((LIMITS[kind] ?? 0) / 1024 / 1024) || 0.5} MB on WhatsApp` });
@@ -99,18 +135,27 @@ router.post("/media", authenticateJWT, upload.single("file"), async (req: Reques
         return;
     }
     const type: MessageType = kind === "sticker" ? "sticker" : kind;
-    const bytes = new Uint8Array(file.buffer);
-    const mediaUrl = await uploadMedia(bytes, mime, `${conv.chat_id.split("@")[0]}-${Date.now()}`, file.originalname);
+    let bytes: Uint8Array = new Uint8Array(file.buffer);
+    let filename = file.originalname || `file.${mime.split("/")[1] ?? "bin"}`;
+    let voice = false;
+    if (wantsVoice && kind === "audio") {
+        const v = await prepareVoiceNote(bytes, mime);
+        bytes = v.bytes; mime = v.mime; voice = v.voice;
+        filename = voice ? "voice.ogg" : filename;
+    }
+    const { quotedMessageId, quote } = await replyTarget(req.body?.reply_to, conv.id);
+    const mediaUrl = await uploadMedia(bytes, mime, `${conv.chat_id.split("@")[0]}-${Date.now()}`, filename);
+    const fileInfo = { mediaName: voice ? null : filename, mediaSize: bytes.byteLength, isVoice: voice, quote };
     try {
-        const sent = await sender.sendMediaBytes(conv.chat_id, { bytes, mime, filename: file.originalname || `file.${mime.split("/")[1] ?? "bin"}` }, caption || undefined);
+        const sent = await sender.sendMediaBytes(conv.chat_id, { bytes, mime, filename }, voice ? undefined : caption || undefined, { voice, ...(quotedMessageId ? { quotedMessageId } : {}) });
         const row = await insertMessage(
-            { channel: conv.channel, chatId: conv.chat_id, direction: "out", type, body: caption || null, mediaUrl, mediaMime: mime, status: "sent", waMessageId: sent.id ?? null, clientRef },
+            { channel: conv.channel, chatId: conv.chat_id, direction: "out", type, body: (!voice && caption) || null, mediaUrl, mediaMime: mime, status: "sent", waMessageId: sent.id ?? null, clientRef, ...fileInfo },
             { merge: true }
         );
         res.json({ message: row, wa_message_id: sent.id ?? null });
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        await insertMessage({ channel: conv.channel, chatId: conv.chat_id, direction: "out", type, body: caption || null, mediaUrl, mediaMime: mime, status: "failed", clientRef });
+        await insertMessage({ channel: conv.channel, chatId: conv.chat_id, direction: "out", type, body: (!voice && caption) || null, mediaUrl, mediaMime: mime, status: "failed", clientRef, ...fileInfo });
         fail(res, message, 502);
     }
 });
@@ -152,8 +197,9 @@ router.post("/update", authenticateJWT, async (req: Request, res: Response) => {
         res.status(400).json({ error: "conversation_id is required" });
         return;
     }
-    const patch: { name?: string | null; status?: "open" | "closed" } = {};
-    if ("name" in (req.body ?? {})) patch.name = str(req.body.name)?.trim().slice(0, 120) || null;
+    // the owner's own name for the contact; empty clears it and WhatsApp's names show again
+    const patch: { custom_name?: string | null; status?: "open" | "closed" } = {};
+    if ("name" in (req.body ?? {})) patch.custom_name = str(req.body.name)?.trim().slice(0, 120) || null;
     if (req.body?.status === "open" || req.body?.status === "closed") patch.status = req.body.status;
     if (!Object.keys(patch).length) {
         res.status(400).json({ error: "Nothing to update" });
@@ -178,7 +224,7 @@ router.post("/start", authenticateJWT, async (req: Request, res: Response) => {
         res.status(400).json({ error: "a valid phone is required" });
         return;
     }
-    const conv = await ensureConversation("web", `${digits}@c.us`, typeof name === "string" && name.trim() ? name.trim() : null);
+    const conv = await ensureConversation("web", `${digits}@c.us`, { customName: typeof name === "string" ? name : null });
     if (!conv) {
         fail(res, "Could not create the conversation");
         return;
@@ -208,6 +254,127 @@ router.post("/read", authenticateJWT, async (req: Request, res: Response) => {
         log.error(`[Inbox] seen ${id}: ${e instanceof Error ? e.message : e}`);
     }
     res.json({ conversation: conv });
+});
+
+
+/** POST /inbox/react  Body: { message_id, emoji }  (empty emoji removes our reaction) */
+router.post("/react", authenticateJWT, async (req: Request, res: Response) => {
+    const emoji = typeof req.body?.emoji === "string" ? req.body.emoji.slice(0, 16) : null;
+    if (emoji === null) {
+        res.status(400).json({ error: "emoji is required" });
+        return;
+    }
+    const live = await liveMessage(res, req.body?.message_id);
+    if (!live) return;
+    try {
+        await live.msg.react(emoji);
+        res.json({ message: await setMessageReaction(live.row.wa_message_id!, "me", emoji) });
+    } catch (error) {
+        fail(res, error, 502);
+    }
+});
+
+/** POST /inbox/edit  Body: { message_id, text }  (our own text messages, within WhatsApp's 15 minutes) */
+router.post("/edit", authenticateJWT, async (req: Request, res: Response) => {
+    const text = str(req.body?.text)?.trim();
+    if (!text) {
+        res.status(400).json({ error: "text is required" });
+        return;
+    }
+    const live = await liveMessage(res, req.body?.message_id);
+    if (!live) return;
+    if (live.row.direction !== "out" || live.row.type !== "text") {
+        res.status(400).json({ error: "Only your own text messages can be edited" });
+        return;
+    }
+    if (Date.now() - new Date(live.row.created_at).getTime() > 15 * 60_000) {
+        res.status(400).json({ error: "WhatsApp only allows editing for 15 minutes after sending" });
+        return;
+    }
+    try {
+        const edited = await live.msg.edit(text.slice(0, 4096));
+        if (!edited) throw new Error("WhatsApp did not accept the edit");
+        res.json({ message: await setMessageEdited(live.row.wa_message_id!, text.slice(0, 4096)) });
+    } catch (error) {
+        fail(res, error, 502);
+    }
+});
+
+/** POST /inbox/delete  Body: { message_id, everyone }  everyone: delete on WhatsApp for both sides; else only here */
+router.post("/delete", authenticateJWT, async (req: Request, res: Response) => {
+    const everyone = req.body?.everyone === true;
+    if (!everyone) {
+        const row = str(req.body?.message_id) ? await getMessage(req.body.message_id) : null;
+        if (!row) {
+            res.status(404).json({ error: "Message not found" });
+            return;
+        }
+        // delete for me: hide it on the phone too when WhatsApp still has it
+        const client = getIsClientReady() ? getWhatsAppClient() : null;
+        if (client && row.wa_message_id) {
+            const msg = await client.getMessageById(row.wa_message_id).catch(() => null);
+            await msg?.delete(false).catch(() => undefined);
+        }
+        await removeMessage(row.id);
+        res.json({ removed: row.id });
+        return;
+    }
+    const live = await liveMessage(res, req.body?.message_id);
+    if (!live) return;
+    if (live.row.direction !== "out") {
+        res.status(400).json({ error: "Only your own messages can be deleted for everyone" });
+        return;
+    }
+    try {
+        await live.msg.delete(true);
+        res.json({ message: await setMessageDeleted(live.row.wa_message_id!) });
+    } catch (error) {
+        fail(res, error, 502);
+    }
+});
+
+/** POST /inbox/forward  Body: { message_id, conversation_id }  forwards a message to another chat */
+router.post("/forward", authenticateJWT, async (req: Request, res: Response) => {
+    const target = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
+    if (!target) {
+        res.status(404).json({ error: "Conversation not found" });
+        return;
+    }
+    if (target.blocked) {
+        res.status(409).json({ error: "That contact is blocked" });
+        return;
+    }
+    const live = await liveMessage(res, req.body?.message_id);
+    if (!live) return;
+    try {
+        await live.msg.forward(target.chat_id);
+        res.json({ ok: true });
+    } catch (error) {
+        fail(res, error, 502);
+    }
+});
+
+/** POST /inbox/typing  Body: { conversation_id }  shows "typing…" to the contact for a few seconds */
+router.post("/typing", authenticateJWT, async (req: Request, res: Response) => {
+    const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
+    const client = getIsClientReady() ? getWhatsAppClient() : null;
+    if (conv && client) {
+        const chat = await client.getChatById(conv.chat_id).catch(() => null);
+        await chat?.sendStateTyping().catch(() => undefined);
+    }
+    res.json({ ok: true });
+});
+
+/** POST /inbox/contact  Body: { conversation_id }  re-reads the contact's names and photo (at most every 10 minutes) */
+router.post("/contact", authenticateJWT, async (req: Request, res: Response) => {
+    const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
+    const client = getIsClientReady() ? getWhatsAppClient() : null;
+    if (!conv) {
+        res.status(404).json({ error: "Conversation not found" });
+        return;
+    }
+    if (client) await refreshContact(client, conv, req.body?.force === true ? 0 : 10 * 60_000);
+    res.json({ conversation: await getConversation(conv.id) });
 });
 
 /**
@@ -245,7 +412,7 @@ router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
             const results = await Promise.all(chats.slice(i, i + BATCH).map(async (chat) => {
                 const chatId = chat.id._serialized;
                 const phone = phoneOf.get(chatId) ?? null;
-                const conv = await ensureConversation("web", chatId, chat.name || null, phone);
+                const conv = await ensureConversation("web", chatId, {}, phone);
                 if (!conv) return false;
                 // the latest message a person actually sent (WhatsApp's own notices are skipped); media is downloaded
                 let last = chat.lastMessage && !isSystemMessage(String(chat.lastMessage.type)) ? chat.lastMessage : null;
@@ -274,6 +441,11 @@ router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
                 saved += done.filter(Boolean).length;
             }
             log.info(`[Inbox] sync media: ${saved} of ${needMedia.length} files saved (the rest are no longer on the phone)`);
+        })();
+        // alongside: every chat's saved name, profile name and photo
+        void (async () => {
+            const checked = await refreshDueContacts(client, 0, 5000).catch(() => 0);
+            log.info(`[Inbox] sync contacts: names and photos checked for ${checked} chats`);
         })();
     } catch (error) {
         fail(res, error);

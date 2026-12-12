@@ -12,7 +12,13 @@ export type Conversation = {
     chat_id: string
     /** digits of the real number; null when WhatsApp has not shared it (private @lid contacts) */
     phone: string | null
+    /** saved in the phone's contacts, or a business's verified name */
     name: string | null
+    /** the person's own WhatsApp profile name */
+    push_name: string | null
+    /** typed by the owner in the dashboard; wins over the others */
+    custom_name: string | null
+    avatar_url: string | null
     last_message_text: string | null
     last_message_at: string | null
     last_message_direction: Direction | null
@@ -37,10 +43,20 @@ export type Message = {
     client_ref: string | null
     sender_name: string | null
     error: string | null
+    media_name: string | null
+    media_size: number | null
+    is_voice: boolean
+    quoted_wa_id: string | null
+    quoted_body: string | null
+    quoted_type: string | null
+    quoted_from_me: boolean | null
+    reactions: Record<string, string>
+    edited_at: string | null
+    deleted_at: string | null
     created_at: string
 }
 
-export const CONVERSATION_COLS = "id, channel, chat_id, phone, name, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked"
+export const CONVERSATION_COLS = "id, channel, chat_id, phone, name, push_name, custom_name, avatar_url, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked"
 
 /** WhatsApp's per-type media limits; the composer checks these before uploading. */
 export const MEDIA_LIMITS: Record<string, number> = { image: 5 * 1024 * 1024, sticker: 500 * 1024, video: 16 * 1024 * 1024, audio: 16 * 1024 * 1024, document: 100 * 1024 * 1024 }
@@ -53,17 +69,27 @@ export const mediaKindOfMime = (mime: string): "image" | "sticker" | "video" | "
     return "document"
 }
 export const formatBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
-export const MESSAGE_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, error, created_at"
+export const MESSAGE_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, error, media_name, media_size, is_voice, quoted_wa_id, quoted_body, quoted_type, quoted_from_me, reactions, edited_at, deleted_at, created_at"
 
 export const CONVERSATION_PAGE = 60
 export const MESSAGE_PAGE = 40
 
 export const formatPhone = (phone: string | null | undefined) => (phone ? `+${phone}` : null)
 
-export const displayName = (c: Pick<Conversation, "name" | "phone">) => c.name?.trim() || formatPhone(c.phone) || "Unknown contact"
+type Named = Pick<Conversation, "name" | "phone"> & Partial<Pick<Conversation, "push_name" | "custom_name">>
 
-export const initialsOf = (c: Pick<Conversation, "name" | "phone">) => {
-    const n = c.name?.trim()
+/** Your own name for them, else the saved contact name, else the number, else their WhatsApp profile name. */
+export const displayName = (c: Named) =>
+    c.custom_name?.trim() || c.name?.trim() || formatPhone(c.phone) || (c.push_name ? `~${c.push_name}` : null) || "Unknown contact"
+
+/** Their WhatsApp profile name, shown beside the number when you have not saved them ("~Aman"). */
+export const profileNameHint = (c: Named) => {
+    const shown = c.custom_name?.trim() || c.name?.trim()
+    return !shown && c.push_name && c.phone ? `~${c.push_name}` : null
+}
+
+export const initialsOf = (c: Named) => {
+    const n = c.custom_name?.trim() || c.name?.trim() || c.push_name?.trim()
     if (!n) return c.phone ? c.phone.slice(-2) : "?"
     const parts = n.split(/\s+/)
     return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase()
@@ -92,7 +118,8 @@ export const dayLabel = (iso: string) => {
     return d.toLocaleDateString([], { day: "numeric", month: "long", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" })
 }
 
-export const previewOf = (m: Pick<Message, "type" | "body">) => {
+export const previewOf = (m: Pick<Message, "type" | "body"> & Partial<Pick<Message, "deleted_at">>) => {
+    if (m.deleted_at) return "This message was deleted"
     if (m.body?.trim()) return m.body.trim()
     const label: Record<MessageType, string> = { text: "", image: "📷 Photo", video: "🎥 Video", audio: "🎤 Audio", document: "📄 Document", sticker: "Sticker", location: "📍 Location", other: "Message" }
     return label[m.type] || "Message"

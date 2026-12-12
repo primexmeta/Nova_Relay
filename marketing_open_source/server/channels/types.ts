@@ -34,7 +34,7 @@ export interface ChatSender {
     sendMenu(chatId: string, title: string, labels: string[], opts?: { multiple?: boolean }): Promise<SentMessage>;
     react(chatId: string, messageId: string, emoji: string): Promise<void>;
     /** sends a file the dashboard uploaded (bytes already in memory) */
-    sendMediaBytes(chatId: string, file: { bytes: Uint8Array; mime: string; filename: string }, caption?: string): Promise<SentMessage>;
+    sendMediaBytes(chatId: string, file: { bytes: Uint8Array; mime: string; filename: string }, caption?: string, opts?: SendOptions & { voice?: boolean }): Promise<SentMessage>;
     /** block / unblock a contact */
     setBlocked(chatId: string, blocked: boolean): Promise<void>;
 }
