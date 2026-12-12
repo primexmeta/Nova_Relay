@@ -161,6 +161,14 @@ export async function inboxMessageInfo(messageId: string) {
 }
 
 /** Groups you share with the contact. */
+export type SenderInfo = { name: string | null; phone: string | null; avatar_url: string | null }
+
+/** Photos, names and numbers of group members, by WhatsApp id. */
+export async function inboxSenders(ids: string[]) {
+    await requireOwner()
+    return wrap(() => callWorker<{ senders: Record<string, SenderInfo> }>("/inbox/senders", { ids }))
+}
+
 export async function inboxContactProfile(conversationId: string) {
     await requireOwner()
     return wrap(() => callWorker<{ common_groups: { id: string; name: string; participants: number | null }[]; members?: { id: string; name: string; admin: boolean }[]; members_total?: number }>("/inbox/profile", { conversation_id: conversationId }))

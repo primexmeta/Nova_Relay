@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useShallow } from "zustand/react/shallow"
 import {
-    deleteInboxMessage, editInboxMessage, forwardInboxMessage, inboxMessageInfo, markInboxRead, reactToInboxMessage, refreshInboxContact, sendInboxMedia, sendInboxCompose,
+    deleteInboxMessage, editInboxMessage, forwardInboxMessage, inboxMessageInfo, markInboxRead, reactToInboxMessage, refreshInboxContact, sendInboxMedia, sendInboxCompose, inboxSenders,
     sendInboxMessage, sendInboxTyping, setInboxBlocked, starInboxMessage,
 } from "@/app/inbox-actions"
 import {
@@ -62,6 +62,9 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
     // "Select messages": ids of the picked messages, null when not selecting
     const [picked, setPicked] = useState<Set<string> | null>(null)
     const chatTheme = useInbox((s) => s.chatTheme)
+    const senders = useInbox((s) => s.senders)
+    const addSenders = useInbox((s) => s.addSenders)
+    const askedSenders = useRef(new Set<string>())
     const [lightbox, setLightbox] = useState<string | null>(null)
     const [infoFor, setInfoFor] = useState<Message | null>(null)
     const jump = useInbox((s) => s.jump)
@@ -118,6 +121,15 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
             .subscribe()
         return () => { supabase.removeChannel(channel) }
     }, [supabase, selectedId, upsertMessage, removeMessage, clearUnread])
+
+    // group chats: photo and number of each sender, fetched once per person
+    useEffect(() => {
+        if (!conversation?.is_group) return
+        const ids = [...new Set(messages.map((m) => m.sender_id).filter((x): x is string => !!x))].filter((id) => !askedSenders.current.has(id))
+        if (!ids.length) return
+        ids.forEach((id) => askedSenders.current.add(id))
+        for (let i = 0; i < ids.length; i += 100) inboxSenders(ids.slice(i, i + 100)).then((r) => { if (r.ok) addSenders(r.senders) })
+    }, [conversation?.is_group, messages, addSenders])
 
     /** Scrolls to a message, loading older pages until it is in the list. */
     const jumpTo = useCallback(async (find: (m: Message) => boolean, olderThan?: string) => {
@@ -233,10 +245,10 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
                                                 {picked.has(m.id) && <Check className="h-3 w-3" strokeWidth={3} />}
                                             </span>
                                             <div className="pointer-events-none min-w-0 flex-1">
-                                                <MessageBubble m={m} inGroup={conversation.is_group} grouped={!!prev && !newDay && prev.direction === m.direction && (!conversation.is_group || prev.sender_id === m.sender_id)} actions={actions} highlight={highlight || undefined} />
+                                                <MessageBubble m={m} sender={m.sender_id ? senders[m.sender_id] : undefined} inGroup={conversation.is_group} grouped={!!prev && !newDay && prev.direction === m.direction && (!conversation.is_group || prev.sender_id === m.sender_id)} actions={actions} highlight={highlight || undefined} />
                                             </div>
                                         </div>
-                                    ) : <MessageBubble m={m} inGroup={conversation.is_group} grouped={!!prev && !newDay && prev.direction === m.direction && (!conversation.is_group || prev.sender_id === m.sender_id)} actions={actions} highlight={highlight || undefined} flash={flashId === m.id} />}
+                                    ) : <MessageBubble m={m} sender={m.sender_id ? senders[m.sender_id] : undefined} inGroup={conversation.is_group} grouped={!!prev && !newDay && prev.direction === m.direction && (!conversation.is_group || prev.sender_id === m.sender_id)} actions={actions} highlight={highlight || undefined} flash={flashId === m.id} />}
                                 </div>
                             )
                         }}

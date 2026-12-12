@@ -4,6 +4,7 @@ import { memo, useState, type ReactNode } from "react"
 import {
     AlertCircle, Ban, Check, CheckCheck, ChevronDown, Clock, Copy, Download, FileText, Forward, Info, Mic, Pencil, Reply, SmilePlus, Star, StarOff, Trash2,
 } from "lucide-react"
+import { ContactAvatar } from "./contact-avatar"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { formatBytes, previewOf, timeLabel, type Message } from "@/lib/inbox/types"
 
@@ -159,8 +160,10 @@ function Reactions({ m, onReact }: { m: Message; onReact: (m: Message, emoji: st
 const SENDER_COLORS = ["#e542a3", "#1f7aec", "#d4762c", "#02a698", "#9c27b0", "#c0392b", "#5e8d00", "#7f66ff", "#b8860b", "#00838f"]
 const senderColor = (key: string) => { let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) | 0; return SENDER_COLORS[Math.abs(h) % SENDER_COLORS.length] }
 
-export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, highlight, flash, inGroup }: {
-    m: Message; grouped: boolean; actions: BubbleActions; highlight?: string; flash?: boolean; inGroup?: boolean
+export type Sender = { name: string | null; phone: string | null; avatar_url: string | null }
+
+export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, highlight, flash, inGroup, sender }: {
+    m: Message; grouped: boolean; actions: BubbleActions; highlight?: string; flash?: boolean; inGroup?: boolean; sender?: Sender
 }) {
     const out = m.direction === "out"
     const [reactOpen, setReactOpen] = useState(false)
@@ -171,7 +174,12 @@ export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, 
 
     return (
         <div id={`msg-${m.id}`} className={`group flex flex-col ${out ? "items-end" : "items-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
-            <div className={`relative flex max-w-[85%] items-center gap-1 sm:max-w-[70%] ${out ? "flex-row-reverse" : ""}`}>
+            <div className={`relative flex max-w-[85%] items-center gap-1 sm:max-w-[70%] ${out ? "flex-row-reverse" : ""} ${inGroup && !out ? "pl-10" : ""}`}>
+                {inGroup && !out && !grouped && (
+                    <span className="absolute left-0 top-0">
+                        <ContactAvatar c={{ id: "", name: (sender?.name ?? m.sender_name ?? "").replace(/^~/, "") || null, phone: sender?.phone ?? null, push_name: null, custom_name: null, avatar_url: sender?.avatar_url ?? null }} size={32} />
+                    </span>
+                )}
                 <div
                     className={`relative min-w-0 rounded-lg text-sm shadow-sm transition-shadow ${sticker ? "bg-transparent shadow-none" : out ? "bg-[#d9fdd3] dark:bg-[#005c4b]" : "bg-white dark:bg-[#202c33]"} text-gray-900 dark:text-[#e9edef] ${sticker ? "p-0" : "px-2 py-1.5"} ${!grouped && !sticker ? (out ? "rounded-tr-none" : "rounded-tl-none") : ""} ${m.status === "failed" ? "ring-1 ring-red-300" : ""} ${flash ? "ring-2 ring-[#25D366]" : ""}`}
                 >
@@ -203,6 +211,13 @@ export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, 
                         </DropdownMenu>
                     )}
 
+                    {inGroup && !out && !grouped && !sticker && (
+                        <p className="mb-0.5 flex items-baseline gap-3 pr-6 text-[12.5px]">
+                            <span className="truncate font-medium" style={{ color: senderColor(m.sender_id ?? m.sender_name ?? "") }}>{(sender?.name ?? m.sender_name ?? "").replace(/^~\s*/, "~ ") || "Member"}</span>
+                            {/* someone not saved: WhatsApp puts their number on the right */}
+                            {(sender?.name ?? m.sender_name ?? "~").startsWith("~") && sender?.phone && <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">+{sender.phone}</span>}
+                        </p>
+                    )}
                     {deleted ? (
                         <p className="flex items-center gap-1.5 pr-14 text-[13px] italic text-muted-foreground"><Ban className="h-3.5 w-3.5" />{out ? "You deleted this message" : "This message was deleted"}</p>
                     ) : (
@@ -210,7 +225,7 @@ export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, 
                             <Quote m={m} onJumpTo={actions.onJumpTo} />
                             {m.type !== "text" && <div className={m.body ? "mb-1" : ""}><Media m={m} onOpenImage={actions.onOpenImage} /></div>}
                             {m.body && (
-                                <p className="whitespace-pre-wrap break-words pr-1 leading-snug">
+                                <p className="whitespace-pre-wrap break-words pr-1 leading-snug [overflow-wrap:anywhere]">
                                     <FormattedText text={m.body} highlight={highlight} />
                                     {/* room for the time so it never overlaps the last line */}
                                     <span className={`inline-block ${m.edited_at ? "w-[6.5rem]" : out ? "w-[4.5rem]" : "w-14"} ${m.starred ? "pl-4" : ""}`} aria-hidden />

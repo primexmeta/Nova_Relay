@@ -4,7 +4,7 @@ import multer from "multer";
 import { Poll, ScheduledEvent, type Message } from "whatsapp-web.js";
 import { authenticateJWT, getIsClientReady, getWhatsAppClient, log } from "../../config";
 import { channelUnavailableMessage, senderForChannel } from "../../channels";
-import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, backfillGroupSenders, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
+import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, backfillGroupSenders, lookupSenders, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
 import type { ConversationPatch, Quote } from "../../inbox";
 import type { MessageType } from "../../inbox";
 
@@ -417,6 +417,19 @@ router.post("/compose", authenticateJWT, async (req: Request, res: Response) => 
             { merge: true }
         );
         res.json({ message: row });
+    } catch (error) {
+        fail(res, error, 502);
+    }
+});
+
+/**
+ * POST /inbox/senders  Body: { ids: string[] }
+ * Photo, name and number for group members (the avatar beside their messages). At most 100 ids.
+ */
+router.post("/senders", authenticateJWT, async (req: Request, res: Response) => {
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter((x: string) => /@(lid|c\.us)$/.test(x)).slice(0, 100);
+    try {
+        res.json({ senders: await lookupSenders(getIsClientReady() ? getWhatsAppClient() : null, ids) });
     } catch (error) {
         fail(res, error, 502);
     }

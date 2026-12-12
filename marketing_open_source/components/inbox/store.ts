@@ -18,6 +18,9 @@ interface InboxState {
     infoOpen: boolean
     /** chat wallpaper colour key, kept in this browser */
     chatTheme: string
+    /** group members' photo, name and number, by WhatsApp id */
+    senders: Record<string, { name: string | null; phone: string | null; avatar_url: string | null }>
+    addSenders: (s: Record<string, { name: string | null; phone: string | null; avatar_url: string | null }>) => void
     setChatTheme: (t: string) => void
     /** a message another panel asked the chat to scroll to */
     jump: { id: string; created_at: string } | null
@@ -62,6 +65,8 @@ export const useInbox = create<InboxState>((set) => ({
     filter: "all",
     query: "",
     infoOpen: false,
+    senders: {},
+    addSenders: (more) => set((s) => ({ senders: { ...s.senders, ...more } })),
     chatTheme: typeof window === "undefined" ? "default" : localStorage.getItem("inbox-chat-theme") ?? "default",
     setChatTheme: (chatTheme) => { try { localStorage.setItem("inbox-chat-theme", chatTheme) } catch { /* private mode */ } set({ chatTheme }) },
     jump: null,

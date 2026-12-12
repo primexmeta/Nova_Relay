@@ -227,3 +227,40 @@ export const backfillGroupSenders = async (client: Client): Promise<number> => {
     if (ids.length) log.info(`[Inbox] group sender names fixed for ${fixed} people`);
     return fixed;
 };
+
+// ─── group sender photos ─────────────────────────────────────────────────────
+
+export type SenderInfo = { name: string | null; phone: string | null; avatar_url: string | null };
+const senderInfo = new Map<string, { at: number; info: SenderInfo }>();
+const SENDER_TTL = 6 * 3600_000;
+
+/** Photo, name and number of group members, for the avatar beside their messages. Saved chats come from the database. */
+export const lookupSenders = async (client: Client | null, ids: string[]): Promise<Record<string, SenderInfo>> => {
+    const out: Record<string, SenderInfo> = {};
+    const todo = ids.filter((id) => { const c = senderInfo.get(id); if (c && Date.now() - c.at < SENDER_TTL) { out[id] = c.info; return false } return true });
+    if (!todo.length) return out;
+    const { data } = await supabase.from("wa_conversations").select("chat_id, custom_name, name, push_name, phone, avatar_url").in("chat_id", todo);
+    const known = new Map((data ?? []).map((r: { chat_id: string }) => [r.chat_id, r as { chat_id: string; custom_name: string | null; name: string | null; push_name: string | null; phone: string | null; avatar_url: string | null }]));
+    let phones = new Map<string, string>();
+    const lids = todo.filter((id) => id.endsWith("@lid") && !known.get(id)?.phone);
+    if (client && lids.length) {
+        const pairs = await withTimeout(client.getContactLidAndPhone(lids), 8_000);
+        phones = new Map((pairs ?? []).filter((p) => p?.lid && p?.pn).map((p) => [p.lid, String(p.pn).split("@")[0]!]));
+    }
+    let next = 0;
+    const work = async () => {
+        while (next < todo.length) {
+            const id = todo[next++]!;
+            const row = known.get(id);
+            const phone = row?.phone ?? phones.get(id) ?? (id.endsWith("@c.us") ? id.split("@")[0]! : null);
+            let avatar = row?.avatar_url ?? null;
+            if (!avatar && client) avatar = (await withTimeout(client.getProfilePicUrl(id), 6_000)) || null;
+            const name = row ? (row.custom_name || row.name || (row.push_name ? `~${row.push_name}` : null)) : await groupSenderName(client, id);
+            const info = { name, phone, avatar_url: avatar };
+            senderInfo.set(id, { at: Date.now(), info });
+            out[id] = info;
+        }
+    };
+    await Promise.all([work(), work(), work(), work()]);
+    return out;
+};

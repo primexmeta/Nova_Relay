@@ -46,7 +46,7 @@ export function InboxClient({ initialConversations, webReady }: { initialConvers
             <div className={`min-h-0 border-r border-border/60 ${selectedId ? "max-md:hidden" : ""}`}>
                 <ConversationList webReady={webReady} />
             </div>
-            <div className={`relative min-h-0 ${selectedId ? "" : "max-md:hidden"}`}>
+            <div className={`relative min-h-0 min-w-0 ${selectedId ? "" : "max-md:hidden"}`}>
                 <ChatWindow supabase={supabase} />
                 {/* below xl the panel slides over the chat */}
                 {showInfo && (
