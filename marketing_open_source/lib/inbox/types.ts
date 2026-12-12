@@ -10,7 +10,8 @@ export type Conversation = {
     id: string
     channel: Channel
     chat_id: string
-    phone: string
+    /** digits of the real number; null when WhatsApp has not shared it (private @lid contacts) */
+    phone: string | null
     name: string | null
     last_message_text: string | null
     last_message_at: string | null
@@ -57,11 +58,13 @@ export const MESSAGE_COLS = "id, conversation_id, channel, chat_id, direction, t
 export const CONVERSATION_PAGE = 60
 export const MESSAGE_PAGE = 40
 
-export const displayName = (c: Pick<Conversation, "name" | "phone">) => c.name?.trim() || `+${c.phone}`
+export const formatPhone = (phone: string | null | undefined) => (phone ? `+${phone}` : null)
+
+export const displayName = (c: Pick<Conversation, "name" | "phone">) => c.name?.trim() || formatPhone(c.phone) || "Unknown contact"
 
 export const initialsOf = (c: Pick<Conversation, "name" | "phone">) => {
     const n = c.name?.trim()
-    if (!n) return c.phone.slice(-2)
+    if (!n) return c.phone ? c.phone.slice(-2) : "?"
     const parts = n.split(/\s+/)
     return ((parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")).toUpperCase()
 }

@@ -1,9 +1,10 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import multer from "multer";
+import type { Message } from "whatsapp-web.js";
 import { authenticateJWT, getIsClientReady, getWhatsAppClient, log } from "../../config";
 import { channelUnavailableMessage, senderForChannel } from "../../channels";
-import { ensureConversation, getConversation, insertMessage, markConversationRead, mediaKindOfMime, patchConversation, uploadMedia } from "../../inbox";
+import { attachWebMedia, ensureConversation, getConversation, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, recordWebMessage, uploadMedia } from "../../inbox";
 import type { MessageType } from "../../inbox";
 
 // Worker side of the inbox (all under /v1/inbox). The dashboard reads wa_conversations /
@@ -224,26 +225,56 @@ router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
         const chats = (await client.getChats())
             .filter((c) => !c.isGroup && (c.id._serialized.endsWith("@c.us") || c.id._serialized.endsWith("@lid")))
             .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0)); // newest first
+        // Real phone numbers for chats WhatsApp identifies by a private @lid id, looked up in one call.
+        const phoneOf = new Map<string, string>();
+        const lidIds = chats.map((c) => c.id._serialized).filter((id) => id.endsWith("@lid"));
+        if (lidIds.length) {
+            try {
+                const pairs = await client.getContactLidAndPhone(lidIds);
+                for (const p of pairs) if (p?.lid && p?.pn) phoneOf.set(p.lid, p.pn);
+            } catch (e) {
+                log.warning(`[Inbox] could not look up phone numbers for @lid chats: ${e instanceof Error ? e.message : e}`);
+            }
+        }
+
         let synced = 0;
+        const needMedia: Message[] = [];
         // every one-to-one chat, ten at a time: quick, without opening hundreds of database requests at once
         const BATCH = 10;
         for (let i = 0; i < chats.length; i += BATCH) {
             const results = await Promise.all(chats.slice(i, i + BATCH).map(async (chat) => {
-                const conv = await ensureConversation("web", chat.id._serialized, chat.name || null);
+                const chatId = chat.id._serialized;
+                const phone = phoneOf.get(chatId) ?? null;
+                const conv = await ensureConversation("web", chatId, chat.name || null, phone);
                 if (!conv) return false;
-                const last = chat.lastMessage;
-                if (last && (last.body || last.hasMedia)) {
-                    await insertMessage({
-                        channel: "web", chatId: chat.id._serialized, direction: last.fromMe ? "out" : "in",
-                        type: last.type === "chat" ? "text" : "other", body: last.body || null,
-                        status: last.fromMe ? "sent" : "received", waMessageId: last.id._serialized, timestamp: last.timestamp,
-                    });
+                // the latest message a person actually sent (WhatsApp's own notices are skipped); media is downloaded
+                let last = chat.lastMessage && !isSystemMessage(String(chat.lastMessage.type)) ? chat.lastMessage : null;
+                if (!last) {
+                    const recent = await chat.fetchMessages({ limit: 15 }).catch(() => []);
+                    last = [...recent].reverse().find((m) => !isSystemMessage(String(m.type))) ?? null;
                 }
+                if (last) {
+                    // store the row now; the file (photo, video, voice note) is fetched after we answer
+                    await recordWebMessage(last, null, phone, { skipDownload: true }).catch(() => undefined);
+                    if (last.hasMedia) needMedia.push(last);
+                }
+                // unread as WhatsApp counts it, not "one new message" for every chat we just copied in
+                await patchConversation(conv.id, { unread_count: chat.unreadCount ?? 0 }).catch(() => undefined);
                 return true;
             }));
             synced += results.filter(Boolean).length;
         }
-        res.json({ synced, total: chats.length });
+        res.json({ synced, total: chats.length, media_pending: needMedia.length });
+
+        // Files in the background, three at a time; each one appears in the inbox as it lands.
+        void (async () => {
+            let saved = 0;
+            for (let i = 0; i < needMedia.length; i += 3) {
+                const done = await Promise.all(needMedia.slice(i, i + 3).map((m) => attachWebMedia(m).catch(() => false)));
+                saved += done.filter(Boolean).length;
+            }
+            log.info(`[Inbox] sync media: ${saved} of ${needMedia.length} files saved (the rest are no longer on the phone)`);
+        })();
     } catch (error) {
         fail(res, error);
     }

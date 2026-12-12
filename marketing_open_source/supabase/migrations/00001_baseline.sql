@@ -408,9 +408,10 @@ create trigger trg_set_execution_time
 create table public.wa_conversations (
     id                     uuid primary key default gen_random_uuid(),
     channel                text not null default 'web' check (channel = 'web'),
-    -- "<digits>@c.us"
+    -- "<digits>@c.us", or "<id>@lid" (WhatsApp's private id for a contact, which is not a phone number)
     chat_id                text not null,
-    phone                  text not null,
+    -- the real phone number in digits; null for an @lid chat whose number WhatsApp has not shared
+    phone                  text,
     name                   text,
     last_message_text      text,
     last_message_at        timestamptz,
@@ -463,7 +464,16 @@ create function public.wa_messages_after_insert() returns trigger
 as $$
 begin
     update public.wa_conversations
-    set last_message_text = coalesce(new.body, case when new.type = 'text' then '' else '[' || new.type || ']' end),
+    set last_message_text = coalesce(nullif(new.body, ''), case new.type
+            when 'image' then '📷 Photo'
+            when 'video' then '🎥 Video'
+            when 'audio' then '🎤 Voice message'
+            when 'document' then '📄 Document'
+            when 'sticker' then 'Sticker'
+            when 'location' then '📍 Location'
+            when 'text' then ''
+            else 'Message'
+        end),
         last_message_at = new.created_at,
         last_message_direction = new.direction,
         unread_count = case when new.direction = 'in' then unread_count + 1 else unread_count end,

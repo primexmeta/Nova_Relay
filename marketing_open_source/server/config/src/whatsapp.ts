@@ -6,7 +6,7 @@ import * as path from "path";
 import { log } from "./logger";
 import { resolveChromePath } from "./chrome";
 import { processWhatsAppAutomation, processWhatsAppPollVote, processWhatsAppGroupMessage, processWhatsAppGroupMembership, processWhatsAppReaction } from "../../helpers";
-import { recordWebAck, recordWebMessage } from "../../inbox";
+import { isSystemMessage, recordWebAck, recordWebMessage } from "../../inbox";
 import { insertInboxMessage, updateSendingLogByMessageId, getConnection, updateConnection } from "../../supabase";
 
 /**
@@ -143,6 +143,24 @@ class WhatsAppSession {
 }
 
 const session = new WhatsAppSession();
+
+/**
+ * The real phone number behind a chat. Most contacts now arrive under a private "@lid" id instead of their number;
+ * WhatsApp can tell us the number, so look it up once per contact and remember it.
+ */
+const phoneCache = new Map<string, string | null>();
+const phoneForChat = async (client: Client, chatId: string | undefined): Promise<string | null> => {
+    if (!chatId?.endsWith("@lid")) return null;
+    if (phoneCache.has(chatId)) return phoneCache.get(chatId) ?? null;
+    try {
+        const [pair] = await client.getContactLidAndPhone([chatId]);
+        const pn = pair?.pn ?? null;
+        phoneCache.set(chatId, pn);
+        return pn;
+    } catch {
+        return null;
+    }
+};
 
 /** Persist what the dashboard shows about the connection. Never throws: status is best effort. */
 const recordStatus = async (
@@ -296,6 +314,8 @@ export const initializeWhatsAppClient = (): Client => {
         try {
             // Skip messages sent by us (outgoing)
             if (msg.fromMe) return;
+            // WhatsApp's own notices ("messages are end-to-end encrypted", security code changed, ...): not a message
+            if (isSystemMessage(String(msg.type))) return;
 
             const from = msg.from; // e.g. "919876543210@c.us"
             const body = msg.body || null;
@@ -329,7 +349,7 @@ export const initializeWhatsAppClient = (): Client => {
             // Run automation engine only for new messages in personal chats (not groups)
             const isGroup = from.endsWith("@g.us");
             // Inbox (chat UI): DMs only, media goes to Storage
-            if (!isGroup) recordWebMessage(msg, downloaded).catch((e) => log.error(`[Inbox] record incoming: ${e instanceof Error ? e.message : e}`));
+            if (!isGroup) recordWebMessage(msg, downloaded, await phoneForChat(client, from)).catch((e) => log.error(`[Inbox] record incoming: ${e instanceof Error ? e.message : e}`));
             if (body && !isGroup && !isOldMessage) {
                 const senderName = ((msg as any)._data?.notifyName as string | undefined) || undefined;
                 processWhatsAppAutomation(from, body, inboxRow?.id, senderName).catch((err) =>
@@ -348,7 +368,7 @@ export const initializeWhatsAppClient = (): Client => {
     // Our own outgoing DMs (sent from the phone, the dashboard or an automation) → inbox
     client.on("message_create", (msg: Message) => {
         if (!msg.fromMe) return;
-        recordWebMessage(msg).catch((e) => log.error(`[Inbox] record outgoing: ${e instanceof Error ? e.message : e}`));
+        void (async () => recordWebMessage(msg, null, await phoneForChat(client, msg.to)))().catch((e) => log.error(`[Inbox] record outgoing: ${e instanceof Error ? e.message : e}`));
     });
 
     // Group membership — Invite Tracker

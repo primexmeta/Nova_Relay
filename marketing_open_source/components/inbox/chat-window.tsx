@@ -190,7 +190,7 @@ function ChatHeader({ conversation, onBack }: { conversation: Conversation; onBa
                     {conversation.blocked && <span className="ml-2 rounded bg-red-50 px-1.5 py-px text-[10px] font-medium text-red-600">blocked</span>}
                     {conversation.status === "closed" && <span className="ml-2 rounded bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">closed</span>}
                 </p>
-                <p className="truncate text-[11px] text-muted-foreground">+{conversation.phone} · WhatsApp</p>
+                <p className="truncate text-[11px] text-muted-foreground">{conversation.phone ? `+${conversation.phone}` : "Number hidden by WhatsApp"} · WhatsApp</p>
             </div>
 
             <DropdownMenu>
@@ -201,7 +201,7 @@ function ChatHeader({ conversation, onBack }: { conversation: Conversation; onBa
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
                     <DropdownMenuItem onClick={() => setRename(true)}><Pencil className="h-4 w-4" />Rename contact</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => navigator.clipboard.writeText(`+${conversation.phone}`).then(() => toast.success("Number copied"))}><Copy className="h-4 w-4" />Copy number</DropdownMenuItem>
+                    {conversation.phone && <DropdownMenuItem onClick={() => navigator.clipboard.writeText(`+${conversation.phone}`).then(() => toast.success("Number copied"))}><Copy className="h-4 w-4" />Copy number</DropdownMenuItem>}
                     <DropdownMenuItem onClick={toggleStatus}>
                         {conversation.status === "closed" ? <><ArchiveRestore className="h-4 w-4" />Reopen chat</> : <><Archive className="h-4 w-4" />Close chat</>}
                     </DropdownMenuItem>
@@ -222,7 +222,7 @@ function ChatHeader({ conversation, onBack }: { conversation: Conversation; onBa
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
                         <DialogTitle>Rename contact</DialogTitle>
-                        <DialogDescription>Only you see this name. The number stays +{conversation.phone}.</DialogDescription>
+                        <DialogDescription>Only you see this name.{conversation.phone ? ` The number stays +${conversation.phone}.` : ""}</DialogDescription>
                     </DialogHeader>
                     <div className="space-y-1">
                         <Label className="text-xs">Name</Label>

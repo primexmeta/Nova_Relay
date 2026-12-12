@@ -5,12 +5,32 @@ import type { Message, MessageMedia } from "whatsapp-web.js";
 import { log } from "../config";
 import { isGroupChat } from "../channels/types";
 import { uploadBase64 } from "./media";
-import { insertMessage, updateMessageStatus, type MessageType } from "./store";
+import { insertMessage, setMessageMedia, updateMessageStatus, type MessageType } from "./store";
 
 export * from "./store";
 export * from "./media";
 
 // ─── WhatsApp Web ────────────────────────────────────────────────────────────
+
+/**
+ * WhatsApp's own notices, not something a person sent: "messages are end-to-end encrypted", "security code changed",
+ * group events, protocol frames, messages still decrypting. They carry no text or media and never go in the inbox.
+ */
+const SYSTEM_TYPES = new Set([
+    "notification_template", "e2e_notification", "notification", "protocol", "gp2", "ciphertext",
+    "broadcast_notification", "debug", "unknown", "pinned_message", "keep_in_chat",
+]);
+
+export const isSystemMessage = (type: string | undefined | null): boolean => !type || SYSTEM_TYPES.has(String(type));
+
+/** What to show for message kinds that have no body of their own. */
+const PLACEHOLDER: Record<string, string> = {
+    revoked: "This message was deleted",
+    call_log: "Voice or video call",
+    vcard: "Contact card",
+    multi_vcard: "Contact cards",
+    poll_creation: "Poll",
+};
 
 /** whatsapp-web.js message types → inbox types */
 export const webTypeOf = (type: string): MessageType => {
@@ -22,6 +42,7 @@ export const webTypeOf = (type: string): MessageType => {
         case "document": return "document";
         case "sticker": return "sticker";
         case "location": return "location";
+        case "revoked": case "call_log": case "vcard": case "multi_vcard": case "poll_creation": return "text";
         default: return "other";
     }
 };
@@ -33,14 +54,25 @@ const webName = (msg: Message) => ((msg as unknown as { _data?: { notifyName?: s
  * `downloaded` is the media the caller already fetched (incoming only); own messages
  * with media are fetched here.
  */
-export const recordWebMessage = async (msg: Message, downloaded?: MessageMedia | null): Promise<void> => {
+export const recordWebMessage = async (
+    msg: Message,
+    downloaded?: MessageMedia | null,
+    phone?: string | null,
+    opts: { skipDownload?: boolean } = {},
+): Promise<void> => {
+    if (isSystemMessage(String(msg.type))) return;
     const chatId = msg.fromMe ? msg.to : msg.from;
     if (!chatId || isGroupChat(chatId) || chatId.endsWith("@broadcast")) return;
-    const type = webTypeOf(String(msg.type));
+    const body = msg.body || PLACEHOLDER[String(msg.type)] || null;
+    // Business messages (interactive, template, list, button replies...) carry ordinary text: show them as text.
+    const mapped = webTypeOf(String(msg.type));
+    const type = mapped === "other" && body ? "text" : mapped;
+    // nothing to show: no words and no file (a broken or unsupported message)
+    if (!body && !msg.hasMedia && !downloaded) return;
     let mediaUrl: string | null = null;
     let mediaMime: string | null = null;
     try {
-        const media = downloaded ?? (msg.hasMedia && type !== "other" ? await msg.downloadMedia().catch(() => null) : null);
+        const media = downloaded ?? (msg.hasMedia && type !== "other" && !opts.skipDownload ? await msg.downloadMedia().catch(() => null) : null);
         if (media?.data) {
             mediaMime = media.mimetype;
             mediaUrl = await uploadBase64(media.data, media.mimetype, msg.id._serialized, media.filename);
@@ -53,13 +85,14 @@ export const recordWebMessage = async (msg: Message, downloaded?: MessageMedia |
         chatId,
         direction: msg.fromMe ? "out" : "in",
         type,
-        body: msg.body || null,
+        body,
         mediaUrl,
         mediaMime,
         status: msg.fromMe ? "sent" : "received",
         waMessageId: msg.id._serialized,
         senderName: msg.fromMe ? null : webName(msg),
         contactName: msg.fromMe ? null : webName(msg),
+        phone: phone ?? null,
         timestamp: msg.timestamp,
     });
 };
@@ -67,3 +100,18 @@ export const recordWebMessage = async (msg: Message, downloaded?: MessageMedia |
 /** message_ack → delivery status on our own messages. */
 export const recordWebAck = (waMessageId: string, status: "sent" | "delivered" | "read" | "failed") =>
     updateMessageStatus(waMessageId, status);
+
+
+/**
+ * Fetch and attach the file of a message stored without one (the inbox sync stores rows first so it answers quickly,
+ * then fills in photos, videos and voice notes here). Returns true when a file was saved.
+ */
+export const attachWebMedia = async (msg: Message): Promise<boolean> => {
+    if (!msg.hasMedia) return false;
+    const media = await msg.downloadMedia().catch(() => null);
+    if (!media?.data) return false;
+    const url = await uploadBase64(media.data, media.mimetype, msg.id._serialized, media.filename);
+    if (!url) return false;
+    await setMessageMedia(msg.id._serialized, url, media.mimetype);
+    return true;
+};

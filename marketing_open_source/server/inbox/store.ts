@@ -57,16 +57,24 @@ export interface NewMessage {
     timestamp?: number;
     /** contact display name, used to fill the conversation name when we don't have one */
     contactName?: string | null;
+    /** the contact's real phone number (digits), when the chat id is a private @lid id */
+    phone?: string | null;
 }
 
 const CONV_COLS = "id, channel, chat_id, phone, name, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked";
 const MSG_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, error, created_at";
 
 /** The conversation for a contact on a channel, created on first contact. */
-export const ensureConversation = async (channel: Channel, chatId: string, name?: string | null): Promise<ConversationRow | null> => {
+export const ensureConversation = async (channel: Channel, chatId: string, name?: string | null, phone?: string | null): Promise<ConversationRow | null> => {
+    // An @lid chat id is WhatsApp's private id, not a phone number: only store a number we actually know, and never
+    // overwrite a known number with nothing.
+    const knownPhone = phone ? digitsOf(phone) : chatId.endsWith("@c.us") ? digitsOf(chatId) : null;
     const { data, error } = await supabase
         .from("wa_conversations")
-        .upsert({ channel, chat_id: chatId, phone: digitsOf(chatId), ...(name ? { name } : {}) }, { onConflict: "channel,chat_id", ignoreDuplicates: false })
+        .upsert(
+            { channel, chat_id: chatId, ...(knownPhone ? { phone: knownPhone } : {}), ...(name ? { name } : {}) },
+            { onConflict: "channel,chat_id", ignoreDuplicates: false },
+        )
         .select(CONV_COLS)
         .single();
     if (error) {
@@ -81,7 +89,7 @@ export const ensureConversation = async (channel: Channel, chatId: string, name?
  * reports our own sends twice: once from the send call, once as a message_create event).
  */
 export const insertMessage = async (m: NewMessage, opts: { merge?: boolean } = {}): Promise<MessageRow | null> => {
-    const conv = await ensureConversation(m.channel, m.chatId, m.contactName ?? null);
+    const conv = await ensureConversation(m.channel, m.chatId, m.contactName ?? null, m.phone ?? null);
     if (!conv) return null;
     const row = {
         conversation_id: conv.id,
@@ -155,7 +163,7 @@ export const lastIncomingMessageId = async (conversationId: string): Promise<str
 };
 
 /** Dashboard edits on a conversation (name, blocked flag, open/closed). */
-export const patchConversation = async (id: string, patch: { name?: string | null; blocked?: boolean; status?: "open" | "closed" }): Promise<ConversationRow | null> => {
+export const patchConversation = async (id: string, patch: { name?: string | null; blocked?: boolean; status?: "open" | "closed"; unread_count?: number }): Promise<ConversationRow | null> => {
     const { data, error } = await supabase.from("wa_conversations").update(patch).eq("id", id).select(CONV_COLS).maybeSingle();
     if (error) log.error(`[Inbox] patchConversation ${id}: ${error.message}`);
     return (data as ConversationRow | null) ?? null;
@@ -163,4 +171,11 @@ export const patchConversation = async (id: string, patch: { name?: string | nul
 
 export const setConversationName = async (channel: Channel, chatId: string, name: string): Promise<void> => {
     await supabase.from("wa_conversations").update({ name }).eq("channel", channel).eq("chat_id", chatId).is("name", null);
+};
+
+
+/** Attach a downloaded file to a stored message (by its WhatsApp id). */
+export const setMessageMedia = async (waMessageId: string, mediaUrl: string, mediaMime: string | null): Promise<void> => {
+    const { error } = await supabase.from("wa_messages").update({ media_url: mediaUrl, media_mime: mediaMime }).eq("wa_message_id", waMessageId);
+    if (error) log.error(`[Inbox] setMessageMedia ${waMessageId}: ${error.message}`);
 };

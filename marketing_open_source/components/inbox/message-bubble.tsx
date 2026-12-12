@@ -12,7 +12,16 @@ function Ticks({ status }: { status: Message["status"] }) {
 }
 
 function Media({ m }: { m: Message }) {
-    if (!m.media_url) return <p className="text-xs italic text-muted-foreground">{m.type === "location" ? "📍 Location" : `[${m.type}] not downloaded`}</p>
+    if (!m.media_url) {
+        // The file was not saved: WhatsApp no longer has it (old media is cleared from the phone) or it is still loading.
+        const label: Record<string, string> = { image: "📷 Photo", video: "🎥 Video", audio: "🎤 Voice message", document: "📄 Document", sticker: "Sticker", location: "📍 Location" }
+        return (
+            <p className="text-xs italic text-muted-foreground">
+                {label[m.type] ?? "Attachment"}
+                {m.type !== "location" && <span className="not-italic"> · not available</span>}
+            </p>
+        )
+    }
     if (m.type === "image" || m.type === "sticker") {
         return (
             <a href={m.media_url} target="_blank" rel="noopener noreferrer">

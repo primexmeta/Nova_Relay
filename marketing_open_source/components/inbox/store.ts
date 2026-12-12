@@ -81,6 +81,6 @@ export const selectVisible = (s: InboxState): Conversation[] => {
     const q = s.query.trim().toLowerCase()
     return Object.values(s.conversations)
         .filter((c) => (s.filter === "all" ? true : c.unread_count > 0))
-        .filter((c) => !q || (c.name ?? "").toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, "")) || (c.last_message_text ?? "").toLowerCase().includes(q))
+        .filter((c) => !q || (c.name ?? "").toLowerCase().includes(q) || (!!c.phone && !!q.replace(/\D/g, "") && c.phone.includes(q.replace(/\D/g, ""))) || (c.last_message_text ?? "").toLowerCase().includes(q))
         .sort((a, b) => (b.last_message_at ?? "").localeCompare(a.last_message_at ?? ""))
 }
