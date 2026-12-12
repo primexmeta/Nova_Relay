@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   Users,
   FileText,
@@ -13,7 +13,6 @@ import {
   Inbox,
   Link2,
   TrendingUp,
-  ChevronDown,
   MessagesSquare,
   Bot,
   MessageCircle,
@@ -44,212 +43,11 @@ const whatsappLinks: NavLink[] = [
   { href: "/whatsapp/webhook-automation", label: "Webhook Automation", icon: Webhook },
   { href: "/whatsapp/settings", label: "Settings", icon: Settings },
   { href: "/whatsapp-api/documentation", label: "API", icon: Code2 },
-];
-
-const toolsLinks: NavLink[] = [
+  { href: "/logs/whatsapp", label: "WhatsApp Logs", icon: MessageCircle },
+  { href: "/logs/ai", label: "AI Logs", icon: ClipboardList },
   { href: "/mcp", label: "MCP Servers", icon: Sparkles },
 ];
 
-const systemLogLinks: NavLink[] = [
-  { href: "/logs/whatsapp", label: "WhatsApp Logs", icon: MessageCircle },
-  { href: "/logs/ai", label: "AI Logs", icon: Bot },
-];
-
-// The only collapsible group left is System Logs: open it while a log page is showing.
-function detectSectionFromPath(pathname: string): string {
-  return pathname.startsWith("/logs") ? "logs" : "";
-}
-
-// Animated collapsible section (extracted outside to avoid re-creating on every render)
-function NavSection({
-  sectionKey,
-  title,
-  icon: SectionIcon,
-  links,
-  accent,
-  isExpanded,
-  onToggle,
-  isActive,
-  compact,
-}: {
-  sectionKey: string;
-  title: string;
-  icon: React.ComponentType<{
-    className?: string;
-    style?: React.CSSProperties;
-  }>;
-  links: NavLink[];
-  accent: string;
-  isExpanded: boolean;
-  onToggle: (key: string) => void;
-  isActive: (href: string) => boolean;
-  compact?: boolean;
-}) {
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [contentHeight, setContentHeight] = useState(0);
-
-  useEffect(() => {
-    if (contentRef.current) {
-      setContentHeight(contentRef.current.scrollHeight);
-    }
-  }, [isExpanded, links]);
-
-  // Count active links in this section
-  const hasActiveLink = links.some((link) => isActive(link.href));
-  const isSectionActive = compact ? hasActiveLink : isExpanded;
-
-  return (
-    <div className="sidebar-section">
-      {/* Section Header */}
-      {compact ? (
-        <Link
-          href={links[0]?.href ?? "/"}
-          className={`sidebar-section-btn ${isExpanded ? "sidebar-section-btn-expanded" : ""}`}
-          title={title}
-          aria-label={title}
-          style={
-            {
-              "--section-accent": accent,
-            } as React.CSSProperties
-          }
-        >
-          <span className="sidebar-section-btn-left">
-            <span
-              className="sidebar-section-icon"
-              style={{
-                backgroundColor: isSectionActive
-                  ? `${accent}18`
-                  : "transparent",
-                color: isSectionActive ? accent : "var(--muted-fg)",
-              }}
-            >
-              <SectionIcon className="h-3.5 w-3.5" />
-            </span>
-            <span
-              className="sidebar-section-title"
-              style={{
-                color: isSectionActive ? "var(--fg)" : "var(--muted-fg)",
-              }}
-            >
-              {title}
-            </span>
-          </span>
-
-          <span className="sidebar-section-btn-right">
-            {!isExpanded && hasActiveLink && (
-              <span
-                className="sidebar-active-dot"
-                style={{ backgroundColor: accent }}
-              />
-            )}
-            <ChevronDown
-              className="sidebar-chevron"
-              style={{
-                transform: isExpanded ? "rotate(0deg)" : "rotate(-90deg)",
-                color: isExpanded ? accent : "var(--muted-fg-light)",
-              }}
-            />
-          </span>
-        </Link>
-      ) : (
-        <button
-          onClick={() => onToggle(sectionKey)}
-          className={`sidebar-section-btn ${isExpanded ? "sidebar-section-btn-expanded" : ""}`}
-          style={
-            {
-              "--section-accent": accent,
-            } as React.CSSProperties
-          }
-        >
-          <span className="sidebar-section-btn-left">
-            <span
-              className="sidebar-section-icon"
-              style={{
-                backgroundColor: isSectionActive
-                  ? `${accent}18`
-                  : "transparent",
-                color: isSectionActive ? accent : "var(--muted-fg)",
-              }}
-            >
-              <SectionIcon className="h-3.5 w-3.5" />
-            </span>
-            <span
-              className="sidebar-section-title"
-              style={{
-                color: isSectionActive ? "var(--fg)" : "var(--muted-fg)",
-              }}
-            >
-              {title}
-            </span>
-          </span>
-
-          <span className="sidebar-section-btn-right">
-            {!isExpanded && hasActiveLink && (
-              <span
-                className="sidebar-active-dot"
-                style={{ backgroundColor: accent }}
-              />
-            )}
-            <ChevronDown
-              className="sidebar-chevron"
-              style={{
-                transform: isExpanded ? "rotate(0deg)" : "rotate(-90deg)",
-                color: isExpanded ? accent : "var(--muted-fg-light)",
-              }}
-            />
-          </span>
-        </button>
-      )}
-
-      {/* Collapsible Links */}
-      <div
-        className="sidebar-links-wrapper"
-        style={{
-          height: compact ? 0 : isExpanded ? contentHeight : 0,
-          opacity: compact ? 0 : isExpanded ? 1 : 0,
-        }}
-      >
-        <div ref={contentRef} className="sidebar-links-inner">
-          {links.map((link) => {
-            const active = isActive(link.href);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`sidebar-link ${active ? "sidebar-link-active" : ""}`}
-                style={
-                  active
-                    ? ({
-                        "--link-accent": accent,
-                      } as React.CSSProperties)
-                    : undefined
-                }
-              >
-                {active && (
-                  <span
-                    className="sidebar-link-indicator"
-                    style={{ backgroundColor: accent }}
-                  />
-                )}
-                <link.icon
-                  className="sidebar-link-icon"
-                  style={active ? { color: accent } : undefined}
-                />
-                <span className="sidebar-link-label">{link.label}</span>
-                {active && (
-                  <span
-                    className="sidebar-link-dot"
-                    style={{ backgroundColor: accent }}
-                  />
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export function SidebarNav({
   user,
@@ -257,8 +55,6 @@ export function SidebarNav({
 }: SidebarNavProps) {
   const pathname = usePathname();
 
-  // System Logs opens on log pages; everything else is a plain link
-  const [openSection, setOpenSection] = useState("");
 
   const [branding, setBranding] = useState<{
     logo_url?: string;
@@ -276,11 +72,6 @@ export function SidebarNav({
     });
   }, [user]);
 
-  // Update open section when URL changes
-  useEffect(() => {
-    const detected = detectSectionFromPath(pathname);
-    setOpenSection(detected);
-  }, [pathname]);
 
   const handleLogout = async () => {
     await logout();
@@ -298,10 +89,6 @@ export function SidebarNav({
     [pathname],
   );
 
-  // Toggle System Logs open and closed
-  const toggleSection = useCallback((key: string) => {
-    setOpenSection((current) => (current === key ? "" : key));
-  }, []);
 
   return (
     <nav className={`sidebar-root ${compact ? "sidebar-root-compact" : ""}`}>
@@ -361,54 +148,6 @@ export function SidebarNav({
           })}
         </div>
 
-        {/* Tools Quick Access */}
-        <div className="sidebar-tools-section">
-          <NavSection
-            sectionKey="logs"
-            title="System Logs"
-            icon={ClipboardList}
-            links={systemLogLinks}
-            accent="#64748B"
-            isExpanded={!compact && openSection === "logs"}
-            onToggle={toggleSection}
-            isActive={isActive}
-            compact={compact}
-          />
-        </div>
-
-        {/* Tools Quick Access */}
-        <div className="sidebar-tools-section">
-          {/* <span className="sidebar-tools-label">Tools</span> */}
-          {toolsLinks.map((link) => {
-            const active = isActive(link.href);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`sidebar-link ${active ? "sidebar-link-active" : ""}`}
-                title={compact ? link.label : undefined}
-                aria-label={compact ? link.label : undefined}
-                style={
-                  active
-                    ? ({ "--link-accent": "#128C7E" } as React.CSSProperties)
-                    : undefined
-                }
-              >
-                {active && (
-                  <span
-                    className="sidebar-link-indicator"
-                    style={{ backgroundColor: "#128C7E" }}
-                  />
-                )}
-                <link.icon
-                  className="sidebar-link-icon"
-                  style={active ? { color: "#128C7E" } : undefined}
-                />
-                <span className="sidebar-link-label">{link.label}</span>
-              </Link>
-            );
-          })}
-        </div>
       </div>
 
       {/* User Section */}
