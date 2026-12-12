@@ -25,18 +25,18 @@ export async function devSignIn(): Promise<{ error?: string }> {
   const email = ownerEmails()[0]
   if (!email) return { error: "Set OWNER_EMAILS in .env.local first." }
 
-  // A fresh random password on every sign-in: nothing to leak, nothing stored.
-  const password = randomBytes(24).toString("hex")
+  // A one-time login link verified on the spot: no password is set or changed, so other signed-in tabs stay signed in.
   const admin = supabaseAdmin()
   const { data: list, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 })
   if (listError) return { error: listError.message }
-  const existing = list.users.find((u) => u.email?.toLowerCase() === email)
-  const { error: upsertError } = existing
-    ? await admin.auth.admin.updateUserById(existing.id, { password, email_confirm: true })
-    : await admin.auth.admin.createUser({ email, password, email_confirm: true })
-  if (upsertError) return { error: upsertError.message }
+  if (!list.users.some((u) => u.email?.toLowerCase() === email)) {
+    const { error: createError } = await admin.auth.admin.createUser({ email, password: randomBytes(24).toString("hex"), email_confirm: true })
+    if (createError) return { error: createError.message }
+  }
+  const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email })
+  if (linkError || !link.properties?.hashed_token) return { error: linkError?.message ?? "Could not create a login link." }
 
   const supabase = await createClient()
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
+  const { error } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: link.properties.hashed_token })
   return error ? { error: error.message } : {}
 }

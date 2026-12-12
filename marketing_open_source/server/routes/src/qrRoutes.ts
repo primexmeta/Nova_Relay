@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
-import { addSSEClient, removeSSEClient, getCurrentQR, getIsClientReady, authenticateJWTOrQuery, log } from "../../config";
+import { addSSEClient, removeSSEClient, getCurrentQR, getIsClientReady, getSessionStatus, authenticateJWTOrQuery, log } from "../../config";
 
 const router = Router();
 
@@ -20,6 +20,16 @@ router.get("/stream", authenticateJWTOrQuery, (req: Request, res: Response) => {
 
     // Send initial connection message
     res.write(": connected\n\n");
+
+    // Send where the session is right now, so a page opened mid-way does not wait for the next QR refresh.
+    const status = getSessionStatus();
+    const qr = getCurrentQR();
+    const initial =
+        status === "ready" ? { type: "ready", message: "WhatsApp is connected" }
+        : qr ? { type: "qr", qr, message: "Waiting for QR code scan" }
+        : status === "initializing" ? { type: "initializing", message: "Starting WhatsApp" }
+        : { type: "disconnected", message: "WhatsApp is not running" };
+    res.write(`data: ${JSON.stringify(initial)}\n\n`);
 
     // Add this client to the WhatsApp session's listeners
     addSSEClient(res);

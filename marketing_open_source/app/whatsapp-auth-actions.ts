@@ -2,6 +2,7 @@
 
 import { requireOwner } from "@/lib/require-user"
 import { getAuthToken, internalApiUrl, refreshAuthToken } from "@/lib/whatsapp-auth"
+import { supabaseAdmin } from "@/lib/supabase/admin"
 
 /**
  * Server action to get WhatsApp auth status
@@ -160,4 +161,23 @@ export async function getWhatsAppConnectionStatus() {
   } catch (error) {
     return { success: false as const, message: error instanceof Error ? error.message : "Could not reach the worker" }
   }
+}
+
+export interface WhatsAppConnectionRecord {
+    phone_number: string | null
+    status: string | null
+    status_detail: string | null
+    last_ready_at: string | null
+    created_at: string | null
+}
+
+/** The saved connection row (always one): the number, the last known state and when it last connected. */
+export async function getWhatsAppConnectionRecord(): Promise<WhatsAppConnectionRecord | null> {
+    await requireOwner()
+    const { data } = await supabaseAdmin()
+        .from("whatsapp_connections")
+        .select("phone_number, status, status_detail, last_ready_at, created_at")
+        .limit(1)
+        .maybeSingle()
+    return (data as WhatsAppConnectionRecord | null) ?? null
 }

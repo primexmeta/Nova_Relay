@@ -34,6 +34,7 @@ export function DataReviewPanel() {
   const [notes, setNotes] = useState("")
   const [saving, setSaving] = useState<"save" | "approve" | null>(null)
   const [savedAt, setSavedAt] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -71,13 +72,24 @@ export function DataReviewPanel() {
 
   async function save(approved: boolean) {
     setSaving(approved ? "approve" : "save")
-    const res = await fetch("/api/dev/data-review", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path: pathname, fields: [...picked], notes, approved }),
-    })
-    const json = await res.json()
+    setSaveError(null)
+    let json: { selection?: Selection; error?: string } = {}
+    try {
+      const res = await fetch("/api/dev/data-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: pathname, fields: [...picked], notes, approved }),
+      })
+      json = await res.json().catch(() => ({ error: `Save failed (${res.status})` }))
+      if (!res.ok && !json.error) json.error = `Save failed (${res.status})`
+    } catch (e) {
+      json = { error: e instanceof Error ? e.message : String(e) }
+    }
     setSaving(null)
+    if (json.error) {
+      setSaveError(json.error === "Unauthorized" ? "Your session ended. Sign in again, then press Approve." : json.error)
+      return
+    }
     if (json.selection) {
       setSavedAt(json.selection.updatedAt)
       setData((d) => (d ? { ...d, selection: json.selection } : d))
@@ -201,7 +213,9 @@ export function DataReviewPanel() {
 
             {data?.page && (
               <footer className="flex items-center justify-between gap-3 border-t border-border p-4">
-                <span className="text-sm text-muted-foreground">{picked.size} selected</span>
+                <span className={saveError ? "text-sm text-destructive" : "text-sm text-muted-foreground"} role={saveError ? "alert" : undefined}>
+                  {saveError ?? (approved ? `Approved · ${picked.size} selected` : `${picked.size} selected`)}
+                </span>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => save(false)} disabled={saving !== null} className="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted">
                     {saving === "save" ? "Saving…" : "Save draft"}

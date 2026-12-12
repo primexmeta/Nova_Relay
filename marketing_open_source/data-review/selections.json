@@ -1,0 +1,20 @@
+{
+  "/whatsapp/connect": {
+    "title": "Connect WhatsApp",
+    "fields": [
+      "live:whatsapp_status.status",
+      "live:whatsapp_status.ready",
+      "live:whatsapp_status.has_qr",
+      "live:whatsapp_status.phone_number",
+      "live:whatsapp_status.detail",
+      "whatsapp_connections.phone_number",
+      "whatsapp_connections.status",
+      "whatsapp_connections.status_detail",
+      "whatsapp_connections.last_ready_at",
+      "whatsapp_connections.created_at"
+    ],
+    "notes": "Overall we need to show the current status from qrcode waiting to scan to connected and updated",
+    "approved": true,
+    "updatedAt": "2026-12-12T15:31:23.848Z"
+  }
+}

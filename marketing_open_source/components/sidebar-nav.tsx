@@ -43,6 +43,7 @@ const whatsappLinks: NavLink[] = [
   { href: "/whatsapp/automation", label: "Automation", icon: Bot },
   { href: "/whatsapp/webhook-automation", label: "Webhook Automation", icon: Webhook },
   { href: "/whatsapp/settings", label: "Settings", icon: Settings },
+  { href: "/whatsapp-api/documentation", label: "API", icon: Code2 },
 ];
 
 const toolsLinks: NavLink[] = [
@@ -54,38 +55,9 @@ const systemLogLinks: NavLink[] = [
   { href: "/logs/ai", label: "AI Logs", icon: Bot },
 ];
 
-const whatsappApiLinks: NavLink[] = [
-  { href: "/whatsapp-api/documentation", label: "WhatsApp", icon: FileText },
-];
-
-// Section config with icons and accent colors
-const sections = [
-  {
-    key: "whatsapp",
-    title: "WhatsApp",
-    icon: MessageCircle,
-    links: whatsappLinks,
-    accent: "#25D366",
-    pathPrefix: ["/whatsapp"],
-  },
-  {
-    key: "api",
-    title: "API",
-    icon: Code2,
-    links: whatsappApiLinks,
-    accent: "#F59E0B",
-    pathPrefix: ["/whatsapp-api"],
-  },
-];
-
-// Detect which section should be open based on the current URL
+// The only collapsible group left is System Logs: open it while a log page is showing.
 function detectSectionFromPath(pathname: string): string {
-  // Check specific sections first (longer prefixes first)
-  if (pathname.startsWith("/whatsapp-api")) return "api";
-  if (pathname.startsWith("/whatsapp")) return "whatsapp";
-  if (pathname.startsWith("/logs")) return "logs";
-  // Default to WhatsApp for root-level pages
-  return "whatsapp";
+  return pathname.startsWith("/logs") ? "logs" : "";
 }
 
 // Animated collapsible section (extracted outside to avoid re-creating on every render)
@@ -285,8 +257,8 @@ export function SidebarNav({
 }: SidebarNavProps) {
   const pathname = usePathname();
 
-  // Auto-detect section from URL, default to "whatsapp" for consistent initial render (SSR safe)
-  const [openSection, setOpenSection] = useState("whatsapp");
+  // System Logs opens on log pages; everything else is a plain link
+  const [openSection, setOpenSection] = useState("");
 
   const [branding, setBranding] = useState<{
     logo_url?: string;
@@ -326,9 +298,9 @@ export function SidebarNav({
     [pathname],
   );
 
-  // Toggle section — always keep one open (switch, don't close)
+  // Toggle System Logs open and closed
   const toggleSection = useCallback((key: string) => {
-    setOpenSection(key);
+    setOpenSection((current) => (current === key ? "" : key));
   }, []);
 
   return (
@@ -368,21 +340,25 @@ export function SidebarNav({
 
       {/* Navigation */}
       <div className="sidebar-nav-scroll">
-        <div className="sidebar-nav-sections">
-          {sections.map((section) => (
-            <NavSection
-              key={section.key}
-              sectionKey={section.key}
-              title={section.title}
-              icon={section.icon}
-              links={section.links}
-              accent={section.accent}
-              isExpanded={!compact && openSection === section.key}
-              onToggle={toggleSection}
-              isActive={isActive}
-              compact={compact}
-            />
-          ))}
+        <div className="sidebar-nav-sections sidebar-links-inner">
+          {whatsappLinks.map((link) => {
+            const active = isActive(link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`sidebar-link ${active ? "sidebar-link-active" : ""}`}
+                title={compact ? link.label : undefined}
+                aria-label={compact ? link.label : undefined}
+                aria-current={active ? "page" : undefined}
+                style={active ? ({ "--link-accent": "#25D366" } as React.CSSProperties) : undefined}
+              >
+                {active && <span className="sidebar-link-indicator" style={{ backgroundColor: "#25D366" }} />}
+                <link.icon className="sidebar-link-icon" style={active ? { color: "#25D366" } : undefined} />
+                <span className="sidebar-link-label">{link.label}</span>
+              </Link>
+            );
+          })}
         </div>
 
         {/* Tools Quick Access */}
