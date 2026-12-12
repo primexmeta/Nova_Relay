@@ -213,8 +213,8 @@ export const initializeWhatsAppClient = (): Client => {
                 await recordStatus("ready", null, { phone_number: loggedInNumber, last_ready_at: new Date().toISOString() });
 
 
-                // Send a message to yourself
-                try {
+                // Optional "I'm online" note to your own number (STARTUP_GREETING=1); off by default so restarts stay quiet
+                if (process.env.STARTUP_GREETING === "1") try {
                     const myNumber = `${info.wid.user}@c.us`;
                     const message = "🤖 Hey there! I'm online now, don't worry I'm here for you! Your automation bot is ready to rock! 🚀";
                     await sendMessageWithRetry(client, myNumber, message, { sendSeen: false });

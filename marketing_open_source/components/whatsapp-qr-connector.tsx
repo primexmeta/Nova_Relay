@@ -79,22 +79,26 @@ const HOW_TO = [
   { icon: ScanLine, text: 'Point your phone at this code' },
 ];
 
-export function WhatsAppQRConnector() {
-  const [status, setStatus] = useState<LiveStatus>('initializing');
+export function WhatsAppQRConnector({ initialRecord = null }: { initialRecord?: WhatsAppConnectionRecord | null }) {
+  const [status, setStatus] = useState<LiveStatus>(initialRecord?.status === 'ready' ? 'ready' : 'initializing');
   const [detail, setDetail] = useState('');
   const [qr, setQr] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [streamUp, setStreamUp] = useState(false);
-  const [record, setRecord] = useState<WhatsAppConnectionRecord | null>(null);
+  const [record, setRecord] = useState<WhatsAppConnectionRecord | null>(initialRecord);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const sourceRef = useRef<EventSource | null>(null);
+  const gotLive = useRef(false);
   const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const refreshRecord = useCallback(async () => {
     try {
-      setRecord(await getWhatsAppConnectionRecord());
+      const r = await getWhatsAppConnectionRecord();
+      setRecord(r);
       setUpdatedAt(Date.now());
+      // Until the live stream speaks, start from the last saved state so a connected number does not flash "Starting".
+      if (!gotLive.current && r?.status === 'ready') setStatus('ready');
     } catch { /* keep the last one */ }
   }, []);
 
@@ -114,6 +118,7 @@ export function WhatsAppQRConnector() {
     source.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data) as { type: LiveStatus; message?: string; qr?: string; code?: string; progress?: number };
+        gotLive.current = true;
         setStatus(data.type);
         setDetail(data.message ?? '');
         setUpdatedAt(Date.now());
@@ -332,7 +337,7 @@ export function WhatsAppQRConnector() {
 
           <p className="mt-auto flex items-center gap-1.5 text-xs text-muted-foreground">
             <Radio className={cn('h-3.5 w-3.5', streamUp ? 'text-[#25D366]' : 'animate-pulse')} />
-            {streamUp ? 'Live' : 'Reconnecting to the server…'}
+            {streamUp ? 'Live' : 'Connecting to live updates…'}
             {updatedAt ? ` · updated ${relative(new Date(updatedAt).toISOString(), now)}` : ''}
           </p>
         </section>

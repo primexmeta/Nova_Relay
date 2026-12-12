@@ -223,7 +223,7 @@ router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
     try {
         const chats = await client.getChats();
         let synced = 0;
-        for (const chat of chats.filter((c) => !c.isGroup && c.id._serialized.endsWith("@c.us")).slice(0, 300)) {
+        for (const chat of chats.filter((c) => !c.isGroup && (c.id._serialized.endsWith("@c.us") || c.id._serialized.endsWith("@lid"))).slice(0, 300)) {
             const conv = await ensureConversation("web", chat.id._serialized, chat.name || null);
             if (!conv) continue;
             synced++;
