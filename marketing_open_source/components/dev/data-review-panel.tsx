@@ -40,7 +40,7 @@ export function DataReviewPanel() {
     setLoading(true)
     try {
       const res = await fetch(`/api/dev/data-review?path=${encodeURIComponent(pathname)}`, { cache: "no-store" })
-      const json: Payload = await res.json()
+      const json: Payload = await res.json().catch(() => ({ page: null, error: `The server answered ${res.status} with no details. Check the terminal running npm run dev.` }))
       setData(json)
       setPicked(new Set(json.selection?.fields ?? []))
       setNotes(json.selection?.notes ?? "")

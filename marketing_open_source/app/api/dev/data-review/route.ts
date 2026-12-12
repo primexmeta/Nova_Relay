@@ -39,8 +39,15 @@ export async function GET(request: NextRequest) {
   if (!page) return NextResponse.json({ page: null })
   if (!process.env.DATABASE_URL) return NextResponse.json({ error: "Set DATABASE_URL in .env.local" }, { status: 500 })
 
-  const db = new Client({ connectionString: process.env.DATABASE_URL })
-  await db.connect()
+  const db = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 })
+  try {
+    await db.connect()
+  } catch (e) {
+    return NextResponse.json(
+      { page, error: `Cannot reach the database at DATABASE_URL (${e instanceof Error ? e.message : String(e)}). Is the local Supabase running?` },
+      { status: 503 },
+    )
+  }
   try {
     const tables = []
     for (const table of page.tables) {
@@ -85,8 +92,10 @@ export async function GET(request: NextRequest) {
 
     const selections = await readSelections()
     return NextResponse.json({ page, tables, live, selection: selections[page.route] ?? null })
+  } catch (e) {
+    return NextResponse.json({ page, error: `Database query failed: ${e instanceof Error ? e.message : String(e)}` }, { status: 500 })
   } finally {
-    await db.end()
+    await db.end().catch(() => undefined)
   }
 }
 
