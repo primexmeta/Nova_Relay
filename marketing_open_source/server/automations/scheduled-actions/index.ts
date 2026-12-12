@@ -1,5 +1,5 @@
 import type { Client } from "whatsapp-web.js";
-import { log, sendMessageWithRetry, requireWorkspaceId } from "../../config";
+import { log, sendMessageWithRetry } from "../../config";
 import { insertAutoReplyLog } from "../../supabase";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
 import { zonedNow } from "../lib/time";
@@ -21,9 +21,9 @@ export interface LastRun {
 }
 
 const lastKey = (itemId: string) => `last:${itemId}`;
-// ids of actions in flight; ids are only unique within a workspace, so the key carries the workspace too
+// ids of actions in flight
 const running = new Set<string>();
-const runKey = (id: string) => `${requireWorkspaceId("scheduled action")}:${id}`;
+const runKey = (id: string) => id;
 
 export const loadScheduledActions = async (): Promise<{ enabled: boolean; config: ScheduledActionsConfig }> => {
     const row = await getAutomation(SCHEDULED_ACTIONS_KEY);

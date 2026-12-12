@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/invite-tracker/config.ts + worker responses.
+// Mirror of server/automations/invite-tracker/config.ts + worker responses.
 
 export type Weekday = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat"
 

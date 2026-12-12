@@ -8,10 +8,9 @@ interface MobileSidebarProps {
     isOpen: boolean
     onClose: () => void
     user?: any
-    enabledSections?: Record<string, boolean> | null
 }
 
-export function MobileSidebar({ isOpen, onClose, user, enabledSections }: MobileSidebarProps) {
+export function MobileSidebar({ isOpen, onClose, user }: MobileSidebarProps) {
     // Close on escape key
     useEffect(() => {
         const handleEscape = (e: KeyboardEvent) => {
@@ -51,7 +50,7 @@ export function MobileSidebar({ isOpen, onClose, user, enabledSections }: Mobile
                     <X className="h-5 w-5" />
                 </button>
 
-                <SidebarNav user={user} enabledSections={enabledSections} />
+                <SidebarNav user={user} />
             </aside>
         </>
     )

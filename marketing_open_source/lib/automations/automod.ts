@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/automod/config.ts + worker responses.
+// Mirror of server/automations/automod/config.ts + worker responses.
 
 export type AutomodAction = "delete" | "delete_and_warn" | "warn"
 export type MediaKind = "sticker" | "image" | "video" | "audio" | "document" | "contact" | "location" | "poll"

@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/commands/config.ts + worker responses.
+// Mirror of server/automations/commands/config.ts + worker responses.
 
 export type CommandAction = "reply" | "flow" | "faq" | "ai"
 export type CommandWhere = "dm" | "group" | "both"

@@ -44,7 +44,7 @@ export function CommandsEditor({ initialConfig, initialEnabled, initialChannel, 
             setEnabled(nextEnabled)
             setChannel(nextChannel)
             setSaved(JSON.stringify({ c: config, e: nextEnabled, ch: nextChannel }))
-            toast.success(nextEnabled !== enabled || nextChannel !== channel ? `Commands ${nextEnabled ? `enabled on ${nextChannel === "meta" ? "Meta API" : "WhatsApp Web"}` : "disabled"} and saved` : res.success!)
+            toast.success(nextEnabled !== enabled || nextChannel !== channel ? `Commands ${nextEnabled ? `enabled` : "disabled"} and saved` : res.success!)
             router.refresh()
         })
     }
@@ -65,18 +65,12 @@ export function CommandsEditor({ initialConfig, initialEnabled, initialChannel, 
                 subtitle="Customers send /order, /info … and the automation you set for that command runs"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}
                 onSave={() => save()}
             />
 
-            {channel === "meta" && (
-                <p className="text-[11px] text-sky-800 bg-sky-50 border border-sky-200 rounded-md px-3 py-2">
-                    Meta API: commands work in 1:1 chats only (no groups). Media replies are sent by link, and “notify a number” alerts only reach an admin who has messaged the business number in the last 24 hours.
-                </p>
-            )}
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
                 <Tabs defaultValue="commands" className="min-w-0">

@@ -38,7 +38,6 @@ export function EngagementEditor({ initialConfig, initialEnabled, initialChannel
     const [saved, setSaved] = useState(() => JSON.stringify({ c: initialConfig, e: initialEnabled, ch: initialChannel }))
     const [isPending, startTransition] = useTransition()
     const [previews, setPreviews] = useState<Record<string, ActivityPreview>>({})
-    const [audience, setAudience] = useState<number | undefined>(undefined)
     const [previewError, setPreviewError] = useState<string | null>(null)
     const [openId, setOpenId] = useState<string | null>(initialConfig.items[0]?.id ?? null)
     const [refresh, setRefresh] = useState(0)
@@ -52,7 +51,6 @@ export function EngagementEditor({ initialConfig, initialEnabled, initialChannel
             const res = await previewEngagement(config, channel)
             if ("error" in res) { setPreviewError(res.error); return }
             setPreviewError(null)
-            setAudience(res.audience)
             setPreviews(Object.fromEntries(res.items.map(p => [p.id, p])))
         }, 500)
         return () => clearTimeout(t)
@@ -65,7 +63,7 @@ export function EngagementEditor({ initialConfig, initialEnabled, initialChannel
             setEnabled(nextEnabled)
             setChannel(nextChannel)
             setSaved(JSON.stringify({ c: config, e: nextEnabled, ch: nextChannel }))
-            toast.success(nextEnabled !== enabled || nextChannel !== channel ? `Activities ${nextEnabled ? `enabled on ${nextChannel === "meta" ? "Meta API" : "WhatsApp Web"}` : "disabled"} and saved` : res.success!)
+            toast.success(nextEnabled !== enabled || nextChannel !== channel ? `Activities ${nextEnabled ? `enabled` : "disabled"} and saved` : res.success!)
             router.refresh()
         })
     }
@@ -86,19 +84,12 @@ export function EngagementEditor({ initialConfig, initialEnabled, initialChannel
                 subtitle="Scheduled group activities with streaks, points and results"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}
                 onSave={() => save()}
             />
 
-            {channel === "meta" && (
-                <div className="text-[11px] text-sky-800 bg-sky-50 border border-sky-200 rounded-md px-3 py-2 space-y-0.5">
-                    <p><span className="font-semibold">Meta API mode:</span> there are no groups. Every activity is posted 1:1 to each contact who messaged your business number in the last 24 hours (Meta only allows free-form messages inside that window). Quizzes and polls arrive as tap buttons / lists; streaks and points are shared across all contacts.</p>
-                    {audience !== undefined && <p>Contacts reachable right now: <span className="font-semibold">{audience}</span></p>}
-                </div>
-            )}
 
             <Section icon={Globe} tint="bg-teal-500/10 text-teal-600" title="Timezone" subtitle="All activity times are in this timezone">
                 <Select value={config.timezone} onValueChange={v => setConfig(c => ({ ...c, timezone: v }))}>
@@ -168,15 +159,13 @@ function ActivityCard({ a, config, channel, preview, open, onToggleOpen, onChang
     const [posting, startPosting] = useTransition()
     const Icon = TYPE_ICON[a.type]
 
-    const meta = channel === "meta"
-
     function postNow() {
-        const where = meta ? "to every contact who messaged in the last 24 hours" : `in ${a.groups.length} group(s)`
+        const where = `in ${a.groups.length} group(s)`
         if (!confirm(`Post "${a.name || ACTIVITY_LABEL[a.type]}" now ${where}? This really posts on WhatsApp.`)) return
         startPosting(async () => {
             const res = await postActivityNow(config, a.id, channel)
             if ("error" in res) toast.error(res.error)
-            else toast.success(meta ? "Posted to recent contacts" : `Posted in ${res.posted} group(s)`)
+            else toast.success(`Posted in ${res.posted} group(s)`)
             onPosted()
         })
     }
@@ -191,7 +180,7 @@ function ActivityCard({ a, config, channel, preview, open, onToggleOpen, onChang
                 <button type="button" onClick={onToggleOpen} className="flex-1 min-w-0 text-left">
                     <p className="text-sm font-semibold truncate">{a.name || `Untitled ${ACTIVITY_LABEL[a.type].toLowerCase()}`}</p>
                     <p className="text-[11px] text-muted-foreground truncate">
-                        {ACTIVITY_LABEL[a.type]} · {repeatLabel(a.schedule.repeat)} at {a.schedule.time} · {meta ? "recent contacts (Meta API)" : `${a.groups.length} group(s)`}
+                        {ACTIVITY_LABEL[a.type]} · {repeatLabel(a.schedule.repeat)} at {a.schedule.time} · {`${a.groups.length} group(s)`}
                         {preview?.warning ? <span className="text-amber-700"> · {preview.warning}</span>
                             : preview?.next_runs[0] ? <> · next {fmt(preview.next_runs[0], config.timezone)}</> : null}
                     </p>
@@ -205,17 +194,10 @@ function ActivityCard({ a, config, channel, preview, open, onToggleOpen, onChang
                         <Field label="Name (only you see this)">
                             <Input value={a.name} onChange={e => onChange({ ...a, name: e.target.value })} placeholder={`e.g. ${a.type === "quiz" ? "Friday GK quiz" : a.type === "poll" ? "Next event poll" : "30-day fitness challenge"}`} className="h-9 text-sm" />
                         </Field>
-                        {meta ? (
-                            <div className="space-y-1">
-                                <p className="text-xs font-medium inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" />Audience</p>
-                                <p className="text-[11px] text-muted-foreground">Every contact who messaged your Meta number in the last 24 hours. Group selection applies to WhatsApp Web only.</p>
-                            </div>
-                        ) : (
-                            <div className="space-y-2">
-                                <p className="text-xs font-medium inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" />Groups</p>
-                                <GroupPicker value={a.groups} onChange={groups => onChange({ ...a, groups })} />
-                            </div>
-                        )}
+                        <div className="space-y-2">
+                            <p className="text-xs font-medium inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5" />Groups</p>
+                            <GroupPicker value={a.groups} onChange={groups => onChange({ ...a, groups })} />
+                        </div>
                         <div className="space-y-2">
                             <p className="text-xs font-medium inline-flex items-center gap-1.5"><CalendarClock className="h-3.5 w-3.5" />When to post</p>
                             <SchedulePicker schedule={a.schedule} timezone={config.timezone} onChange={schedule => onChange({ ...a, schedule })} />
@@ -244,7 +226,7 @@ function ActivityCard({ a, config, channel, preview, open, onToggleOpen, onChang
                         ) : null}
                         {preview?.sample && (
                             <div className="rounded-lg bg-[#ECE5DD] p-2.5">
-                                <p className="text-[10px] text-gray-500 mb-1">{meta ? "What each contact sees" : "What the group sees"}</p>
+                                <p className="text-[10px] text-gray-500 mb-1">What the group sees</p>
                                 <div className="bg-white rounded-lg rounded-tl-none px-2.5 py-1.5 shadow-sm">
                                     <p className="text-[12px] whitespace-pre-wrap leading-snug text-gray-800">{preview.sample}</p>
                                 </div>
@@ -261,7 +243,7 @@ function ActivityCard({ a, config, channel, preview, open, onToggleOpen, onChang
                                 ))}
                             </div>
                         ))}
-                        <button type="button" onClick={postNow} disabled={posting || (!meta && !a.groups.length)}
+                        <button type="button" onClick={postNow} disabled={posting || !a.groups.length}
                             className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-2 rounded-md border border-[#25D366] text-[#128C7E] hover:bg-[#25D366]/10 disabled:opacity-50">
                             {posting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Post now (test)
                         </button>

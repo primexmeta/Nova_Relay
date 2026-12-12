@@ -31,7 +31,6 @@ export function WhatsAppContactClient({ initialContacts }: WhatsAppContactClient
   return (
     <>
       <ContactTable
-        type="whatsapp"
         contacts={contacts}
         onAddContact={handleAddContact}
         onToggleAiReply={handleToggleAiReply}

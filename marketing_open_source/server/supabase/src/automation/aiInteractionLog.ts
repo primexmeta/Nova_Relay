@@ -2,7 +2,7 @@ import { supabaseAdmin as supabase } from "../../../config";
 import { log } from "../../../config";
 
 export interface InsertAiInteractionLog {
-    platform: "whatsapp" | "email";
+    platform: "whatsapp";
     contact_identifier: string;
     model: string;
     status: "success" | "error";

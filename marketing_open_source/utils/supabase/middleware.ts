@@ -1,8 +1,20 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { isOwnerEmail } from '@/lib/owner'
 
-const requireForgotPasswordOnFirstLogin =
-  process.env.REQUIRE_FORGOT_PASSWORD_ON_FIRST_LOGIN === 'true'
+/** Paths anyone may open. Everything else needs the signed-in owner. */
+const PUBLIC_PREFIXES = [
+  '/login',
+  '/auth/',
+  '/api/whatsapp/incoming', // webhook: checks its own key
+  '/api/system-settings', // branding only (colours, name, logo) for the login page; secrets are stripped
+  '/v1',
+  '/mcp',
+  '/health',
+]
+
+export const isPublicPath = (pathname: string) =>
+  PUBLIC_PREFIXES.some((p) => (p.endsWith('/') ? pathname.startsWith(p) : pathname === p || pathname.startsWith(p + '/')))
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -30,59 +42,37 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  // Do not run code between createServerClient and
-  // supabase.auth.getUser(). A simple mistake could make it very hard to debug
-  // issues with users being randomly logged out.
-
-  // IMPORTANT: DO NOT REMOVE auth.getUser()
-
+  // Do not run code between createServerClient and supabase.auth.getUser(). IMPORTANT: DO NOT REMOVE auth.getUser()
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (!user) {
-    // allow public routes
-    if (
-      !request.nextUrl.pathname.startsWith('/login') &&
-      !request.nextUrl.pathname.startsWith('/auth') &&
-      !request.nextUrl.pathname.startsWith('/error') &&
-      !request.nextUrl.pathname.startsWith('/signup') &&
-      !request.nextUrl.pathname.startsWith('/invite')
-    ) {
-      const url = request.nextUrl.clone()
-      url.pathname = '/login'
-      return { response: NextResponse.redirect(url), user }
-    }
-  } else {
-    // User is logged in
-    const needsPasswordChange =
-      requireForgotPasswordOnFirstLogin &&
-      user.user_metadata?.needs_password_change === true
+  const { pathname } = request.nextUrl
+  if (isPublicPath(pathname)) return { response: supabaseResponse, user }
 
-    // Roles are not read from user_metadata here: the signed-in user can edit their own user_metadata. A person's
-    // role is their membership of a workspace (see lib/workspace.ts), checked on the server.
-
-    // Force password change if needed
-    if (needsPasswordChange && !request.nextUrl.pathname.startsWith('/login/change-password')) {
-      const url = request.nextUrl.clone()
-      url.pathname = '/login/change-password'
-      return { response: NextResponse.redirect(url), user }
-    }
-
+  // A redirect has to carry the refreshed (or cleared) auth cookies, or the browser and server fall out of sync.
+  const redirectTo = (path: string, search = '') => {
+    const url = request.nextUrl.clone()
+    url.pathname = path
+    url.search = search
+    const res = pathname.startsWith('/api/')
+      ? NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      : NextResponse.redirect(url)
+    supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c))
+    return res
   }
 
-  // IMPORTANT: You *must* return the supabaseResponse object as it is.
-  // If you're creating a new response object with NextResponse.next() make sure to:
-  // 1. Pass the request in it, like so:
-  //    const myNewResponse = NextResponse.next({ request })
-  // 2. Copy over the cookies, like so:
-  //    myNewResponse.cookies.setAll(supabaseResponse.cookies.getAll())
-  // 3. Change the myNewResponse object to fit your needs, but avoid changing
-  //    the cookies!
-  // 4. Finally:
-  //    return myNewResponse
-  // If this is not done, you may be causing the browser and server to go out
-  // of sync and terminate the user's session prematurely!
+  if (!user) {
+    const next = pathname === '/' ? '' : `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`
+    return { response: redirectTo('/login', next), user }
+  }
 
+  // Signed in, but not one of OWNER_EMAILS: end the session and say why.
+  if (!isOwnerEmail(user.email)) {
+    await supabase.auth.signOut()
+    return { response: redirectTo('/login', '?error=not_owner'), user: null }
+  }
+
+  // IMPORTANT: return supabaseResponse as it is, so its cookies reach the browser.
   return { response: supabaseResponse, user }
 }

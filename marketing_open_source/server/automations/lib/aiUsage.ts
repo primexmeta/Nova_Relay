@@ -30,7 +30,7 @@ export const recordAiUsage = (args: {
     model: string;
     usage: Usage;
     contact?: string | null;
-    platform?: "whatsapp" | "email";
+    platform?: "whatsapp";
     userInput?: string | null;
     responseText?: string | null;
     status?: "success" | "error";

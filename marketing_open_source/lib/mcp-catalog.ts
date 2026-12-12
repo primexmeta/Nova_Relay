@@ -1,6 +1,6 @@
 // Catalog of the backend MCP (Model Context Protocol) servers and their tools.
-// Mirrors src/mcp/src/registry.ts + tools/* in the backend. The base URL comes
-// from NEXT_PUBLIC_WORKER_URL; each server is reachable at `${base}/mcp/<name>`.
+// Mirrors server/mcp/src/registry.ts + tools/*. The base URL comes
+// from NEXT_PUBLIC_APP_URL (the app's own origin); each server is reachable at `${base}/mcp/<name>`.
 
 export interface McpTool {
   name: string;
@@ -124,96 +124,30 @@ export const MCP_SERVERS: McpServerInfo[] = [
     ],
   },
   {
-    name: "email",
-    title: "Email",
-    description: "Send email and manage audiences, contacts, inbox and campaigns via Resend.",
-    icon: "Mail",
-    accent: "#1BA4E5",
-    backedBy: "Resend + email data-layer",
-    tools: [
-      { name: "email_send", description: "Send an email (from defaults to MAIL_SENDER).", write: true },
-      { name: "email_list_audiences", description: "List email audiences with counts." },
-      { name: "email_get_audience", description: "Fetch one audience by ID." },
-      { name: "email_upload_contacts", description: "Upsert contacts into an audience.", write: true },
-      { name: "email_inbox_list", description: "Inbox emails grouped by sender." },
-      { name: "email_get_by_sender", description: "All emails from a sender." },
-      { name: "email_mark_read", description: "Mark an inbox email read.", write: true },
-      { name: "email_fetch_received", description: "Pull received emails from Resend." },
-      { name: "email_get_received", description: "Full content of one received email." },
-      { name: "email_campaign_pending_count", description: "Pending emails left in a campaign." },
-      { name: "email_set_campaign_status", description: "Set campaign active/paused/completed.", write: true },
-      { name: "email_unsubscribe_contact", description: "Mark a contact unsubscribed.", write: true },
-    ],
-  },
-  {
-    name: "sms",
-    title: "SMS",
-    description: "Send SMS and manage audiences, contacts, settings, stats and campaigns via Twilio.",
-    icon: "Smartphone",
-    accent: "#8B5CF6",
-    backedBy: "Twilio + SMS data-layer",
-    tools: [
-      { name: "sms_send", description: "Send an SMS to an E.164 number.", write: true },
-      { name: "sms_list_audiences", description: "List SMS audiences with counts." },
-      { name: "sms_upload_contacts", description: "Upsert contacts into an audience.", write: true },
-      { name: "sms_get_settings", description: "Rate-limit / break settings." },
-      { name: "sms_get_stats", description: "Whether the send limit is exceeded." },
-      { name: "sms_complete_campaign", description: "Mark a campaign completed.", write: true },
-    ],
-  },
-  {
-    name: "insta",
-    title: "Instagram",
-    description: "Account, media, comments, insights and direct messages via the Meta Graph API.",
-    icon: "Instagram",
-    accent: "#E1306C",
-    backedBy: "Meta Graph API",
-    requiresEnv: ["INSTAGRAM_ACCESS_TOKEN", "INSTAGRAM_ACCOUNT_ID"],
-    tools: [
-      { name: "ig_get_account", description: "Account profile + counts." },
-      { name: "ig_list_media", description: "Recent media (posts)." },
-      { name: "ig_get_media_comments", description: "Comments on a media object." },
-      { name: "ig_reply_to_comment", description: "Reply to a comment (public).", write: true },
-      { name: "ig_hide_comment", description: "Hide/unhide a comment.", write: true },
-      { name: "ig_get_insights", description: "Account insights for a metric." },
-      { name: "ig_publish_photo", description: "Publish a photo post from a URL.", write: true },
-      { name: "ig_list_conversations", description: "DM conversations." },
-      { name: "ig_get_conversation_messages", description: "Messages in a conversation." },
-      { name: "ig_send_dm", description: "Send a direct message.", write: true },
-      { name: "ig_sync_inbox", description: "Pull DMs into the instagram_inbox table.", write: true },
-    ],
-  },
-  {
     name: "analytics",
     title: "Analytics",
-    description: "Cross-channel rate-limit/stats, auto-reply logs and automation settings (read-only).",
+    description: "WhatsApp rate-limit/stats, auto-reply logs and automation settings (read-only).",
     icon: "TrendingUp",
     accent: "#F59E0B",
     backedBy: "Supabase stats + logs",
     tools: [
       { name: "analytics_whatsapp_inbox_limit", description: "WhatsApp outbox limit status." },
       { name: "analytics_whatsapp_limit", description: "WhatsApp updates limit status." },
-      { name: "analytics_sms_limit", description: "SMS limit status." },
-      { name: "analytics_email_campaign_pending", description: "Pending count for an email campaign." },
       { name: "analytics_auto_reply_logs", description: "Recent AI/flow auto-reply logs." },
       { name: "analytics_whatsapp_logs_config", description: "Configured api_logs groups." },
-      { name: "analytics_automation_settings", description: "Automation settings per channel." },
+      { name: "analytics_automation_settings", description: "Automation settings." },
     ],
   },
   {
     name: "crm",
     title: "CRM",
-    description: "Unified audiences, contact upload and the cross-channel opt-out registry.",
+    description: "WhatsApp audiences, contact upload and the opt-out registry.",
     icon: "Users",
     accent: "#10B981",
     backedBy: "Supabase contacts + audiences",
     tools: [
       { name: "crm_list_whatsapp_audiences", description: "WhatsApp audiences." },
-      { name: "crm_list_email_audiences", description: "Email audiences." },
-      { name: "crm_list_sms_audiences", description: "SMS audiences." },
       { name: "crm_add_whatsapp_contacts", description: "Insert WhatsApp contacts.", write: true },
-      { name: "crm_add_email_contacts", description: "Upsert email contacts.", write: true },
-      { name: "crm_add_sms_contacts", description: "Upsert SMS contacts.", write: true },
       { name: "crm_check_opt_out", description: "Check a contact's opt-out status." },
       { name: "crm_mark_opted_out", description: "Add a contact to the opt-out registry.", write: true },
     ],
@@ -237,6 +171,6 @@ export const MCP_SERVERS: McpServerInfo[] = [
   },
 ];
 
-/** Resolve the backend base URL (no trailing slash). */
+/** The app's own public origin (no trailing slash): /mcp is served by the same process as the dashboard. */
 export const getMcpBaseUrl = (): string =>
-  (process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001").replace(/\/+$/, "");
+  (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/+$/, "");

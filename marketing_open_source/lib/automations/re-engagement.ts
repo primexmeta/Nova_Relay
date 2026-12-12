@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/re-engagement/config.ts.
+// Mirror of server/automations/re-engagement/config.ts.
 
 export type ReEngagementConfig = {
     inactive_after_days: number

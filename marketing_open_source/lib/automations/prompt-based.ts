@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/prompt-based/config.ts — the JSON stored in
+// Mirror of server/automations/prompt-based/config.ts — the JSON stored in
 // automations.config for key 'prompt_based'. The worker re-normalises it, so this
 // file only needs to produce the right shape for the form.
 
@@ -73,8 +73,6 @@ export type PreviewResult = {
 export type WorkerStatus = {
     worker: "online" | "offline"
     whatsapp_ready?: boolean
-    /** Meta Cloud API connection saved (phone number id + token) */
-    meta_configured?: boolean
     ai_configured?: boolean
     model?: string
     error?: string

@@ -1,22 +1,19 @@
 # MCP Suite (`src/mcp`)
 
-Model Context Protocol servers for the marketing AI automation backend. Each
-**channel is its own MCP server**, mounted at `/mcp/<name>` and registered in
+Model Context Protocol servers for the Marketing AI WhatsApp backend. Each
+**area is its own MCP server**, mounted at `/mcp/<name>` and registered in
 `src/registry.ts`. They are pluggable anywhere — Claude Code, Cursor, Claude
 Desktop — over HTTP or via the stdio bridge, the same way the Supabase MCP is.
 
 | Server | Endpoint | Backed by |
 |---|---|---|
 | `whatsapp` | `/mcp/whatsapp` | `whatsapp-web.js` live session (previously-unused methods) |
-| `email` | `/mcp/email` | Resend + email data-layer |
-| `sms` | `/mcp/sms` | Twilio + SMS data-layer |
-| `insta` | `/mcp/insta` | Meta Graph API (env-gated; net-new integration) |
 | `analytics` | `/mcp/analytics` | Supabase stats / logs / automation settings (read-only) |
 | `crm` | `/mcp/crm` | Supabase audiences / contacts / opt-out registry |
 | `automation` | `/mcp/automation` | AI auto-reply config: settings / prompt / conditional flows |
 
 Discovery: `GET /mcp` lists the mounted servers. A frontend page
-(`marketing_ai_automation/app/(dashboard)/mcp`) lists every URL + tool.
+(`app/(dashboard)/mcp`) lists every URL + tool.
 
 Every tool call is audited to `mcp_tool_log` (migration `00010`) via
 `enableAudit()` in each server builder — fire-and-forget, no-ops until migrated.
@@ -28,13 +25,12 @@ Every tool call is audited to `mcp_tool_log` (migration `00010`) via
 | `index.ts` | Public exports (`mountMcpServers`, registry, `whatsappService`). |
 | `stdio.ts` | stdio↔HTTP bridge entrypoint (the Supabase-style plug-in). |
 | `src/registry.ts` | `MCP_SERVERS[]` — one entry per server. Add new servers here. |
-| `src/server.ts` | `buildMcpServer()` (WhatsApp) + `buildEmail/Sms/InstagramMcpServer()`. |
+| `src/server.ts` | `buildMcpServer()` (WhatsApp) + `buildAnalytics/Crm/AutomationMcpServer()`. |
 | `src/transport.ts` | `mountMcpServers()` — `/mcp/<name>` per server + `/mcp` discovery. |
-| `src/auth.ts` | Auth guard: `Authorization: Bearer <JWT>` **or** `x-api-key: <MCP_API_KEY>`. |
+| `src/auth.ts` | Auth guard: `Authorization: Bearer <token>` (HS256, signed with `APP_SECRET`) **or** `x-api-key` (`MCP_API_KEY` or the public WhatsApp API key). |
 | `src/helpers.ts` | `McpContext` + `ok()/fail()/run()` result helpers. |
 | `src/whatsappService.ts` | Pure wrappers over the unused `whatsapp-web.js` methods (take a `Client`). |
-| `src/instagramService.ts` | Meta Graph API wrappers (env-gated). |
-| `src/tools/*` | Tool registration grouped by server: `contact/chat/message/group/miscTools` (WhatsApp), `emailTools`, `smsTools`, `instagramTools`. |
+| `src/tools/*` | Tool registration grouped by server: `contact/chat/message/group/misc/whatsappMessagingTools` (WhatsApp), `analyticsTools`, `crmTools`, `automationTools`. |
 
 ## How it fits the architecture
 
@@ -62,40 +58,20 @@ running backend's HTTP endpoint, so there is always exactly one session.
 Destructive tools (delete/leave/remove/block/clear) carry `destructiveHint`;
 read-only tools carry `readOnlyHint`, so MCP clients can warn before running.
 
-## Tools — Email (`/mcp/email`)
-
-`email_send`, `email_list_audiences`, `email_get_audience`, `email_upload_contacts`,
-`email_inbox_list`, `email_get_by_sender`, `email_mark_read`, `email_fetch_received`,
-`email_get_received`, `email_campaign_pending_count`, `email_set_campaign_status`,
-`email_unsubscribe_contact`.
-
-## Tools — SMS (`/mcp/sms`)
-
-`sms_send`, `sms_list_audiences`, `sms_upload_contacts`, `sms_get_settings`,
-`sms_get_stats`, `sms_complete_campaign`.
-
-## Tools — Instagram (`/mcp/insta`)
-
-`ig_get_account`, `ig_list_media`, `ig_get_media_comments`, `ig_reply_to_comment`,
-`ig_hide_comment`, `ig_get_insights`, `ig_publish_photo`, `ig_list_conversations`,
-`ig_get_conversation_messages`, `ig_send_dm`. Requires `INSTAGRAM_ACCESS_TOKEN` +
-`INSTAGRAM_ACCOUNT_ID` (else every tool returns a clean "not configured" error).
-
 ## Auth
 
 Set `MCP_API_KEY` in `.env`. Clients send either:
-- `Authorization: Bearer <JWT>` (same token as the REST API), or
-- `x-api-key: <MCP_API_KEY>`.
+- `Authorization: Bearer <token>`: an HS256 token signed with `APP_SECRET` (the portal's, or one from `POST /v1/auth`), or
+- `x-api-key: <MCP_API_KEY>`, or `x-api-key: <public API key>` (the key shown on the dashboard's API page).
 
 ## Adding a new server
 
 1. Implement a `buildXServer()` returning an `McpServer` (mirror `server.ts`).
 2. Add `{ name, title, description, build }` to `MCP_SERVERS` in `src/registry.ts`.
 3. It is instantly available at `/mcp/<name>`, via the stdio bridge
-   (`bun run src/mcp/stdio.ts <name>`), and in the `/mcp` discovery list.
+   (`npm run --silent mcp:stdio -- <name>`), and in the `/mcp` discovery list.
 
 ## Integration & testing
 
-See [`../../MCP_PLAN.md`](../../MCP_PLAN.md) §9 for Claude Code / Cursor /
-Claude Desktop snippets, and [`../../mcp-tests/README.md`](../../mcp-tests/README.md)
-for the end-to-end tests (`bun run test:mcp`).
+See [`../../tests/mcp/README.md`](../../tests/mcp/README.md)
+for the end-to-end tests (`npm test`).

@@ -246,7 +246,7 @@ export function SystemSettingsForm({
             id="tagline"
             name="tagline"
             type="text"
-            placeholder="Powerful Email & WhatsApp Marketing"
+            placeholder="WhatsApp marketing and automation"
             defaultValue={initialSettings.tagline || ""}
           />
         </div>

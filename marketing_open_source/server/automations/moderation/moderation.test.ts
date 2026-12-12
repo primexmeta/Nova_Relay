@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { DEFAULT_MODERATION_CONFIG, normalizeModerationConfig } from "./config";
 import { addStrike, findBlockedWords, normalizeText } from "./match";
 

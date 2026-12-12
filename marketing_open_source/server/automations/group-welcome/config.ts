@@ -1,5 +1,5 @@
 // Config contract for the "Group welcome" card (automations.key = 'group_welcome').
-// Web-channel only (group membership isn't a Meta Cloud API concept) -- welcomes the
+// Welcomes the
 // person who joined, distinct from Invite Tracker which thanks whoever added them.
 
 export interface GroupWelcomeConfig {

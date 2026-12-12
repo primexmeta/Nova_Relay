@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/group-welcome/config.ts.
+// Mirror of server/automations/group-welcome/config.ts.
 
 export type GroupWelcomeConfig = {
     groups: Array<{ id: string; name: string }>

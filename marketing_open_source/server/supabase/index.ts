@@ -26,9 +26,8 @@ export * from "./src/whatsapp/getStats";
 export * from "./src/whatsapp/getWhatsappSettings";
 export * from "./src/whatsapp/getWhatsappLogs";
 export * from "./src/whatsapp/getPhoneSecret";
-export * from "./src/workspace/workspaces";
+export * from "./src/whatsapp/apiCredentials";
 export * from "./src/whatsapp/insertInboxMessage";
-export * from "./src/whatsapp/getStoredChatHistory";
 export * from "./src/whatsapp/getRecentInboxMessages";
 export * from "./src/whatsapp/updateInboxMessageStatus";
 export * from "./src/whatsapp/getCooldownAndBreakSettings";
@@ -37,32 +36,7 @@ export * from "./src/whatsapp/getInboxStats";
 export * from "./src/whatsapp/getAllAudiences";
 export * from "./src/whatsapp/insertContact";
 
-// SMS supabase queries
-export * from "./src/sms/getOldestActiveSmsCampaignWithContact";
-export * from "./src/sms/getSmsStats";
-export * from "./src/sms/getSmsSettings";
-export * from "./src/sms/updateSmsCampaignStatus";
-export * from "./src/sms/updateSmsSendingLogStatus";
-export * from "./src/sms/getSmsAudiences";
-export * from "./src/sms/upsertSmsContacts";
-
 // MCP audit log
 export * from "./src/mcp/insertMcpToolLog";
 
-// Instagram inbox persistence
-export * from "./src/instagram/storeInstagramMessages";
-
-// Email supabase queries
-export * from "./src/email/getEmailPendingJobs";
-export * from "./src/email/updateEmailLogStatus";
-export * from "./src/email/updateEmailContactToUnsubscribed";
-export * from "./src/email/upsertEmailContacts";
-export * from "./src/email/getEmailAudiences";
-export * from "./src/email/getEmailAudienceById";
-export * from "./src/email/storeIncomingEmail";
-export * from "./src/email/getEmailInboxGroupedBySender";
-export * from "./src/email/getEmailsBySender";
-export * from "./src/email/emailConversationSummary";
-export * from "./src/email/markEmailAsRead";
-export * from "./src/email/getEmailCampaignPendingCount";
-export * from "./src/email/updateEmailCampaignStatus";export * from "./src/workspace/connections";
+export * from "./src/whatsapp/connection";

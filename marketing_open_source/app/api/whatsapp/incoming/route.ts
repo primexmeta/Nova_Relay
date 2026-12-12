@@ -1,8 +1,8 @@
 /**
  * POST /api/whatsapp/incoming
  * ─────────────────────────────────────────────────────────────────────────────
- * Receives incoming WhatsApp messages from the WhatsApp gateway (e.g. Baileys,
- * WA Business API, or any self-hosted bridge) and triggers webhook automation
+ * Receives incoming WhatsApp messages from a WhatsApp gateway (any self-hosted
+ * bridge) and triggers webhook automation
  * for contacts that are registered and active in the `webhook_contact` table.
  *
  * Expected request body (JSON):
@@ -22,7 +22,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { rawAdmin, setRequestWorkspace, workspaceAdmin } from "@/lib/supabase/admin";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
   buildWebhookPayload,
   dispatchWebhook,
@@ -50,7 +50,7 @@ interface IncomingMessageBody {
 function isAuthorized(request: NextRequest): boolean {
   const secret = process.env.WEBHOOK_INCOMING_SECRET;
   // No secret configured: closed, except while developing locally. An open endpoint that triggers outgoing webhooks
-  // for any workspace is not a default worth having.
+  // to anyone is not a default worth having.
   if (!secret) return process.env.NODE_ENV === "development";
 
   const authHeader = request.headers.get("authorization") ?? "";
@@ -97,24 +97,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const senderPhone = from.trim();
 
-  // ── Which workspace is this for? ───────────────────────────────────────────
-  // The gateway names it (header `x-workspace-id` or ?workspace=). An install with a single workspace needs no name.
-  const named = request.headers.get("x-workspace-id") ?? request.nextUrl.searchParams.get("workspace");
-  const admin = rawAdmin();
-  let workspaceId: string | null = null;
-  if (named) {
-    if (!/^[0-9a-f-]{36}$/i.test(named)) return NextResponse.json({ error: "Invalid workspace id." }, { status: 400 });
-    const { data } = await admin.from("workspaces").select("id").eq("id", named).maybeSingle();
-    workspaceId = data?.id ?? null;
-  } else {
-    const { data } = await admin.from("workspaces").select("id").limit(2);
-    workspaceId = data?.length === 1 ? data[0].id : null;
-  }
-  if (!workspaceId) {
-    return NextResponse.json({ error: "Unknown workspace. Send the x-workspace-id header." }, { status: 400 });
-  }
-  setRequestWorkspace(workspaceId);
-
   console.log(
     `[WhatsApp Incoming] Message received from ${senderPhone}: "${text.slice(0, 60)}${text.length > 60 ? "…" : ""}"`
   );
@@ -122,7 +104,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // ── Look up contact in webhook_contact table ────────────────────────────────
   // Only active contacts trigger webhook automation.
   try {
-    const supabase = workspaceAdmin();
+    const supabase = supabaseAdmin();
 
     const { data: contact, error: dbError } = await supabase
       .from("webhook_contact")
@@ -199,17 +181,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 // messages. Adjust the logic below to match your gateway's handshake protocol.
 // ---------------------------------------------------------------------------
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
-  // TODO: Implement gateway-specific verification (e.g. hub.challenge for Meta API)
-  // Example for Meta Cloud API:
-  // const mode      = request.nextUrl.searchParams.get("hub.mode");
-  // const token     = request.nextUrl.searchParams.get("hub.verify_token");
-  // const challenge = request.nextUrl.searchParams.get("hub.challenge");
-  // if (mode === "subscribe" && token === process.env.WEBHOOK_VERIFY_TOKEN) {
-  //   return new NextResponse(challenge, { status: 200 });
-  // }
-  // return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
+export async function GET(): Promise<NextResponse> {
   return NextResponse.json(
     { status: "WhatsApp Incoming Webhook — active" },
     { status: 200 }

@@ -1,5 +1,4 @@
 import type { Client, GroupChat } from "whatsapp-web.js";
-import { requireWorkspaceId } from "../../config";
 
 // Group admin lists change rarely — cache them briefly so every message isn't a lookup.
 // Shared by the group moderation automations (hate speech, automod).
@@ -14,7 +13,7 @@ export interface GroupInfo {
 const adminCache = new Map<string, GroupInfo>();
 
 export const groupInfo = async (client: Client, chatId: string, fresh = false): Promise<GroupInfo> => {
-    const cacheKey = `${requireWorkspaceId("group admins")}|${chatId}`;
+    const cacheKey = chatId;
     const hit = adminCache.get(cacheKey);
     if (!fresh && hit && Date.now() - hit.at < 5 * 60_000) return hit;
     const chat = (await client.getChatById(chatId)) as GroupChat;

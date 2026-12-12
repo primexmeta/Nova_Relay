@@ -5,14 +5,15 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { ChevronRight, Crown, Clock } from "lucide-react"
-import { AUTOMATION_CATALOG, type AutomationCatalogItem, type AutomationChannel } from "@/lib/automations/catalog"
+import { AUTOMATION_CATALOG, type AutomationCatalogItem } from "@/lib/automations/catalog"
 import { setAutomationEnabled, type AutomationSummary } from "@/app/wa-automation-actions"
 import { AutomationIcon } from "./automation-icons"
-import { ChannelBadge, ChannelSwitch } from "./channel-switch"
+import { Switch } from "@/components/ui/switch"
+import { Label } from "@/components/ui/label"
 
 const FILTERS = ["All", "AI", "Replies", "Groups", "Engagement"] as const
 
-export function AutomationGrid({ summaries, metaAvailable }: { summaries: AutomationSummary[]; metaAvailable: boolean }) {
+export function AutomationGrid({ summaries }: { summaries: AutomationSummary[] }) {
     const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All")
     const byKey = new Map(summaries.map(s => [s.key, s]))
     const items = AUTOMATION_CATALOG.filter(a => filter === "All" || a.category === filter)
@@ -45,8 +46,6 @@ export function AutomationGrid({ summaries, metaAvailable }: { summaries: Automa
                         key={item.key}
                         item={item}
                         enabled={!!byKey.get(item.key)?.enabled}
-                        channel={byKey.get(item.key)?.channel ?? "web"}
-                        metaAvailable={metaAvailable}
                     />
                 ))}
             </div>
@@ -54,20 +53,18 @@ export function AutomationGrid({ summaries, metaAvailable }: { summaries: Automa
     )
 }
 
-function AutomationCard({ item, enabled, channel, metaAvailable }: { item: AutomationCatalogItem; enabled: boolean; channel: AutomationChannel; metaAvailable: boolean }) {
-    const [state, setState] = useState({ on: enabled, channel })
+function AutomationCard({ item, enabled }: { item: AutomationCatalogItem; enabled: boolean }) {
+    const [on, setOn] = useState(enabled)
     const [isPending, startTransition] = useTransition()
     const router = useRouter()
     const ready = item.status === "ready"
-    const multi = item.channels.length > 1
 
-    function toggle(next: boolean, ch: AutomationChannel) {
-        const prev = state
-        // turning a channel on makes it the active one (the other goes off by itself)
-        setState({ on: next, channel: next ? ch : prev.channel })
+    function toggle(next: boolean) {
+        const prev = on
+        setOn(next)
         startTransition(async () => {
-            const res = await setAutomationEnabled(item.key, next, next ? ch : undefined)
-            if (res.error) { setState(prev); toast.error(res.error) }
+            const res = await setAutomationEnabled(item.key, next, next ? "web" : undefined)
+            if (res.error) { setOn(prev); toast.error(res.error) }
             else { toast.success(res.success!); router.refresh() }
         })
     }
@@ -92,27 +89,18 @@ function AutomationCard({ item, enabled, channel, metaAvailable }: { item: Autom
                 </div>
                 {ready && (
                     // the switches must not trigger the card link
-                    <div onClick={e => { e.preventDefault(); e.stopPropagation() }}>
-                        <ChannelSwitch
-                            id={`card-${item.key}`}
-                            enabled={state.on}
-                            channel={state.channel}
-                            channels={item.channels}
-                            metaAvailable={metaAvailable}
-                            disabled={isPending}
-                            onChange={toggle}
-                            layout="column"
-                        />
+                    <div className="flex items-center gap-2" onClick={e => { e.preventDefault(); e.stopPropagation() }}>
+                        <Label htmlFor={`card-${item.key}-enabled`} className="text-xs text-muted-foreground">{on ? "On" : "Off"}</Label>
+                        <Switch id={`card-${item.key}-enabled`} checked={on} disabled={isPending} onCheckedChange={toggle} />
                     </div>
                 )}
             </div>
 
             <div className="flex items-center justify-between mt-auto pt-2 border-t border-border/40">
                 {ready ? (
-                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${state.on ? "text-emerald-600" : "text-muted-foreground"}`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${state.on ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
-                        {state.on ? "Active" : "Off"}
-                        {state.on && multi && <ChannelBadge channel={state.channel} />}
+                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${on ? "text-emerald-600" : "text-muted-foreground"}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${on ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
+                        {on ? "Active" : "Off"}
                     </span>
                 ) : (
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">

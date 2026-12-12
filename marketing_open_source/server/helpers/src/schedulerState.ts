@@ -1,12 +1,11 @@
-import { perWorkspace } from "../../config";
-
-// The WhatsApp campaign scheduler's timing, one copy per workspace: each has its own pace and its own "next run".
-const state = perWorkspace(() => ({
+// The WhatsApp campaign scheduler's timing: its pace and its "next run".
+const current = {
     nextExecutionTime: null as Date | null,
     minMinutes: 5,
     maxMinutes: 15,
     isWaitingForExactTime: false,
-}));
+};
+const state = () => current;
 
 export const getNextExecutionTime = (): Date | null => state().nextExecutionTime;
 export const getDelayRange = () => ({ min: state().minMinutes, max: state().maxMinutes });

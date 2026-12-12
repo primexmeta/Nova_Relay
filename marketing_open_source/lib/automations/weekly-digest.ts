@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/weekly-digest/config.ts.
+// Mirror of server/automations/weekly-digest/config.ts.
 
 import type { Schedule } from "./scheduled-actions"
 

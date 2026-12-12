@@ -3,7 +3,7 @@ import { log } from "../../../config";
 
 export interface AutoReplyLog {
     id: string;
-    platform: "whatsapp" | "email";
+    platform: "whatsapp";
     contact_identifier: string;
     reply_type: "ai" | "conditional_flow" | "fallback" | "opt_out_ack" | "handover" | "faq" | "scheduled" | "moderation" | "automod" | "command" | "translation" | "re_engagement" | "digest";
     trigger_text: string | null;
@@ -37,7 +37,7 @@ export const insertAutoReplyLog = async (payload: InsertAutoReplyLog): Promise<v
 };
 
 export const getAutoReplyLogs = async (
-    platform: "whatsapp" | "email",
+    platform: "whatsapp",
     contactIdentifier?: string,
     limit: number = 50
 ): Promise<AutoReplyLog[]> => {
@@ -70,7 +70,7 @@ export const getAutoReplyLogs = async (
 // -----------------------------------------------------------------------
 
 export const isContactOptedOut = async (
-    platform: "whatsapp" | "email",
+    platform: "whatsapp",
     contactIdentifier: string
 ): Promise<boolean> => {
     try {
@@ -91,7 +91,7 @@ export const isContactOptedOut = async (
 };
 
 export const markContactOptedOut = async (
-    platform: "whatsapp" | "email",
+    platform: "whatsapp",
     contactIdentifier: string
 ): Promise<void> => {
     try {
@@ -107,19 +107,6 @@ export const markContactOptedOut = async (
 // -----------------------------------------------------------------------
 // Dedup helpers — set auto_replied_at on inbox rows
 // -----------------------------------------------------------------------
-
-export const markInboxEmailAutoReplied = async (inboxEmailId: string): Promise<void> => {
-    try {
-        const { error } = await supabase
-            .from("inbox_emails")
-            .update({ auto_replied_at: new Date().toISOString() })
-            .eq("id", inboxEmailId)
-            .is("auto_replied_at", null); // only update if not already set
-        if (error) log.error(`Failed to mark inbox_email auto_replied: ${error.message}`);
-    } catch (err) {
-        log.error(`Unexpected error in markInboxEmailAutoReplied: ${err instanceof Error ? err.message : String(err)}`);
-    }
-};
 
 export const markWAMessageAutoReplied = async (waInboxMessageId: string): Promise<void> => {
     try {

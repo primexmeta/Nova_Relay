@@ -1,9 +1,21 @@
-import path from "node:path";
 import type { NextConfig } from "next";
+import type { RemotePattern } from "next/dist/shared/lib/image-config";
 
-// Monorepo root (apps/web → ../..). Dependencies are hoisted there, so file tracing
-// for the standalone build and Turbopack both have to start from it.
-const monorepoRoot = path.join(__dirname, "../..");
+// Images from Supabase public storage: the project named by NEXT_PUBLIC_SUPABASE_URL, or any host when it is unset
+// (the build may run without the app's env).
+const storagePatterns = (): RemotePattern[] => {
+  const pathname = "/storage/v1/object/public/**";
+  try {
+    const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+    const protocol = url.protocol === "http:" ? "http" : "https";
+    return [{ protocol, hostname: url.hostname, port: url.port, pathname }];
+  } catch {
+    return [
+      { protocol: "https", hostname: "**", pathname },
+      { protocol: "http", hostname: "**", pathname },
+    ];
+  }
+};
 
 const nextConfig: NextConfig = {
   // `NEXT_DIST_DIR=.next-build next build` builds elsewhere, so a build never disturbs a running `next dev` (its cache is .next/dev)
@@ -24,19 +36,10 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // `bun run build:release` sets NEXT_OUTPUT=standalone to produce a self-contained
-  // server (.next/standalone) that ships without node_modules. Vercel builds are unchanged.
-  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
-  outputFileTracingRoot: monorepoRoot,
-  turbopack: { root: monorepoRoot },
-  images: {
-    // Self-hosters bring their own Supabase project, so any host serving
-    // Supabase public storage is allowed (local Supabase runs on http).
-    remotePatterns: [
-      { protocol: "https", hostname: "**", pathname: "/storage/v1/object/public/**" },
-      { protocol: "http", hostname: "**", pathname: "/storage/v1/object/public/**" },
-    ],
-  },
+  turbopack: { root: __dirname },
+  images: { remotePatterns: storagePatterns() },
+  // Packages only the custom server (server.ts) loads; keep them out of any Next bundle.
+  serverExternalPackages: ["whatsapp-web.js", "puppeteer", "puppeteer-core", "qrcode-terminal"],
 };
 
 export default nextConfig;

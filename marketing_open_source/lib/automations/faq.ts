@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/faq/config.ts + the preview types the worker
+// Mirror of server/automations/faq/config.ts + the preview types the worker
 // returns. The worker re-normalises the config, so this only shapes the form.
 
 export type FaqNode = {

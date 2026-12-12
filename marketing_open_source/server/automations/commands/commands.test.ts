@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { normalizeCommandsConfig } from "./config";
 import { handleCommandInput, matchCommand, parseInput, type CommandContext, type CommandSession } from "./engine";
 

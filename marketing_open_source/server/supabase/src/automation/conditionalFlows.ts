@@ -13,7 +13,7 @@ export interface ConditionalFlowStep {
 
 export interface ConditionalFlow {
     id: string;
-    platform: "whatsapp" | "email";
+    platform: "whatsapp";
     name: string;
     description: string | null;
     is_active: boolean;
@@ -24,7 +24,7 @@ export interface ConditionalFlow {
 }
 
 export const getConditionalFlows = async (
-    platform: "whatsapp" | "email"
+    platform: "whatsapp"
 ): Promise<ConditionalFlow[]> => {
     try {
         const { data, error } = await supabase
@@ -45,7 +45,7 @@ export const getConditionalFlows = async (
 };
 
 export const upsertConditionalFlow = async (
-    platform: "whatsapp" | "email",
+    platform: "whatsapp",
     payload: Partial<Omit<ConditionalFlow, "id" | "created_at" | "updated_at">> & { id?: string }
 ): Promise<ConditionalFlow | null> => {
     try {

@@ -11,7 +11,6 @@ import {
 import { getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { replaceTemplateVariables, formatPhoneNumber } from "./templateUtils";
 import { updateDelayRange } from "./schedulerState";
-import { sendMessageFailureEmail } from "./emailHelpers";
 
 /**
  * Main task function - sends WhatsApp messages for active campaigns
@@ -124,7 +123,6 @@ export const task = async (): Promise<void> => {
             }
 
             // Send failure notification to campaign_logs groups
-            let notificationSent = false;
             const logs = await getWhatsappLogs();
             if (logs?.campaign_logs) {
                 const logGroupIds = logs.campaign_logs.split(',').map(id => id.trim()).filter(id => id);
@@ -136,23 +134,12 @@ export const task = async (): Promise<void> => {
                             `❌ Failed to send message to group: ${group.group_name}\nError: ${error instanceof Error ? error.message : String(error)}`,
                             { sendSeen: false }
                         );
-                        notificationSent = true;
                     } catch (notifyError) {
                         log.error(`Failed to send notification to ${logGroupId}`);
                     }
                 }
             }
 
-            // If WhatsApp notification failed, send email as fallback
-            if (!notificationSent) {
-                await sendMessageFailureEmail({
-                    type: 'group',
-                    recipient: group.group_name || group.group_id,
-                    error: error instanceof Error ? error.message : String(error),
-                    timestamp: new Date().toLocaleString(),
-                    campaignId: campaign.id
-                });
-            }
         }
     } else {
         // Handle contact message sending (original logic)
@@ -219,7 +206,6 @@ export const task = async (): Promise<void> => {
             }
 
             // Send failure notification to campaign_logs groups
-            let notificationSent = false;
             const logs = await getWhatsappLogs();
             if (logs?.campaign_logs) {
                 const logGroupIds = logs.campaign_logs.split(',').map(id => id.trim()).filter(id => id);
@@ -231,23 +217,12 @@ export const task = async (): Promise<void> => {
                             `❌ Failed to send message to: ${contact.name} (${contact.phone_number})\nError: ${error instanceof Error ? error.message : String(error)}`,
                             { sendSeen: false }
                         );
-                        notificationSent = true;
                     } catch (notifyError) {
                         log.error(`Failed to send notification to ${logGroupId}`);
                     }
                 }
             }
 
-            // If WhatsApp notification failed, send email as fallback
-            if (!notificationSent) {
-                await sendMessageFailureEmail({
-                    type: 'contact',
-                    recipient: `${contact.name} (${contact.phone_number})`,
-                    error: error instanceof Error ? error.message : String(error),
-                    timestamp: new Date().toLocaleString(),
-                    campaignId: campaign.id
-                });
-            }
         }
     }
 };

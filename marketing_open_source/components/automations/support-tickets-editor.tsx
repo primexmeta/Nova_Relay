@@ -61,7 +61,6 @@ export function SupportTicketsEditor({ initialConfig, initialEnabled, initialCha
                 subtitle="Spots complaints, asks for detail if too vague, logs a ticket with a reference"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}

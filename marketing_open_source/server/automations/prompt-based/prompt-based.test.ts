@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { DEFAULT_PROMPT_CONFIG, normalizePromptConfig } from "./config";
 import { containsKeyword, decide, isExcludedNumber, isWithinActiveHours } from "./decide";
 import { buildBusinessPrompt } from "./prompt";

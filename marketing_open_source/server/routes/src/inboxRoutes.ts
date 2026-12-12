@@ -2,13 +2,12 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import multer from "multer";
 import { authenticateJWT, getIsClientReady, getWhatsAppClient, log } from "../../config";
-import { channelUnavailableMessage, loadMetaConfig, senderForChannel } from "../../channels";
-import { markRead as metaMarkRead, mediaKindOfMime } from "../../channels/meta/api";
-import { ensureConversation, getConversation, insertMessage, lastIncomingMessageId, markConversationRead, patchConversation, uploadMedia } from "../../inbox";
+import { channelUnavailableMessage, senderForChannel } from "../../channels";
+import { ensureConversation, getConversation, insertMessage, markConversationRead, mediaKindOfMime, patchConversation, uploadMedia } from "../../inbox";
 import type { MessageType } from "../../inbox";
 
 // Worker side of the inbox (all under /v1/inbox). The dashboard reads wa_conversations /
-// wa_messages straight from Supabase; only things that touch a WhatsApp channel land here.
+// wa_messages straight from Supabase; only things that touch WhatsApp land here.
 
 const router = Router();
 
@@ -60,14 +59,14 @@ router.post("/send", authenticateJWT, async (req: Request, res: Response) => {
     }
 });
 
-// Meta's per-type limits (the web channel is more lenient; using the stricter set keeps one rule).
+// Per-type size limits for WhatsApp attachments.
 const LIMITS: Record<string, number> = { image: 5 * 1024 * 1024, sticker: 500 * 1024, video: 16 * 1024 * 1024, audio: 16 * 1024 * 1024, document: 100 * 1024 * 1024 };
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
 /**
  * POST /inbox/media  multipart: file, conversation_id, caption?, client_ref?
  * Attachment from the dashboard composer. The file goes to Storage (so the inbox can show
- * it) and to the channel: Meta = upload → send by media id; web = sent as MessageMedia.
+ * it) and to WhatsApp as MessageMedia.
  */
 router.post("/media", authenticateJWT, upload.single("file"), async (req: Request, res: Response) => {
     const file = (req as Request & { file?: Express.Multer.File }).file;
@@ -117,7 +116,7 @@ router.post("/media", authenticateJWT, upload.single("file"), async (req: Reques
 
 /**
  * POST /inbox/block  Body: { conversation_id, blocked }
- * Blocks / unblocks the contact on the channel (Meta block_users / WhatsApp Web contact block)
+ * Blocks / unblocks the contact on WhatsApp (contact block)
  * and mirrors the flag on the conversation.
  */
 router.post("/block", authenticateJWT, async (req: Request, res: Response) => {
@@ -168,17 +167,17 @@ router.post("/update", authenticateJWT, async (req: Request, res: Response) => {
 });
 
 /**
- * POST /inbox/start  Body: { channel, phone }
+ * POST /inbox/start  Body: { phone, name? }
  * Opens (or finds) a conversation with a number so the dashboard can write first.
  */
 router.post("/start", authenticateJWT, async (req: Request, res: Response) => {
-    const { channel, phone, name } = req.body ?? {};
+    const { phone, name } = req.body ?? {};
     const digits = String(phone ?? "").replace(/\D/g, "");
-    if ((channel !== "web" && channel !== "meta") || digits.length < 8) {
-        res.status(400).json({ error: "channel (web | meta) and a valid phone are required" });
+    if (digits.length < 8) {
+        res.status(400).json({ error: "a valid phone is required" });
         return;
     }
-    const conv = await ensureConversation(channel, `${digits}@c.us`, typeof name === "string" && name.trim() ? name.trim() : null);
+    const conv = await ensureConversation("web", `${digits}@c.us`, typeof name === "string" && name.trim() ? name.trim() : null);
     if (!conv) {
         fail(res, "Could not create the conversation");
         return;
@@ -188,7 +187,7 @@ router.post("/start", authenticateJWT, async (req: Request, res: Response) => {
 
 /**
  * POST /inbox/read  Body: { conversation_id }
- * Clears the unread counter and tells the channel the chat was seen (blue ticks for the customer).
+ * Clears the unread counter and tells WhatsApp the chat was seen (blue ticks for the customer).
  */
 router.post("/read", authenticateJWT, async (req: Request, res: Response) => {
     const id = req.body?.conversation_id;
@@ -202,13 +201,8 @@ router.post("/read", authenticateJWT, async (req: Request, res: Response) => {
         return;
     }
     try {
-        if (conv.channel === "web") {
-            const client = getIsClientReady() ? getWhatsAppClient() : null;
-            if (client) await client.sendSeen(conv.chat_id).catch(() => {});
-        } else {
-            const last = await lastIncomingMessageId(id);
-            if (last) await metaMarkRead(await loadMetaConfig(), last);
-        }
+        const client = getIsClientReady() ? getWhatsAppClient() : null;
+        if (client) await client.sendSeen(conv.chat_id).catch(() => {});
     } catch (e) {
         log.error(`[Inbox] seen ${id}: ${e instanceof Error ? e.message : e}`);
     }

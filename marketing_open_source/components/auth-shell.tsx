@@ -1,7 +1,7 @@
 import Image from "next/image"
 import { ModeToggle } from "@/components/mode-toggle"
 
-/** The frame the sign-in, sign-up and invite pages share: logo, a Light/Dark/System switch, and one centred card. */
+/** The frame the sign-in page uses: logo, a Light/Dark/System switch, and one centred card. */
 export function AuthShell({ tagline, title, subtitle, children, footer }: { tagline: string; title: string; subtitle?: string; children: React.ReactNode; footer?: React.ReactNode }) {
     return (
         <div className="min-h-screen flex items-center justify-center bg-secondary p-4">
@@ -10,9 +10,9 @@ export function AuthShell({ tagline, title, subtitle, children, footer }: { tagl
                 <div className="flex flex-col items-center mb-8">
                     <div className="flex items-center gap-3 mb-4">
                         <div className="relative h-12 w-12">
-                            <Image src="/logo.svg" alt="PrimeX Logo" width={48} height={48} className="object-contain" priority />
+                            <Image src="/logo.svg" alt="Marketing AI logo" width={48} height={48} className="object-contain" priority />
                         </div>
-                        <h1 className="text-2xl font-bold text-foreground">PrimeX</h1>
+                        <h1 className="text-2xl font-bold text-foreground">Marketing AI</h1>
                     </div>
                     <p className="text-sm text-muted-foreground text-center">{tagline}</p>
                 </div>

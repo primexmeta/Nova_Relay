@@ -59,7 +59,6 @@ export function BusinessHoursEditor({ initialConfig, initialEnabled, initialChan
                 subtitle="Outside these hours, AI/FAQ/commands stay quiet and this sends the away message instead"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}

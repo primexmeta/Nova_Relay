@@ -2,11 +2,8 @@ import express from "express";
 import type { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import routes from "./routes";
-import { log, initializeSentry, getWhatsAppClient, getIsClientReady } from "./config";
+import { log, getWhatsAppClient, getIsClientReady } from "./config";
 import { mountMcpServers } from "./mcp";
-
-const RESEND_WEBHOOK_PATH = "/v1/email-campaigns/webhooks/resend";
-const META_WEBHOOK_PATH = "/v1/meta/webhook";
 
 const app = express();
 
@@ -20,26 +17,11 @@ app.use(cors({
 }));
 if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
 
-// Use raw body parser for the Resend and Meta webhooks so their signatures can be
-// verified against the exact bytes. All other routes get standard JSON parsing.
-app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.path === RESEND_WEBHOOK_PATH || req.path === META_WEBHOOK_PATH) {
-        express.raw({ type: "application/json", limit: "10mb" })(req, res, next);
-    } else {
-        express.json()(req, res, next);
-    }
-});
+app.use(express.json());
 
 app.get("/health", (_req: Request, res: Response) => {
     res.json({ status: "ok" });
 });
-
-// a route that throws on purpose, for checking Sentry: never reachable in production
-if (process.env.NODE_ENV === "development") {
-    app.get("/debug-sentry", function mainHandler(_req: Request, _res: Response) {
-        throw new Error("My first Sentry error!");
-    });
-}
 
 // Mount API routes
 app.use("/v1", routes);
@@ -50,9 +32,6 @@ app.use("/v1", routes);
 mountMcpServers(app, {
     getClient: () => (getIsClientReady() ? getWhatsAppClient() : null),
 });
-
-// Sentry error handler — must be after all routes
-initializeSentry(app);
 
 // Centralized error handler to keep responses consistent
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {

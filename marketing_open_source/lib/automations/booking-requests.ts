@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/booking-requests/config.ts.
+// Mirror of server/automations/booking-requests/config.ts.
 
 export type BookingRequestsConfig = {
     trigger: "always" | "keywords"

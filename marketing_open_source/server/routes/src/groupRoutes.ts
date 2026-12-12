@@ -3,7 +3,6 @@ import type { Request, Response } from "express";
 import { MessageMedia } from "whatsapp-web.js";
 import { authenticateJWT, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { getWhatsappLogs } from "../../supabase";
-import { sendMessageFailureEmail } from "../../helpers";
 
 const router = Router();
 
@@ -127,7 +126,6 @@ router.post("/send", authenticateJWT, async (req: Request, res: Response) => {
         log.error(`Group message sending error: ${error}`);
 
         // Send failure notification to api_logs groups
-        let notificationSent = false;
         const logs = await getWhatsappLogs();
         if (logs?.api_logs) {
             const whatsappClient = getWhatsAppClient();
@@ -141,7 +139,6 @@ router.post("/send", authenticateJWT, async (req: Request, res: Response) => {
                             `❌ Failed to send API message to group: ${group_id || 'unknown'}\nError: ${error instanceof Error ? error.message : String(error)}`,
                             { sendSeen: false }
                         );
-                        notificationSent = true;
                     } catch (notifyError) {
                         log.error(`Failed to send notification to ${logGroupId}`);
                     }
@@ -149,15 +146,6 @@ router.post("/send", authenticateJWT, async (req: Request, res: Response) => {
             }
         }
 
-        // If WhatsApp notification failed, send email as fallback
-        if (!notificationSent) {
-            await sendMessageFailureEmail({
-                type: 'api',
-                recipient: group_id || 'unknown',
-                error: error instanceof Error ? error.message : String(error),
-                timestamp: new Date().toLocaleString()
-            });
-        }
 
         res.status(500).json({
             error: "Failed to send message to group",

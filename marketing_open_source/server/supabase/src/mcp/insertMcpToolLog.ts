@@ -16,7 +16,7 @@ export interface McpToolLogEntry {
 /**
  * Append an MCP tool-call to the audit table `mcp_tool_log`.
  * Fire-and-forget: never throws, and silently no-ops if the table does not yet
- * exist (run the migration: supabase/migrations/00010_mcp_tool_log.sql).
+ * exist (it is created by supabase/migrations/00001_baseline.sql).
  */
 export const insertMcpToolLog = async (entry: McpToolLogEntry): Promise<void> => {
     try {

@@ -2,10 +2,8 @@ import { createClient } from "@supabase/supabase-js";
 
 import { env } from "./env";
 import { log } from "./logger";
-import { requireWorkspaceId } from "./workspace";
-import { scopeClient } from "./scope";
 
-// Anon key client — for public/frontend-facing operations. RLS gives it no access to workspace data.
+// Anon key client — for public/frontend-facing operations. RLS gives it no access to app data.
 export const supabase = createClient(env.supabaseUrl, env.supabaseAnonKey, {
     auth: {
         persistSession: false,
@@ -13,34 +11,27 @@ export const supabase = createClient(env.supabaseUrl, env.supabaseAnonKey, {
 });
 
 /**
- * The raw service-role client: bypasses RLS and is NOT workspace-scoped. Import it only where code genuinely
- * works across workspaces (resolving which workspace an inbound message or API key belongs to, the scheduler's
- * list of workspaces). tests/unscoped-imports.test.ts keeps the list of files allowed to import it.
+ * The service-role client every backend module uses. It bypasses RLS: this server is the only writer of the
+ * server-owned tables (connections, inbox, logs) and acts for the single owner.
  */
-export const supabaseUnscoped = createClient(env.supabaseUrl, env.supabaseServiceRoleKey, {
+export const supabaseAdmin = createClient(env.supabaseUrl, env.supabaseServiceRoleKey, {
     auth: {
         persistSession: false,
         autoRefreshToken: false,
     },
 });
 
-/**
- * The client every backend module uses. Same API as the raw client, but each table query is pinned to the
- * workspace in scope (see workspace.ts): selects, updates and deletes are filtered by it, inserts and upserts
- * stamp it. Outside a workspace, touching a scoped table throws.
- */
-export const supabaseAdmin: typeof supabaseUnscoped = scopeClient(supabaseUnscoped, requireWorkspaceId);
-
+/** Reaches the database with the service-role key, so a wrong URL, a wrong key or a missing schema all fail here. */
 export const verifySupabaseConnection = async (): Promise<boolean> => {
     try {
-        const { error } = await supabase.auth.getSession();
+        const { error } = await supabaseAdmin.from("system_settings").select("id").limit(1);
         if (error) {
-            log.error("Supabase auth session check failed");
+            log.error(`Supabase check failed: ${error.message}`);
             return false;
         }
         return true;
     } catch (error) {
-        log.error("Unexpected Supabase connectivity failure");
+        log.error(`Unexpected Supabase connectivity failure: ${error instanceof Error ? error.message : String(error)}`);
         return false;
     }
 };

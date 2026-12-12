@@ -58,7 +58,6 @@ export function ConversationTagsEditor({ initialConfig, initialEnabled, initialC
                 subtitle="Reads every conversation in the background and tags it — it never sends a reply"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}

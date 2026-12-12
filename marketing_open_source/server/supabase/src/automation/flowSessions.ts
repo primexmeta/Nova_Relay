@@ -3,7 +3,7 @@ import { log } from "../../../config";
 
 export interface ConditionalFlowSession {
     id: string;
-    platform: "whatsapp" | "email";
+    platform: "whatsapp";
     contact_number: string;
     flow_id: string;
     current_step_id: string;
@@ -13,7 +13,7 @@ export interface ConditionalFlowSession {
 }
 
 export const getActiveFlowSession = async (
-    platform: "whatsapp" | "email",
+    platform: "whatsapp",
     contactNumber: string
 ): Promise<ConditionalFlowSession | null> => {
     try {
@@ -37,7 +37,7 @@ export const getActiveFlowSession = async (
 };
 
 export const upsertFlowSession = async (
-    platform: "whatsapp" | "email",
+    platform: "whatsapp",
     contactNumber: string,
     flowId: string,
     currentStepId: string
@@ -69,7 +69,7 @@ export const upsertFlowSession = async (
 };
 
 export const endFlowSession = async (
-    platform: "whatsapp" | "email",
+    platform: "whatsapp",
     contactNumber: string
 ): Promise<boolean> => {
     try {

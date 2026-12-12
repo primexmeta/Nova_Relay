@@ -3,7 +3,7 @@ import { log } from "../../../config";
 
 export interface AutomationSettings {
     id: string;
-    platform: "whatsapp" | "email";
+    platform: "whatsapp";
     ai_enabled: boolean;
     conditional_enabled: boolean;
     ai_reply_delay_seconds: number;
@@ -12,7 +12,7 @@ export interface AutomationSettings {
 }
 
 export const getAutomationSettings = async (
-    platform: "whatsapp" | "email"
+    platform: "whatsapp"
 ): Promise<AutomationSettings | null> => {
     try {
         const { data, error } = await supabase
@@ -33,7 +33,7 @@ export const getAutomationSettings = async (
 };
 
 export const upsertAutomationSettings = async (
-    platform: "whatsapp" | "email",
+    platform: "whatsapp",
     payload: Partial<Pick<AutomationSettings, "ai_enabled" | "conditional_enabled" | "ai_reply_delay_seconds">>
 ): Promise<boolean> => {
     try {

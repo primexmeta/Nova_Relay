@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { normalizeGiveawayConfig } from "./config";
-import { isEntryMessage, pickWinners, statusOf, windowOf } from "./draw";
+import { eligibleEntrants, isEntryMessage, pickWinners, reactionCounts, statusOf, windowOf } from "./draw";
 
 const IST = "Asia/Kolkata";
 const cfg = normalizeGiveawayConfig({
@@ -56,7 +56,6 @@ describe("entries & winners", () => {
 });
 
 describe("react to enter", () => {
-    const { eligibleEntrants, reactionCounts } = require("./draw") as typeof import("./draw");
     const run = { start_messages: { "1@g.us": "msg1", "2@g.us": "msg2" } };
     test("only reactions on a start message count; removed or wrong emoji do not", () => {
         expect(reactionCounts({ require_reaction: true, reaction_emoji: "" }, run, "msg1", "🔥")).toBe(true);

@@ -32,20 +32,20 @@ export function WhatsAppQRConnector() {
       eventSourceRef.current.close();
     }
 
-    // Every connection is this workspace's own: the worker needs a token that says which workspace and who
+    // The /v1 API is on this same origin; it needs a short-lived token naming the signed-in owner
     const auth = await getWhatsAppStreamAuth();
     if (!auth) {
       setStatus('error');
       setMessage('Could not authenticate with the WhatsApp service. Check the worker connection.');
       return;
     }
-    const { apiUrl, token } = auth;
+    const { token } = auth;
 
-    // Make sure this workspace's WhatsApp session is running (a new workspace has none yet), then listen for the QR code
+    // Make sure the WhatsApp session is running (a fresh install has none yet), then listen for the QR code
     await startWhatsAppConnection();
 
     // Check initial status
-    fetch(`${apiUrl}/v1/qr/status`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`/v1/qr/status`, { headers: { Authorization: `Bearer ${token}` } })
       .then(res => res.json())
       .then(data => {
         if (data.authenticated) {
@@ -57,7 +57,7 @@ export function WhatsAppQRConnector() {
       .catch(err => console.error('Status check failed:', err));
 
     // Connect to SSE endpoint
-    const eventSource = new EventSource(`${apiUrl}/v1/qr/stream?token=${encodeURIComponent(token)}`);
+    const eventSource = new EventSource(`/v1/qr/stream?token=${encodeURIComponent(token)}`);
     eventSourceRef.current = eventSource;
 
     eventSource.onopen = () => {

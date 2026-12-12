@@ -75,7 +75,6 @@ export function DripCampaignsEditor({ initialConfig, initialEnabled, initialChan
                 subtitle="Enrolls a contact once, then nurtures them with a timed message sequence — a true per-contact drip, not a broadcast"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}

@@ -1,7 +1,5 @@
 export const dynamic = "force-dynamic";
 
-import { notFound } from "next/navigation";
-import { getFeatureFlags } from "@/app/actions/featureFlags";
 import { getWhatsAppSendingLog, getWhatsAppAutomationLog } from "@/app/logs-actions";
 import { LogTable, LogColumn } from "@/components/log-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -34,9 +32,6 @@ export default async function WhatsAppLogsPage({
 }: {
     searchParams: Promise<{ sp?: string; ap?: string }>;
 }) {
-    const flags = getFeatureFlags();
-    if (!flags.whatsapp) notFound();
-
     const params = await searchParams;
     const sp = Math.max(1, parseInt(params.sp ?? "1", 10));
     const ap = Math.max(1, parseInt(params.ap ?? "1", 10));

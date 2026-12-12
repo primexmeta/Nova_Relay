@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/moderation/config.ts + worker responses.
+// Mirror of server/automations/moderation/config.ts + worker responses.
 
 export type ModerationAction = "delete" | "delete_and_warn" | "warn"
 export type AiCategory = "hate" | "violence" | "threats" | "harassment" | "sexual" | "self_harm"

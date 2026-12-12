@@ -65,7 +65,6 @@ export function LeadCaptureEditor({ initialConfig, initialEnabled, initialChanne
                 subtitle="Reads every conversation in the background and builds a lead list — it never sends a reply"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}

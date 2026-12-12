@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/lead-capture/config.ts.
+// Mirror of server/automations/lead-capture/config.ts.
 
 export type LeadFollowupConfig = {
     enabled: boolean

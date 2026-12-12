@@ -1,15 +1,16 @@
 "use server"
 
+import { requireOwner } from "@/lib/require-user"
 import { createClient, SupabaseClient } from "@supabase/supabase-js"
-import { workspaceAdmin } from "@/lib/supabase/admin"
+import { supabaseAdmin } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 
-// Workspace-pinned service-role client: see lib/supabase/admin.ts
-const adminClient = (): SupabaseClient => workspaceAdmin()
+// Service-role client: see lib/supabase/admin.ts
+const adminClient = (): SupabaseClient => supabaseAdmin()
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-export type AutomationPlatform = "whatsapp" | "email"
+export type AutomationPlatform = "whatsapp"
 
 export type AutomationSettings = {
     id: string
@@ -58,6 +59,7 @@ export type ConditionalFlow = {
 // ─── Automation Settings ──────────────────────────────────────────────────────
 
 export async function getAutomationSettings(platform: AutomationPlatform): Promise<AutomationSettings | null> {
+    await requireOwner()
     const supabase = adminClient()
     const { data } = await supabase
         .from("automation_settings")
@@ -71,6 +73,7 @@ export async function saveAutomationSettings(
     platform: AutomationPlatform,
     formData: FormData
 ): Promise<{ success?: string; error?: string }> {
+    await requireOwner()
     const supabase = adminClient()
     const { error } = await supabase
         .from("automation_settings")
@@ -90,6 +93,7 @@ export async function saveAutomationSettings(
 // ─── AI Prompt Config ─────────────────────────────────────────────────────────
 
 export async function getAiPromptConfig(platform: AutomationPlatform): Promise<AiPromptConfig | null> {
+    await requireOwner()
     const supabase = adminClient()
     const { data } = await supabase
         .from("ai_prompt_config")
@@ -103,6 +107,7 @@ export async function saveAiPromptConfig(
     platform: AutomationPlatform,
     formData: FormData
 ): Promise<{ success?: string; error?: string }> {
+    await requireOwner()
     const supabase = adminClient()
 
     const allowedRaw = formData.get("allowed_topics") as string
@@ -137,6 +142,7 @@ export async function saveAiPromptConfig(
 // ─── Conditional Flows ────────────────────────────────────────────────────────
 
 export async function getConditionalFlows(platform: AutomationPlatform): Promise<ConditionalFlow[]> {
+    await requireOwner()
     const supabase = adminClient()
     const { data } = await supabase
         .from("conditional_flows")
@@ -150,6 +156,7 @@ export async function createConditionalFlow(
     platform: AutomationPlatform,
     formData: FormData
 ): Promise<{ success?: string; error?: string }> {
+    await requireOwner()
     const supabase = adminClient()
 
     const keywordsRaw = formData.get("trigger_keywords") as string
@@ -176,6 +183,7 @@ export async function toggleConditionalFlow(
     platform: AutomationPlatform,
     is_active: boolean
 ): Promise<{ success?: string; error?: string }> {
+    await requireOwner()
     const supabase = adminClient()
     const { error } = await supabase
         .from("conditional_flows")
@@ -191,6 +199,7 @@ export async function deleteConditionalFlow(
     id: string,
     platform: AutomationPlatform
 ): Promise<{ success?: string; error?: string }> {
+    await requireOwner()
     const supabase = adminClient()
     const { error } = await supabase.from("conditional_flows").delete().eq("id", id)
     if (error) return { error: error.message }
@@ -203,6 +212,7 @@ export async function saveFlowSteps(
     platform: AutomationPlatform,
     steps: ConditionalFlowStep[]
 ): Promise<{ success?: string; error?: string }> {
+    await requireOwner()
     const supabase = adminClient()
     const { error } = await supabase
         .from("conditional_flows")

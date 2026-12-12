@@ -1,5 +1,5 @@
 import type { Client, GroupChat } from "whatsapp-web.js";
-import { log, sendMessageWithRetry, requireWorkspaceId } from "../../config";
+import { log, sendMessageWithRetry } from "../../config";
 import { insertAutoReplyLog } from "../../supabase";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
 import { botAdminStatus, groupInfo } from "../lib/group-admins";
@@ -58,8 +58,7 @@ export const handleAutomodMessage = async (client: Client, ev: GroupMessageEvent
 
     const now = Date.now();
     const keepMs = activityWindowMs(config);
-    // the activity maps are process-wide, so every key starts with the workspace
-    const member = `${requireWorkspaceId("automod")}|${ev.chatId}|${ev.senderId}`;
+    const member = `${ev.chatId}|${ev.senderId}`;
     const act = pushActivity(activity.get(member), ev.body, now, keepMs);
     activity.set(member, act);
     sweep(now, keepMs);

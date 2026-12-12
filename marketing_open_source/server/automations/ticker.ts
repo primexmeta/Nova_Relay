@@ -1,6 +1,4 @@
-import { getIsClientReady, getWhatsAppClient, log, perWorkspace } from "../config";
-import { forEachWorkspace } from "../supabase";
-import { sweepMetaState } from "../channels";
+import { getIsClientReady, getWhatsAppClient, log } from "../config";
 import { tickScheduledActions } from "./scheduled-actions";
 import { tickInviteTracker } from "./invite-tracker";
 import { tickGiveaways } from "./giveaway";
@@ -13,15 +11,13 @@ import { tickWeeklyDigest } from "./weekly-digest";
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 let busy = false;
-// hourly clean-up of Meta state, tracked per workspace
-const sweepState = perWorkspace(() => ({ lastSweep: 0 }));
 
-/** One minute of automations for ONE workspace (runs inside that workspace's context). */
-const tickWorkspace = async (now: Date) => {
+/** One minute of automations. */
+const tickOnce = async (now: Date) => {
     try {
         const client = getIsClientReady() ? getWhatsAppClient() : null;
         const tasks: Promise<unknown>[] = [
-            // picks the web client or the Meta API itself, depending on the card's channel
+            // each resolves the WhatsApp sender itself and skips when it is not connected
             tickEngagement(now),
             tickLeadFollowUp(now),
             tickFeedbackRequests(now),
@@ -31,11 +27,6 @@ const tickWorkspace = async (now: Date) => {
         ];
         // group-only automations need the QR-linked number
         if (client) tasks.push(tickScheduledActions(client, now), tickInviteTracker(client, now), tickGiveaways(client, now));
-        const sweep = sweepState();
-        if (now.getTime() - sweep.lastSweep > 3_600_000) {
-            sweep.lastSweep = now.getTime();
-            tasks.push(sweepMetaState(now.getTime()));
-        }
         const results = await Promise.allSettled(tasks);
         for (const r of results) if (r.status === "rejected") log.error(`[Automations] tick failed: ${r.reason}`);
     } catch (error) {
@@ -48,7 +39,7 @@ const tick = async () => {
     busy = true;
     const now = new Date();
     try {
-        await forEachWorkspace(() => tickWorkspace(now));
+        await tickOnce(now);
     } finally {
         busy = false;
     }

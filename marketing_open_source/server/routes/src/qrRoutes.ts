@@ -5,8 +5,7 @@ import { addSSEClient, removeSSEClient, getCurrentQR, getIsClientReady, authenti
 const router = Router();
 
 /**
- * SSE endpoint for QR code streaming. Scoped to the caller's workspace: the token (header or ?token=)
- * says whose WhatsApp session this is.
+ * SSE endpoint for QR code streaming. Needs a token (header or ?token=).
  */
 router.get("/stream", authenticateJWTOrQuery, (req: Request, res: Response) => {
     log.api("New SSE client connected");
@@ -22,7 +21,7 @@ router.get("/stream", authenticateJWTOrQuery, (req: Request, res: Response) => {
     // Send initial connection message
     res.write(": connected\n\n");
 
-    // Add this client to the workspace's session
+    // Add this client to the WhatsApp session's listeners
     addSSEClient(res);
 
     // Remove client when connection closes

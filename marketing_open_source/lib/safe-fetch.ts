@@ -3,7 +3,7 @@
 // (169.254.169.254), private ranges. Every such request goes through here: the target is resolved first and refused if any
 // address is not public, redirects are followed by hand and each hop is checked again, and downloads have a size cap.
 //
-// KEEP IN SYNC with apps/worker/src/config/src/safeFetch.ts (a test fails when they differ).
+// KEEP IN SYNC with server/config/src/safeFetch.ts (a test fails when they differ).
 //
 // Known limit: the name is resolved here and again by fetch(), so a DNS record that changes between the two (rebinding) is
 // not caught. Run the hosted cloud's servers without access to internal services or the metadata endpoint as well.

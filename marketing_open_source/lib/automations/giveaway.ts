@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/giveaway/config.ts + worker responses.
+// Mirror of server/automations/giveaway/config.ts + worker responses.
 
 export type AckMode = "react" | "reply" | "none"
 

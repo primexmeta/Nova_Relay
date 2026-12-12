@@ -10,17 +10,13 @@ import {
     markContactOptedOut,
     insertAutoReplyLog,
     markWAMessageAutoReplied,
-    getStoredChatHistory,
     type ConditionalFlow,
     type ConditionalFlowStep,
 } from "../../supabase";
 import { supabaseAdmin as supabase } from "../../config";
 import { syncAndGetChatHistory } from "./chatHistory";
 import { fetchConversationSummary, refreshConversationSummary } from "./conversationSummary";
-import { webSender, metaSender, markSeen, recallMenu, loadMetaConfig, type ChatSender } from "../../channels";
-import { markRead } from "../../channels/meta/api";
-import type { MetaIncoming } from "../../channels/meta/webhook";
-import { recordMetaIncoming } from "../../inbox";
+import { webSender, type ChatSender } from "../../channels";
 import { getAutomation } from "../../automations/store";
 import { loadFaqAutomation, handleFaqMessage, handleFaqVote } from "../../automations/faq";
 import { handleInviteCommand, handleInviteJoin, handleInviteLeave } from "../../automations/invite-tracker";
@@ -115,23 +111,21 @@ const sendAutoReply = async (
 // ---------------------------------------------------------------------------
 
 export interface DmOptions {
-    /** which connection the message arrived on; defaults to the QR-linked number */
+    /** sender to reply through; defaults to the QR-linked number */
     sender?: ChatSender;
-    /** the incoming message id (for quoting / reacting on channels that support it) */
+    /** the incoming message id (for quoting / reacting) */
     messageId?: string;
 }
 
 /**
- * Processes an incoming WhatsApp DM through the automation engine. Every card runs
- * only on the channel it is switched to (automations.channel), so a card set to
- * "Meta API" ignores messages from the QR-linked number and vice versa.
+ * Processes an incoming WhatsApp DM through the automation engine.
  *
  * Production guards:
  *  - Opt-out:  STOP/unsubscribe → ACK + mark opted-out permanently
  *  - Dedup:    inbox row already has auto_replied_at → skip
  *  - Logging:  every reply written to auto_reply_log
  *
- * Priority: commands → FAQ → conditional flows → (Meta: quiz/poll/challenge) → AI reply
+ * Priority: commands → FAQ → conditional flows → AI reply
  */
 export const processWhatsAppAutomation = async (
     from: string,
@@ -205,9 +199,8 @@ export const processWhatsAppAutomation = async (
             auto_translation_enabled: autoTranslationEnabled,
         });
 
-        const engagementHere = sender.channel === "meta" && !!options.messageId;
-        if (!aiEnabled && !conditionalEnabled && !faqEnabled && !commandsEnabled && !leadCaptureEnabled && !conversationTagsEnabled && !businessHoursEnabled && !bookingRequestsEnabled && !supportTicketsEnabled && !feedbackRequestsEnabled && !dripCampaignsEnabled && !autoTranslationEnabled && !engagementHere) {
-            addDebugStep(env.debugModeOn, trace, "Feature Flags", "SKIP — nothing is on for this channel");
+        if (!aiEnabled && !conditionalEnabled && !faqEnabled && !commandsEnabled && !leadCaptureEnabled && !conversationTagsEnabled && !businessHoursEnabled && !bookingRequestsEnabled && !supportTicketsEnabled && !feedbackRequestsEnabled && !dripCampaignsEnabled && !autoTranslationEnabled) {
+            addDebugStep(env.debugModeOn, trace, "Feature Flags", "SKIP — no automation is on");
             trace.outcome = "skipped";
             writeDebugReport(env.debugModeOn, trace);
             return;
@@ -457,18 +450,6 @@ export const processWhatsAppAutomation = async (
             addDebugStep(env.debugModeOn, trace, "Conditional Flows", "DISABLED");
         }
 
-        // ── 1b. Quiz / poll / daily challenge replies (Meta: activities run in DMs) ──
-        if (engagementHere) {
-            const used = await handleEngagementMessage(sender, { chatId: from, senderId: from, senderName, body, messageId: options.messageId! });
-            addDebugStep(env.debugModeOn, trace, "Engagement", used ? "handled" : "not an activity reply");
-            if (used) {
-                if (inboxMessageId) await markWAMessageAutoReplied(inboxMessageId);
-                trace.outcome = "sent";
-                writeDebugReport(env.debugModeOn, trace);
-                return;
-            }
-        }
-
         // ── 2. Prompt-based AI reply ───────────────────────────────────────────
         if (aiEnabled) {
             const cfg = promptAutomation.config;
@@ -498,9 +479,9 @@ export const processWhatsAppAutomation = async (
                     addDebugStep(env.debugModeOn, trace, "AI Delay", `Waiting ${cfg.reply_delay_seconds}s before replying`);
                     await new Promise((r) => setTimeout(r, cfg.reply_delay_seconds * 1000));
                 }
-                // web: read the live chat (includes replies typed on the phone); Meta: what the webhook/sender stored
+                // read the live chat (includes replies typed on the phone)
                 const [history, conversationSummary] = await Promise.all([
-                    sender.channel === "meta" ? getStoredChatHistory(from, "meta", 20) : syncAndGetChatHistory(from, 20),
+                    syncAndGetChatHistory(from, 20),
                     fetchConversationSummary(from),
                 ]);
                 addDebugStep(env.debugModeOn, trace, "Chat History", `Fetched ${history.length} message(s)`, {
@@ -562,10 +543,10 @@ export const processWhatsAppPollVote = async (
     const sender = senderOverride ?? defaultWebSender();
     if (!sender) return;
     try {
-        if (chatId.endsWith("@g.us") || sender.channel === "meta") {
-            // quiz / poll menus are ours when a link exists; on Meta an FAQ menu may match instead
-            if (await handleEngagementVote(pollMessageId, voterId, options, voterName)) return;
-            if (chatId.endsWith("@g.us")) return;
+        if (chatId.endsWith("@g.us")) {
+            // quiz / poll menus are ours when a link exists
+            await handleEngagementVote(pollMessageId, voterId, options, voterName);
+            return;
         }
         if (!options[0] || (await isContactOptedOut("whatsapp", chatId))) return;
         await handleFaqVote(sender, pollMessageId, options[0]);
@@ -629,56 +610,5 @@ export const processWhatsAppGroupMembership = async (
         }
     } catch (error) {
         log.error(`[Groups] ${event} handling failed in ${notification.chatId}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-};
-
-// ---------------------------------------------------------------------------
-// Meta Cloud API entry point
-// ---------------------------------------------------------------------------
-
-/** Ignore webhook replays older than this (e.g. delivered again after a restart). */
-const META_MAX_AGE_S = 10 * 60;
-
-/**
- * One incoming message from the Meta webhook. Stores it, remembers the contact for
- * the 24h window, then runs the same DM pipeline as the QR-linked number — with the
- * Meta sender, so only cards switched to "Meta API" answer.
- */
-export const processMetaIncoming = async (ev: MetaIncoming): Promise<void> => {
-    const sender = metaSender();
-    const ageS = Math.floor(Date.now() / 1000) - ev.timestamp;
-    try {
-        await markSeen(ev.chatId, ev.name);
-
-        const text = ev.kind === "text" ? ev.text : ev.kind === "media" ? ev.caption : ev.kind === "menu_reply" ? `[tap] ${ev.title}` : "";
-        const cfg = await loadMetaConfig();
-        // inbox row first (media is pulled into Storage here), then the read receipt
-        await recordMetaIncoming(ev, cfg).catch((e) => log.error(`[meta] inbox ${ev.id}: ${e instanceof Error ? e.message : e}`));
-        markRead(cfg, ev.id).catch(() => {});
-
-        if (ageS > META_MAX_AGE_S) {
-            log.info(`[meta] Skipping automation for old message ${ev.id} (${ageS}s)`);
-            return;
-        }
-
-        if (ev.kind === "menu_reply") {
-            // row ids are option indexes; the stored menu gives back the full label
-            const menu = ev.menuMessageId ? await recallMenu(ev.menuMessageId) : null;
-            const idx = Number(ev.rowId);
-            const label = (menu && Number.isInteger(idx) ? menu.labels[idx] : undefined) ?? ev.title;
-            if (menu && ev.menuMessageId) {
-                await processWhatsAppPollVote(ev.chatId, ev.menuMessageId, ev.chatId, [label], sender, ev.name);
-                return;
-            }
-            // not a menu we know (expired) — treat the label as typed text
-            await processWhatsAppAutomation(ev.chatId, label, undefined, ev.name, { sender, messageId: ev.id });
-            return;
-        }
-
-        if (text.trim()) {
-            await processWhatsAppAutomation(ev.chatId, text, undefined, ev.name, { sender, messageId: ev.id });
-        }
-    } catch (error) {
-        log.error(`[meta] Incoming ${ev.id} from ${ev.chatId}: ${error instanceof Error ? error.message : String(error)}`);
     }
 };

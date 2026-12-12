@@ -1,15 +1,7 @@
 import { WhatsAppQRConnector } from "@/components/whatsapp-qr-connector";
-import { notFound } from "next/navigation";
-import { requireWorkspace } from "@/lib/workspace";
 import { Link2, Smartphone, Shield, Zap, CheckCircle2 } from "lucide-react";
 
-// Linking the workspace's WhatsApp number is for admins and the owner.
-export default async function WhatsAppConnectPage() {
-  try {
-    await requireWorkspace("admin");
-  } catch {
-    notFound();
-  }
+export default function WhatsAppConnectPage() {
   return (
     <div className="w-full space-y-5">
       {/* Compact Hero Header */}

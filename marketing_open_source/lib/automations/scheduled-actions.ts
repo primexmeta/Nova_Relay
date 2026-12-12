@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/scheduled-actions/config.ts + worker responses.
+// Mirror of server/automations/scheduled-actions/config.ts + worker responses.
 
 import type { Weekday } from "./invite-tracker"
 

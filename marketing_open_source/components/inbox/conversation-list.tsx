@@ -13,11 +13,11 @@ import { startInboxConversation, syncInboxChats } from "@/app/inbox-actions"
 import { displayName, initialsOf, whenLabel, type Channel, type Conversation } from "@/lib/inbox/types"
 import { selectVisible, useInbox } from "./store"
 
-const FILTERS: Array<{ key: "all" | "unread" | "web" | "meta"; label: string }> = [
-    { key: "all", label: "All" }, { key: "unread", label: "Unread" }, { key: "web", label: "WhatsApp Web" }, { key: "meta", label: "Meta API" },
+const FILTERS: Array<{ key: "all" | "unread"; label: string }> = [
+    { key: "all", label: "All" }, { key: "unread", label: "Unread" },
 ]
 
-export function ConversationList({ metaConfigured, webReady }: { metaConfigured: boolean; webReady: boolean }) {
+export function ConversationList({ webReady }: { webReady: boolean }) {
     const visible = useInbox(useShallow(selectVisible))
     const selectedId = useInbox((s) => s.selectedId)
     const select = useInbox((s) => s.select)
@@ -79,7 +79,7 @@ export function ConversationList({ metaConfigured, webReady }: { metaConfigured:
                 />
             )}
 
-            <NewChatDialog open={newOpen} onOpenChange={setNewOpen} metaConfigured={metaConfigured} webReady={webReady}
+            <NewChatDialog open={newOpen} onOpenChange={setNewOpen} webReady={webReady}
                 onCreated={(c) => { upsertConversation(c); select(c.id); setNewOpen(false) }} />
         </div>
     )
@@ -90,9 +90,9 @@ function ConversationRow({ c, active, onClick }: { c: Conversation; active: bool
     return (
         <button type="button" onClick={onClick}
             className={`flex w-full items-center gap-3 border-b border-border/40 px-3 py-2.5 text-left transition-colors ${active ? "bg-violet-50" : "hover:bg-muted/60"}`}>
-            <span className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${c.channel === "meta" ? "bg-sky-100 text-sky-800" : "bg-emerald-100 text-emerald-800"}`}>
+            <span className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold bg-emerald-100 text-emerald-800`}>
                 {initialsOf(c)}
-                <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${c.channel === "meta" ? "bg-sky-500" : "bg-[#25D366]"}`} title={c.channel === "meta" ? "Meta API" : "WhatsApp Web"} />
+                <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#25D366]" title="WhatsApp" />
             </span>
             <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
@@ -115,10 +115,10 @@ function ConversationRow({ c, active, onClick }: { c: Conversation; active: bool
     )
 }
 
-function NewChatDialog({ open, onOpenChange, metaConfigured, webReady, onCreated }: {
-    open: boolean; onOpenChange: (v: boolean) => void; metaConfigured: boolean; webReady: boolean; onCreated: (c: Conversation) => void
+function NewChatDialog({ open, onOpenChange, webReady, onCreated }: {
+    open: boolean; onOpenChange: (v: boolean) => void; webReady: boolean; onCreated: (c: Conversation) => void
 }) {
-    const [channel, setChannel] = useState<Channel>(webReady || !metaConfigured ? "web" : "meta")
+    const channel: Channel = "web"
     const [phone, setPhone] = useState("")
     const [name, setName] = useState("")
     const [pending, start] = useTransition()
@@ -135,17 +135,12 @@ function NewChatDialog({ open, onOpenChange, metaConfigured, webReady, onCreated
             <DialogContent className="sm:max-w-sm">
                 <DialogHeader>
                     <DialogTitle>New chat</DialogTitle>
-                    <DialogDescription>Write to a number first. On the Meta API the person must have messaged you in the last 24 hours, otherwise Meta needs an approved template.</DialogDescription>
+                    <DialogDescription>Write to a number first. It goes out from your linked WhatsApp number.</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3">
-                    <div className="flex gap-1.5">
-                        {([["web", "WhatsApp Web", webReady], ["meta", "Meta API", metaConfigured]] as const).map(([v, label, ok]) => (
-                            <button key={v} type="button" disabled={!ok} onClick={() => setChannel(v)}
-                                className={`rounded-md border px-3 py-1.5 text-xs disabled:opacity-40 ${channel === v ? "border-violet-600 bg-violet-600 text-white" : "border-border/60 text-muted-foreground"}`}>
-                                {label}
-                            </button>
-                        ))}
-                    </div>
+                    {!webReady && (
+                        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">WhatsApp is not connected. Link your number on the Connect page first.</p>
+                    )}
                     <div className="space-y-1">
                         <Label className="text-xs">Phone (with country code)</Label>
                         <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="91 98765 43210" className="h-9 text-sm" autoFocus />
@@ -154,7 +149,7 @@ function NewChatDialog({ open, onOpenChange, metaConfigured, webReady, onCreated
                         <Label className="text-xs">Name (optional)</Label>
                         <Input value={name} onChange={(e) => setName(e.target.value)} className="h-9 text-sm" />
                     </div>
-                    <Button onClick={submit} disabled={pending || phone.replace(/\D/g, "").length < 8} className="w-full">
+                    <Button onClick={submit} disabled={pending || !webReady || phone.replace(/\D/g, "").length < 8} className="w-full">
                         {pending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Open chat
                     </Button>
                 </div>

@@ -1,5 +1,6 @@
 "use server"
 
+import { requireOwner } from "@/lib/require-user"
 import { createClient } from "@/utils/supabase/server"
 
 export interface LogSettings {
@@ -8,6 +9,7 @@ export interface LogSettings {
 }
 
 export async function getLogSettings() {
+    await requireOwner()
   try {
     const supabase = await createClient()
     
@@ -39,6 +41,7 @@ export async function getLogSettings() {
 }
 
 export async function updateLogSettings(campaignLogGroupId: string | null, apiLogGroupId: string | null) {
+    await requireOwner()
   try {
     const supabase = await createClient()
     

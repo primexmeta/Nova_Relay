@@ -1,11 +1,12 @@
 "use server"
 
+import { requireOwner } from "@/lib/require-user"
 import { createClient } from "@supabase/supabase-js"
-import { workspaceAdmin } from "@/lib/supabase/admin"
+import { supabaseAdmin } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 
-// Workspace-pinned service-role client: see lib/supabase/admin.ts
-const createSupabaseAdminClient = () => workspaceAdmin()
+// Service-role client: see lib/supabase/admin.ts
+const createSupabaseAdminClient = () => supabaseAdmin()
 
 export interface SelectedGroup {
   id: number
@@ -15,6 +16,7 @@ export interface SelectedGroup {
 
 // Get selected groups for an audience
 export async function getSelectedGroups(audienceId: string) {
+    await requireOwner()
   try {
     const supabase = createSupabaseAdminClient()
     
@@ -41,6 +43,7 @@ export async function getSelectedGroups(audienceId: string) {
 
 // Add a group to an audience
 export async function addGroupToAudience(audienceId: string, groupId: string, groupName: string) {
+    await requireOwner()
   try {
     const supabase = createSupabaseAdminClient()
     
@@ -72,6 +75,7 @@ export async function addGroupToAudience(audienceId: string, groupId: string, gr
 
 // Remove a group from an audience
 export async function removeGroupFromAudience(audienceId: string, groupId: string) {
+    await requireOwner()
   try {
     const supabase = createSupabaseAdminClient()
     

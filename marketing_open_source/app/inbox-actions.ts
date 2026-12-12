@@ -1,13 +1,14 @@
 "use server"
 
-// Inbox server actions: anything that touches a WhatsApp channel goes to the worker.
+// Inbox server actions: anything that touches WhatsApp goes to the app's own /v1 API.
 // Reads (conversations, messages, realtime) happen straight from the browser via Supabase.
 
-import { requireUser } from "@/lib/require-user"
-import { getAuthToken } from "@/lib/whatsapp-auth"
+import { requireOwner } from "@/lib/require-user"
+import { getAuthToken, internalApiUrl } from "@/lib/whatsapp-auth"
 import type { Channel, Conversation, Message } from "@/lib/inbox/types"
 
-const workerUrl = () => (process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001").replace(/\/+$/, "")
+// The /v1 API runs in this same process: call it over loopback.
+const workerUrl = internalApiUrl
 
 async function callWorker<T>(path: string, body: unknown): Promise<T> {
     const token = await getAuthToken()
@@ -40,25 +41,25 @@ const wrap = async <T>(fn: () => Promise<T>): Promise<Result<T>> => {
 
 /** Sends a text on the conversation's channel. `clientRef` ties the stored row to the optimistic bubble. */
 export async function sendInboxMessage(conversationId: string, text: string, clientRef: string) {
-    await requireUser()
+    await requireOwner()
     return wrap(() => callWorker<{ message: Message | null; wa_message_id: string | null }>("/inbox/send", { conversation_id: conversationId, text, client_ref: clientRef }))
 }
 
 /** Clears unread and sends the "seen" receipt on the channel. */
 export async function markInboxRead(conversationId: string) {
-    await requireUser()
+    await requireOwner()
     return wrap(() => callWorker<{ conversation: Conversation }>("/inbox/read", { conversation_id: conversationId }))
 }
 
 /** Opens (or finds) a conversation with a number so you can write first. */
 export async function startInboxConversation(channel: Channel, phone: string, name?: string) {
-    await requireUser()
+    await requireOwner()
     return wrap(() => callWorker<{ conversation: Conversation }>("/inbox/start", { channel, phone, name }))
 }
 
-/** Attachment from the composer: the file is forwarded to the worker as multipart (Meta: upload → send by id). */
+/** Attachment from the composer: the file is forwarded to the worker as multipart. */
 export async function sendInboxMedia(form: FormData) {
-    await requireUser()
+    await requireOwner()
     return wrap(async () => {
         const token = await getAuthToken()
         if (!token) throw new Error("Could not authenticate with the worker — check WhatsApp API settings")
@@ -74,20 +75,20 @@ export async function sendInboxMedia(form: FormData) {
     })
 }
 
-/** Block / unblock the contact on its channel (Meta block_users / WhatsApp Web contact block). */
+/** Block / unblock the contact on WhatsApp (WhatsApp Web contact block). */
 export async function setInboxBlocked(conversationId: string, blocked: boolean) {
-    await requireUser()
+    await requireOwner()
     return wrap(() => callWorker<{ conversation: Conversation }>("/inbox/block", { conversation_id: conversationId, blocked }))
 }
 
 /** Rename the contact or close / reopen the chat. */
 export async function updateInboxConversation(conversationId: string, patch: { name?: string; status?: "open" | "closed" }) {
-    await requireUser()
+    await requireOwner()
     return wrap(() => callWorker<{ conversation: Conversation }>("/inbox/update", { conversation_id: conversationId, ...patch }))
 }
 
 /** WhatsApp Web only: seeds conversations from the phone's existing chats. */
 export async function syncInboxChats() {
-    await requireUser()
+    await requireOwner()
     return wrap(() => callWorker<{ synced: number }>("/inbox/sync", {}))
 }

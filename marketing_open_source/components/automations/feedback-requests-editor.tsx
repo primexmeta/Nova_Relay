@@ -52,7 +52,6 @@ export function FeedbackRequestsEditor({ initialConfig, initialEnabled, initialC
                 subtitle="Asks for a rating automatically once a support ticket is resolved — nothing to trigger, it watches ticket status"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}

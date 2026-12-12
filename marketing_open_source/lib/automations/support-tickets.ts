@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/support-tickets/config.ts.
+// Mirror of server/automations/support-tickets/config.ts.
 
 export type SupportTicketsConfig = {
     trigger: "always" | "keywords"

@@ -5,10 +5,9 @@ import * as fs from "fs";
 import * as path from "path";
 import { log } from "./logger";
 import { resolveChromePath } from "./chrome";
-import { requireWorkspaceId, runInWorkspace } from "./workspace";
-import { sendAuthFailureEmail, sendAuthSuccessEmail, sendDisconnectionEmail, processWhatsAppAutomation, processWhatsAppPollVote, processWhatsAppGroupMessage, processWhatsAppGroupMembership, processWhatsAppReaction } from "../../helpers";
+import { processWhatsAppAutomation, processWhatsAppPollVote, processWhatsAppGroupMessage, processWhatsAppGroupMembership, processWhatsAppReaction } from "../../helpers";
 import { recordWebAck, recordWebMessage } from "../../inbox";
-import { insertInboxMessage, updateSendingLogByMessageId, ensureConnection, updateConnection, claimPhoneNumber, listDesiredConnections } from "../../supabase";
+import { insertInboxMessage, updateSendingLogByMessageId, getConnection, updateConnection } from "../../supabase";
 
 /**
  * Force reload the WhatsApp Web page to recover from detached frame errors
@@ -119,10 +118,14 @@ export const sendMessageWithRetry = async (
 };
 
 // ---------------------------------------------------------------------------
-// Sessions: one live WhatsApp Web client per workspace
+// The one WhatsApp Web session (QR-linked) this server runs
 // ---------------------------------------------------------------------------
 
-export type SessionStatus = "off" | "initializing" | "qr" | "authenticated" | "ready" | "error" | "capacity";
+export type SessionStatus = "off" | "initializing" | "qr" | "authenticated" | "ready" | "error";
+
+/** LocalAuth saves the login under <WWEBJS_AUTH_DIR>/session-default. */
+const AUTH_CLIENT_ID = "default";
+const authDir = (): string => process.env.WWEBJS_AUTH_DIR?.trim() || ".wwebjs_auth";
 
 class WhatsAppSession {
     client: Client | null = null;
@@ -133,50 +136,30 @@ class WhatsAppSession {
     readyAt = 0;
     /** set while a start/restart is in flight so two callers do not launch two browsers */
     starting = false;
-
-    constructor(readonly workspaceId: string, readonly authClientId: string) {}
 }
 
-const sessions = new Map<string, WhatsAppSession>();
+const session = new WhatsAppSession();
 
-/** Each session is a headless Chrome. Past this many, new workspaces are told there is no room rather than taking the host down. */
-const maxSessions = () => {
-    const n = Number(process.env.MAX_WHATSAPP_SESSIONS ?? 3);
-    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 3;
-};
-
-const sessionFor = (workspaceId?: string): WhatsAppSession | null => sessions.get(workspaceId ?? requireWorkspaceId("WhatsApp session")) ?? null;
-
-export const listSessionWorkspaceIds = (): string[] => [...sessions.keys()];
-
-/** Persist what the dashboard shows about this workspace's connection. Never throws: status is best effort. */
+/** Persist what the dashboard shows about the connection. Never throws: status is best effort. */
 const recordStatus = async (
-    session: WhatsAppSession,
     status: SessionStatus,
     detail: string | null = null,
     extra: { phone_number?: string | null; last_ready_at?: string } = {},
 ): Promise<void> => {
     try {
-        await updateConnection(session.workspaceId, { status, status_detail: detail, ...extra });
+        await updateConnection({ status, status_detail: detail, ...extra });
     } catch {
         /* status is informational */
     }
 };
 
-export const initializeWhatsAppClient = (workspaceId: string = requireWorkspaceId("WhatsApp client"), authClientId?: string): Client => {
-    const existing = sessions.get(workspaceId);
-    if (existing?.client) return existing.client;
-
-    const session = existing ?? new WhatsAppSession(workspaceId, authClientId ?? `ws-${workspaceId}`);
-    sessions.set(workspaceId, session);
-
-    // Everything the client calls back into runs inside this workspace.
-    const inWs = <A extends unknown[], R>(fn: (...args: A) => R) => (...args: A): R => runInWorkspace(workspaceId, () => fn(...args));
+export const initializeWhatsAppClient = (): Client => {
+    if (session.client) return session.client;
 
     const client = new Client({
         authStrategy: new LocalAuth({
-            clientId: session.authClientId,
-            dataPath: ".wwebjs_auth",
+            clientId: AUTH_CLIENT_ID,
+            dataPath: authDir(),
         }),
         puppeteer: {
             headless: true,
@@ -195,17 +178,17 @@ export const initializeWhatsAppClient = (workspaceId: string = requireWorkspaceI
     session.client = client;
 
     // QR Code event - Store and broadcast via SSE
-    client.on("qr", inWs((qr: string) => {
-        log.whatsapp(`[${workspaceId.slice(0, 8)}] QR Code generated - Waiting for scan`);
+    client.on("qr", (qr: string) => {
+        log.whatsapp("QR Code generated - Waiting for scan");
         session.currentQR = qr;
-        broadcastQR(session, qr);
-        broadcastStatus(session, "waiting", "Waiting for QR code scan");
-        void recordStatus(session, "qr", "Waiting for QR code scan");
-    }));
+        broadcastQR(qr);
+        broadcastStatus("waiting", "Waiting for QR code scan");
+        void recordStatus("qr", "Waiting for QR code scan");
+    });
 
     // Client ready event
-    client.on("ready", inWs(async () => {
-        log.success(`[${workspaceId.slice(0, 8)}] WhatsApp client is ready!`);
+    client.on("ready", async () => {
+        log.success("WhatsApp client is ready!");
 
         try {
             const info = client.info;
@@ -218,38 +201,13 @@ export const initializeWhatsAppClient = (workspaceId: string = requireWorkspaceI
                 log.info(`  Platform: ${info.platform || "N/A"}`);
                 console.log("");
 
-                // A number can serve only one workspace. The database enforces it (unique phone_number);
-                // if another workspace already holds this number, this login is refused and removed.
-                const claimed = await claimPhoneNumber(workspaceId, loggedInNumber);
-                if (!claimed.ok) {
-                    log.error(`❌ ${loggedInNumber} is already connected to another workspace`);
-                    broadcastStatus(session, "error", `${loggedInNumber} is already connected to another workspace. Disconnect it there first.`);
-                    await sendAuthFailureEmail({
-                        reason: `Number ${loggedInNumber} is already connected to another workspace`,
-                        timestamp: new Date().toLocaleString(),
-                        attemptedAction: "Session deleted"
-                    });
-                    session.currentQR = null;
-                    await stopSession(session, { deleteLogin: true, restart: false });
-                    await recordStatus(session, "error", `${loggedInNumber} is already connected to another workspace`);
-                    return;
-                }
-
-                log.success(`✓ Number verified: ${loggedInNumber}`);
-
                 session.currentQR = null;
                 session.isReady = true;
                 session.readyAt = Math.floor(Date.now() / 1000);
-                broadcastReady(session);
-                broadcastStatus(session, "ready", "WhatsApp client is ready and connected");
-                await recordStatus(session, "ready", null, { phone_number: loggedInNumber, last_ready_at: new Date().toISOString() });
+                broadcastReady();
+                broadcastStatus("ready", "WhatsApp client is ready and connected");
+                await recordStatus("ready", null, { phone_number: loggedInNumber, last_ready_at: new Date().toISOString() });
 
-                await sendAuthSuccessEmail({
-                    phoneNumber: loggedInNumber,
-                    name: info.pushname || "N/A",
-                    platform: info.platform || "N/A",
-                    timestamp: new Date().toLocaleString()
-                });
 
                 // Send a message to yourself
                 try {
@@ -266,72 +224,55 @@ export const initializeWhatsAppClient = (workspaceId: string = requireWorkspaceI
             session.currentQR = null;
             session.isReady = true;
             session.readyAt = Math.floor(Date.now() / 1000);
-            broadcastReady(session);
-            broadcastStatus(session, "ready", "WhatsApp client is ready and connected");
-            await recordStatus(session, "ready");
+            broadcastReady();
+            broadcastStatus("ready", "WhatsApp client is ready and connected");
+            await recordStatus("ready");
         }
-    }));
+    });
 
     // Authentication success
-    client.on("authenticated", inWs(() => {
+    client.on("authenticated", () => {
         log.success("WhatsApp authenticated successfully!");
-        broadcastStatus(session, "authenticated", "WhatsApp authenticated successfully");
-        void recordStatus(session, "authenticated");
-    }));
+        broadcastStatus("authenticated", "WhatsApp authenticated successfully");
+        void recordStatus("authenticated");
+    });
 
     // Authentication failure
-    client.on("auth_failure", inWs(async (msg: unknown) => {
+    client.on("auth_failure", async (msg: unknown) => {
         try {
             log.error("WhatsApp authentication failed");
             log.info("Session expired. Deleting session and restarting...");
-            broadcastStatus(session, "auth_failure", "Authentication failed. Restarting...");
-            await sendAuthFailureEmail({
-                reason: msg?.toString() || "Session expired or authentication rejected",
-                timestamp: new Date().toLocaleString(),
-                attemptedAction: "Session deleted and system restarting"
-            });
-            await stopSession(session, { deleteLogin: true, restart: true });
+            broadcastStatus("auth_failure", "Authentication failed. Restarting...");
+            await stopSession({ deleteLogin: true, restart: true });
         } catch (error) {
             log.error("Error handling auth failure");
         }
-    }));
+    });
 
     // Disconnected event
-    client.on("disconnected", inWs(async (reason: string) => {
+    client.on("disconnected", async (reason: string) => {
         try {
             log.warning(`WhatsApp client disconnected: ${reason}`);
             log.info("Deleting session and restarting...");
-            broadcastStatus(session, "disconnected", `Disconnected: ${reason}. Restarting...`);
+            broadcastStatus("disconnected", `Disconnected: ${reason}. Restarting...`);
 
-            let phoneNumber: string | undefined;
-            try {
-                phoneNumber = client.info?.wid?.user ? `+${client.info.wid.user}` : undefined;
-            } catch (e) {
-                // Ignore error if we can't get phone number
-            }
 
-            await sendDisconnectionEmail({
-                reason: reason || "Unknown reason",
-                timestamp: new Date().toLocaleString(),
-                phoneNumber
-            });
-
-            await stopSession(session, { deleteLogin: true, restart: true });
+            await stopSession({ deleteLogin: true, restart: true });
         } catch (error) {
             log.error("Error handling disconnection");
         }
-    }));
+    });
 
     // Loading screen event
-    client.on("loading_screen", inWs((percent: string, message: string) => {
+    client.on("loading_screen", (percent: string, message: string) => {
         log.info(`Loading WhatsApp: ${percent}% - ${message}`);
         if (Number(percent) < 100) {
-            broadcastStatus(session, "loading", `Loading WhatsApp: ${percent}%`);
+            broadcastStatus("loading", `Loading WhatsApp: ${percent}%`);
         }
-    }));
+    });
 
     // Incoming message event — save to whatsapp_inbox_messages + run automation
-    client.on("message", inWs(async (msg: Message) => {
+    client.on("message", async (msg: Message) => {
         try {
             // Skip messages sent by us (outgoing)
             if (msg.fromMe) return;
@@ -382,24 +323,24 @@ export const initializeWhatsAppClient = (workspaceId: string = requireWorkspaceI
         } catch (error) {
             log.error(`Error handling incoming message: ${error instanceof Error ? error.message : String(error)}`);
         }
-    }));
+    });
 
     // Our own outgoing DMs (sent from the phone, the dashboard or an automation) → inbox
-    client.on("message_create", inWs((msg: Message) => {
+    client.on("message_create", (msg: Message) => {
         if (!msg.fromMe) return;
         recordWebMessage(msg).catch((e) => log.error(`[Inbox] record outgoing: ${e instanceof Error ? e.message : e}`));
-    }));
+    });
 
     // Group membership — Invite Tracker
-    client.on("group_join", inWs((notification: GroupNotification) => {
+    client.on("group_join", (notification: GroupNotification) => {
         processWhatsAppGroupMembership("join", notification).catch(() => {});
-    }));
-    client.on("group_leave", inWs((notification: GroupNotification) => {
+    });
+    client.on("group_leave", (notification: GroupNotification) => {
         processWhatsAppGroupMembership("leave", notification).catch(() => {});
-    }));
+    });
 
     // Reaction on a message — Giveaway "react to enter" requirement
-    client.on("message_reaction", inWs((reaction: Reaction) => {
+    client.on("message_reaction", (reaction: Reaction) => {
         if (!reaction?.msgId || !reaction.senderId) return;
         processWhatsAppReaction({
             chatId: reaction.msgId.remote,
@@ -407,10 +348,10 @@ export const initializeWhatsAppClient = (workspaceId: string = requireWorkspaceI
             senderId: reaction.senderId,
             emoji: reaction.reaction ?? "",
         }).catch((error) => log.error(`Error handling reaction: ${error instanceof Error ? error.message : String(error)}`));
-    }));
+    });
 
     // Poll vote — FAQ menus / quizzes / polls are sent as polls; a tap arrives here, not as a message
-    client.on("vote_update", inWs(async (vote: PollVote) => {
+    client.on("vote_update", async (vote: PollVote) => {
         try {
             const parent = vote.parentMessage;
             // only votes on polls we sent (FAQ menus in DMs, quiz/poll activities in groups)
@@ -420,10 +361,10 @@ export const initializeWhatsAppClient = (workspaceId: string = requireWorkspaceI
         } catch (error) {
             log.error(`Error handling poll vote: ${error instanceof Error ? error.message : String(error)}`);
         }
-    }));
+    });
 
     // Outgoing message status update — update whatsapp_sending_log by message_id
-    client.on("message_ack", inWs(async (msg: Message, ack: number) => {
+    client.on("message_ack", async (msg: Message, ack: number) => {
         try {
             // ack values: ACK_ERROR=-1, ACK_PENDING=0, ACK_SERVER=1, ACK_DEVICE=2, ACK_READ=3, ACK_PLAYED=4
             const messageId = msg.id._serialized;
@@ -459,82 +400,63 @@ export const initializeWhatsAppClient = (workspaceId: string = requireWorkspaceI
         } catch (error) {
             log.error(`Error handling message_ack: ${error instanceof Error ? error.message : String(error)}`);
         }
-    }));
+    });
 
     return client;
 };
 
-/** The current workspace's client (or the one named), if it has started. */
-export const getWhatsAppClient = (workspaceId?: string): Client | null => sessionFor(workspaceId)?.client ?? null;
+/** The WhatsApp client, if it has started. */
+export const getWhatsAppClient = (): Client | null => session.client;
 
-export const getIsClientReady = (workspaceId?: string): boolean => sessionFor(workspaceId)?.isReady ?? false;
+export const getIsClientReady = (): boolean => session.isReady;
 
-export const getCurrentQR = (workspaceId?: string): string | null => sessionFor(workspaceId)?.currentQR ?? null;
+export const getCurrentQR = (): string | null => session.currentQR;
 
-export const getSessionStatus = (workspaceId?: string): SessionStatus => {
-    const s = sessionFor(workspaceId);
-    if (!s) return "off";
-    if (s.isReady) return "ready";
-    if (s.currentQR) return "qr";
-    return s.client ? "initializing" : "off";
+export const getSessionStatus = (): SessionStatus => {
+    if (session.isReady) return "ready";
+    if (session.currentQR) return "qr";
+    return session.client ? "initializing" : "off";
 };
 
-/**
- * Start (or reuse) one workspace's WhatsApp session. Refuses, with status "capacity", when the host is already
- * running as many browsers as it is configured for.
- */
-export const startWhatsAppClient = async (workspaceId: string = requireWorkspaceId("WhatsApp client")): Promise<void> => {
-    const live = sessions.get(workspaceId);
-    if (live?.client || live?.starting) return;
+/** Start (or reuse) the WhatsApp session. Shows a QR code when there is no saved login. */
+export const startWhatsAppClient = async (): Promise<void> => {
+    if (session.client || session.starting) return;
+    session.starting = true;
+    try {
+        log.whatsapp("Initializing WhatsApp client...");
+        broadcastStatus("initializing", "Initializing WhatsApp client...");
+        await recordStatus("initializing");
+        const client = initializeWhatsAppClient();
+        await client.initialize();
+    } finally {
+        session.starting = false;
+    }
+};
 
-    if (sessions.size >= maxSessions()) {
-        log.warning(`WhatsApp capacity reached (${maxSessions()} sessions); not starting ${workspaceId}`);
-        await runInWorkspace(workspaceId, () => updateConnection(workspaceId, { status: "capacity", status_detail: "This server is at its WhatsApp session limit" }));
+/** Boot: bring the session up if the owner left it connected (whatsapp_connections.desired). */
+export const startWhatsAppSession = async (): Promise<void> => {
+    const connection = await getConnection();
+    if (connection && !connection.desired) {
+        log.whatsapp("WhatsApp is disconnected; not starting a session (connect it from the dashboard)");
         return;
     }
-
-    await runInWorkspace(workspaceId, async () => {
-        const connection = await ensureConnection(workspaceId);
-        const session = new WhatsAppSession(workspaceId, connection.auth_client_id);
-        session.starting = true;
-        sessions.set(workspaceId, session);
-        try {
-            log.whatsapp(`Initializing WhatsApp client for workspace ${workspaceId.slice(0, 8)}...`);
-            broadcastStatus(session, "initializing", "Initializing WhatsApp client...");
-            await recordStatus(session, "initializing");
-            const client = initializeWhatsAppClient(workspaceId, connection.auth_client_id);
-            await client.initialize();
-        } finally {
-            session.starting = false;
-        }
-    });
-};
-
-/** Boot: bring up every workspace whose connection is meant to be on, one after another so Chrome starts do not pile up. */
-export const startAllWhatsAppSessions = async (): Promise<void> => {
-    const wanted = await listDesiredConnections();
-    log.whatsapp(`Starting ${wanted.length} WhatsApp session(s)`);
-    for (const c of wanted) {
-        try {
-            await startWhatsAppClient(c.workspace_id);
-        } catch (error) {
-            const errMsg = error instanceof Error ? (error.message || error.stack || String(error)) : String(error);
-            log.error(`WhatsApp client for ${c.workspace_id} failed to start: ${errMsg}`);
-            await runInWorkspace(c.workspace_id, () => updateConnection(c.workspace_id, { status: "error", status_detail: errMsg.slice(0, 300) }));
-        }
+    try {
+        await startWhatsAppClient();
+    } catch (error) {
+        const errMsg = error instanceof Error ? (error.message || error.stack || String(error)) : String(error);
+        log.error(`WhatsApp client failed to start: ${errMsg}`);
+        await recordStatus("error", errMsg.slice(0, 300));
     }
 };
 
-/** Disconnect one workspace. `deleteLogin` also forgets the saved login so the next start asks for a QR code. */
-export const disconnectWhatsApp = async (workspaceId: string, opts: { deleteLogin?: boolean } = {}): Promise<void> => {
-    const session = sessions.get(workspaceId);
-    if (!session) return;
-    await stopSession(session, { deleteLogin: opts.deleteLogin ?? false, restart: false });
-    await runInWorkspace(workspaceId, () => updateConnection(workspaceId, { status: "off", desired: false, phone_number: opts.deleteLogin ? null : undefined }));
+/** Disconnect. `deleteLogin` also forgets the saved login so the next start asks for a QR code. */
+export const disconnectWhatsApp = async (opts: { deleteLogin?: boolean } = {}): Promise<void> => {
+    await stopSession({ deleteLogin: opts.deleteLogin ?? false, restart: false });
+    await updateConnection({ status: "off", status_detail: null, desired: false, phone_number: opts.deleteLogin ? null : undefined });
 };
 
 // SSE Helper Functions
-const broadcastQR = (session: WhatsAppSession, qr: string) => {
+const broadcastQR = (qr: string) => {
     log.debug(`Broadcasting QR to ${session.sseClients.length} connected client(s)`);
     const data = JSON.stringify({ type: "qr", qr });
     session.sseClients.forEach((client) => {
@@ -546,7 +468,7 @@ const broadcastQR = (session: WhatsAppSession, qr: string) => {
     });
 };
 
-const broadcastReady = (session: WhatsAppSession) => {
+const broadcastReady = () => {
     log.debug(`Broadcasting ready status to ${session.sseClients.length} connected client(s)`);
     const data = JSON.stringify({ type: "ready" });
     session.sseClients.forEach((client) => {
@@ -560,7 +482,7 @@ const broadcastReady = (session: WhatsAppSession) => {
     session.sseClients = [];
 };
 
-const broadcastStatus = (session: WhatsAppSession, type: string, message: string) => {
+const broadcastStatus = (type: string, message: string) => {
     log.debug(`Broadcasting ${type} status to ${session.sseClients.length} connected client(s)`);
     const data = JSON.stringify({ type, message });
     session.sseClients.forEach((client) => {
@@ -572,8 +494,8 @@ const broadcastStatus = (session: WhatsAppSession, type: string, message: string
     });
 };
 
-/** Destroy the browser; optionally forget the saved login; optionally start again. Touches only this workspace's session. */
-const stopSession = async (session: WhatsAppSession, opts: { deleteLogin: boolean; restart: boolean }) => {
+/** Destroy the browser; optionally forget the saved login; optionally start again. */
+const stopSession = async (opts: { deleteLogin: boolean; restart: boolean }) => {
     try {
         if (session.client) {
             try {
@@ -590,8 +512,8 @@ const stopSession = async (session: WhatsAppSession, opts: { deleteLogin: boolea
         await new Promise(resolve => setTimeout(resolve, 2000));
 
         if (opts.deleteLogin) {
-            // LocalAuth keeps each login in its own folder; only this workspace's is removed.
-            const sessionPath = path.join(process.cwd(), ".wwebjs_auth", `session-${session.authClientId}`);
+            // LocalAuth keeps the login in <WWEBJS_AUTH_DIR>/session-<clientId>.
+            const sessionPath = path.resolve(authDir(), `session-${AUTH_CLIENT_ID}`);
             if (fs.existsSync(sessionPath)) {
                 log.info("Deleting session directory...");
 
@@ -618,23 +540,22 @@ const stopSession = async (session: WhatsAppSession, opts: { deleteLogin: boolea
             }
         }
 
-        sessions.delete(session.workspaceId);
+        session.currentQR = null;
+        session.readyAt = 0;
 
         if (opts.restart) {
             await new Promise(resolve => setTimeout(resolve, 1000));
             log.info("Restarting WhatsApp client...");
-            broadcastStatus(session, "restarting", "Restarting WhatsApp client...");
-            await startWhatsAppClient(session.workspaceId);
+            broadcastStatus("restarting", "Restarting WhatsApp client...");
+            await startWhatsAppClient();
         }
     } catch (error) {
         log.error("Error during session cleanup and restart");
-        broadcastStatus(session, "error", `Restart failed: ${error}`);
+        broadcastStatus("error", `Restart failed: ${error}`);
     }
 };
 
-export const addSSEClient = (client: Response, workspaceId?: string) => {
-    const session = sessionFor(workspaceId);
-    if (!session) return;
+export const addSSEClient = (client: Response) => {
     session.sseClients.push(client);
     log.debug(`SSE client added. Total clients: ${session.sseClients.length}`);
 
@@ -650,7 +571,6 @@ export const addSSEClient = (client: Response, workspaceId?: string) => {
     }
 };
 
-export const removeSSEClient = (client: Response, workspaceId?: string) => {
-    const session = sessionFor(workspaceId);
-    if (session) session.sseClients = session.sseClients.filter((c) => c !== client);
+export const removeSSEClient = (client: Response) => {
+    session.sseClients = session.sseClients.filter((c) => c !== client);
 };

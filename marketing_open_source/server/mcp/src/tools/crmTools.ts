@@ -3,23 +3,16 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
     getAllAudiences,
     insertMultipleContacts,
-    getEmailAudiences,
-    upsertEmailContacts,
-    getSmsAudiences,
-    upsertSmsContacts,
     isContactOptedOut,
     markContactOptedOut,
     type InsertContactData,
-    type EmailContactInput,
-    type SmsContactInput,
 } from "../../../supabase";
 import { run } from "../helpers";
 
 const PHONE_REGEX = /^\+?[1-9]\d{7,14}$/;
 
 /**
- * CRM MCP tools — unified contact/audience management across channels plus the
- * cross-channel opt-out registry.
+ * CRM MCP tools — WhatsApp contact/audience management plus the opt-out registry.
  */
 export const registerCrmTools = (server: McpServer): void => {
     // ── Audiences ────────────────────────────────────────────────────────
@@ -32,28 +25,6 @@ export const registerCrmTools = (server: McpServer): void => {
             annotations: { readOnlyHint: true, openWorldHint: true },
         },
         async () => run(() => getAllAudiences())
-    );
-
-    server.registerTool(
-        "crm_list_email_audiences",
-        {
-            title: "List email audiences",
-            description: "List email audiences with contact counts.",
-            inputSchema: {},
-            annotations: { readOnlyHint: true, openWorldHint: true },
-        },
-        async () => run(() => getEmailAudiences())
-    );
-
-    server.registerTool(
-        "crm_list_sms_audiences",
-        {
-            title: "List SMS audiences",
-            description: "List SMS audiences with contact counts.",
-            inputSchema: {},
-            annotations: { readOnlyHint: true, openWorldHint: true },
-        },
-        async () => run(() => getSmsAudiences())
     );
 
     // ── Contact upload ───────────────────────────────────────────────────
@@ -92,61 +63,13 @@ export const registerCrmTools = (server: McpServer): void => {
             )
     );
 
-    server.registerTool(
-        "crm_add_email_contacts",
-        {
-            title: "Add email contacts",
-            description: "Upsert email contacts into an audience.",
-            inputSchema: {
-                audienceId: z.string(),
-                contacts: z
-                    .array(
-                        z.object({
-                            email: z.string().email(),
-                            company_name: z.string().nullish(),
-                            company_url: z.string().nullish(),
-                            phone_number: z.string().nullish(),
-                        })
-                    )
-                    .min(1),
-            },
-            annotations: { openWorldHint: true },
-        },
-        async ({ audienceId, contacts }) =>
-            run(() => upsertEmailContacts(contacts as EmailContactInput[], audienceId))
-    );
-
-    server.registerTool(
-        "crm_add_sms_contacts",
-        {
-            title: "Add SMS contacts",
-            description: "Upsert SMS contacts into an audience.",
-            inputSchema: {
-                audienceId: z.string(),
-                contacts: z
-                    .array(
-                        z.object({
-                            phone_number: z.string().regex(PHONE_REGEX),
-                            name: z.string().nullish(),
-                            company_name: z.string().nullish(),
-                            source: z.string().nullish(),
-                        })
-                    )
-                    .min(1),
-            },
-            annotations: { openWorldHint: true },
-        },
-        async ({ audienceId, contacts }) =>
-            run(() => upsertSmsContacts(contacts as SmsContactInput[], audienceId))
-    );
-
     // ── Opt-out registry ─────────────────────────────────────────────────
     server.registerTool(
         "crm_check_opt_out",
         {
             title: "Check opt-out status",
             description: "Check whether a contact has opted out on a channel.",
-            inputSchema: { platform: z.enum(["whatsapp", "email"]), contactIdentifier: z.string() },
+            inputSchema: { platform: z.enum(["whatsapp"]), contactIdentifier: z.string() },
             annotations: { readOnlyHint: true, openWorldHint: true },
         },
         async ({ platform, contactIdentifier }) =>
@@ -162,7 +85,7 @@ export const registerCrmTools = (server: McpServer): void => {
         {
             title: "Mark contact opted out",
             description: "Add a contact to the opt-out registry for a channel (suppresses future automation).",
-            inputSchema: { platform: z.enum(["whatsapp", "email"]), contactIdentifier: z.string() },
+            inputSchema: { platform: z.enum(["whatsapp"]), contactIdentifier: z.string() },
             annotations: { openWorldHint: true },
         },
         async ({ platform, contactIdentifier }) =>

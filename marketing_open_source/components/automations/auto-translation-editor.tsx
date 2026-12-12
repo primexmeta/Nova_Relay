@@ -56,7 +56,6 @@ export function AutoTranslationEditor({ initialConfig, initialEnabled, initialCh
                 subtitle="Translates incoming messages that aren't already in your target language — nothing to trigger, it watches every message"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}
@@ -80,7 +79,6 @@ export function AutoTranslationEditor({ initialConfig, initialEnabled, initialCh
                                 </SelectContent>
                             </Select>
                         </Field>
-                        <p className="text-[11px] text-muted-foreground">Groups only translate on the WhatsApp Web channel — the Meta API doesn't support groups.</p>
                     </Section>
 
                     <Section icon={Phone} tint="bg-rose-500/10 text-rose-700" title="Excluded numbers" subtitle="Never translated, e.g. your own team's numbers">

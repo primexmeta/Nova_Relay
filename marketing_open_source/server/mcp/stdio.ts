@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S npx tsx
 /**
  * stdio ↔ HTTP MCP bridge.
  * ------------------------
@@ -12,7 +12,7 @@
  * backend instead of trying to start its own.
  *
  * Usage:
- *   bun run src/mcp/stdio.ts <server>        # e.g. whatsapp
+ *   npm run --silent mcp:stdio -- <server> # e.g. whatsapp
  *
  * Env:
  *   MCP_BACKEND_URL   Base URL of the backend (default http://localhost:3000)

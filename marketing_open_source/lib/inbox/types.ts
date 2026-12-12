@@ -1,6 +1,7 @@
-// Mirror of apps/worker/src/inbox/store.ts row shapes (migration 00015).
+// Mirror of server/inbox/store.ts row shapes (migration 00015).
 
-export type Channel = "web" | "meta"
+/** WhatsApp runs on the QR-linked number only. */
+export type Channel = "web"
 export type Direction = "in" | "out"
 export type MessageType = "text" | "image" | "video" | "audio" | "document" | "sticker" | "location" | "other"
 export type MessageStatus = "received" | "pending" | "sent" | "delivered" | "read" | "failed"
@@ -40,7 +41,7 @@ export type Message = {
 
 export const CONVERSATION_COLS = "id, channel, chat_id, phone, name, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked"
 
-/** Meta's per-type limits; the composer checks these before uploading. */
+/** WhatsApp's per-type media limits; the composer checks these before uploading. */
 export const MEDIA_LIMITS: Record<string, number> = { image: 5 * 1024 * 1024, sticker: 500 * 1024, video: 16 * 1024 * 1024, audio: 16 * 1024 * 1024, document: 100 * 1024 * 1024 }
 export const mediaKindOfMime = (mime: string): "image" | "sticker" | "video" | "audio" | "document" => {
     const m = mime.toLowerCase()

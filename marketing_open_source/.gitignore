@@ -47,3 +47,7 @@ next-env.d.ts
 
 # alternative build output (NEXT_DIST_DIR)
 /.next-*/
+
+# WhatsApp session data (whatsapp-web.js)
+.wwebjs_auth/
+.wwebjs_cache/

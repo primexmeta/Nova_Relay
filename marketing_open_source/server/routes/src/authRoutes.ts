@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { generateToken, log } from "../../config";
-import { findWorkspaceByApiCredentials } from "../../supabase";
+import { checkApiCredentials } from "../../supabase";
 import { rateLimit } from "../../config/src/rateLimit";
 
 const router = Router();
@@ -34,10 +34,9 @@ router.post("/", authLimit, async (req: Request, res: Response) => {
             return;
         }
 
-        // The credentials identify the workspace they belong to. One message for either field being wrong,
-        // so the endpoint does not reveal which phone numbers exist.
-        const workspaceId = await findWorkspaceByApiCredentials(String(phone_number), String(phone_secret));
-        if (!workspaceId) {
+        // One message for either field being wrong, so the endpoint does not reveal which part was right.
+        const valid = await checkApiCredentials(String(phone_number), String(phone_secret));
+        if (!valid) {
             res.status(401).json({
                 error: "invalid_credentials",
                 message: "Invalid phone number or secret"
@@ -46,7 +45,7 @@ router.post("/", authLimit, async (req: Request, res: Response) => {
         }
 
         // Generate JWT token
-        const token = generateToken({ workspaceId, phoneNumber: String(phone_number) });
+        const token = generateToken({ phoneNumber: String(phone_number) });
 
         res.status(200).json({
             success: true,

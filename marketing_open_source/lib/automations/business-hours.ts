@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/business-hours/config.ts.
+// Mirror of server/automations/business-hours/config.ts.
 
 export type Weekday = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat"
 export const WEEKDAYS: Weekday[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]

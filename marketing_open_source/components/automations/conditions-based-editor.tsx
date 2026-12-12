@@ -40,7 +40,6 @@ export function ConditionsBasedEditor({ initialEnabled, initialChannel, status, 
                 subtitle="Keyword-triggered, multi-step flows with branching — a customer's reply decides which step comes next"
                 status={status}
                 enabled={initialEnabled}
-                channel={initialChannel}
                 dirty={false}
                 saving={isPending}
                 onToggle={toggle}

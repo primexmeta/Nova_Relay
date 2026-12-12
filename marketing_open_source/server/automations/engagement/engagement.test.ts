@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { previousFireDate } from "../lib/schedule";
 import { normalizeEngagementConfig, type Quiz } from "./config";
 import {

@@ -1,54 +1,48 @@
-import type { Server } from "http";
-
-import app from "./app";
-import { verifySupabaseConnection, env, startAllWhatsAppSessions, log, initializeResend, initializeTwilio } from "./config";
-import { initRandomScheduler, initEmailCampaignScheduler, initSmsCampaignScheduler } from "./helpers";
+import { verifySupabaseConnection, env, startWhatsAppSession, log, supabaseAdmin } from "./config";
+import { initRandomScheduler } from "./helpers";
 import { startAutomationTicker } from "./automations/ticker";
 
-const port = Number(Bun.env.PORT ?? 3000);
-
-let server: Server | undefined;
-
-const startServer = async () => {
+/**
+ * Background services of the app: the Supabase check, the single WhatsApp session, the campaign scheduler and the
+ * automation ticker. The root server.ts calls this once the HTTP server is listening.
+ * Returns false when Supabase cannot be reached (the caller exits).
+ */
+export const startServices = async (): Promise<boolean> => {
     const supabaseHost = (() => {
         try {
             return new URL(env.supabaseUrl).host;
-        } catch (error) {
+        } catch {
             log.warning("Unable to parse Supabase URL");
             return "unknown";
         }
     })();
-    
+
     log.header("SERVER STARTUP");
     log.database(`Environment loaded - Supabase host: ${supabaseHost}`);
-
-    // Initialize Resend client
-    log.info("Initializing Resend email client...");
-    try {
-        initializeResend();
-    } catch (error) {
-        log.warning("Resend initialization failed - email notifications will not work");
-    }
-
-    // Initialize Twilio client
-    log.info("Initializing Twilio SMS client...");
-    try {
-        initializeTwilio();
-    } catch (error) {
-        log.warning("Twilio initialization failed - SMS will not work");
-    }
 
     const supabaseReady = await verifySupabaseConnection();
     if (!supabaseReady) {
         log.error("Supabase connectivity check failed; aborting startup");
-        process.exit(1);
+        return false;
     }
     log.success("Supabase connectivity verified");
 
-    // Initialize every workspace's WhatsApp session (one browser each)
-    log.whatsapp("Initializing WhatsApp sessions...");
+    // Row-level security lets the browser in only for the emails in app_config.owner_emails; keep it equal to OWNER_EMAILS.
+    const ownerEmails = (process.env.OWNER_EMAILS ?? "")
+        .split(",")
+        .map((e) => e.trim().toLowerCase())
+        .filter(Boolean);
+    if (ownerEmails.length === 0) log.warning("OWNER_EMAILS is empty: nobody can sign in to the dashboard");
+    const { error: ownerError } = await supabaseAdmin
+        .from("app_config")
+        .update({ owner_emails: ownerEmails.join(",") })
+        .eq("id", true);
+    if (ownerError) log.error(`Could not save OWNER_EMAILS to app_config: ${ownerError.message}`);
+
+    // Initialize the WhatsApp session (one headless Chrome)
+    log.whatsapp("Initializing WhatsApp session...");
     try {
-        await startAllWhatsAppSessions();
+        await startWhatsAppSession();
     } catch (error) {
         const errMsg = error instanceof Error
             ? (error.message || error.stack || String(error))
@@ -60,44 +54,10 @@ const startServer = async () => {
         log.warning("Server will continue running without WhatsApp client");
     }
 
-    server = app.listen(port, () => {
-        log.api(`Express server running on http://localhost:${port}`);
-    });
-
     initRandomScheduler();
     log.scheduler("WhatsApp scheduler started");
-    initEmailCampaignScheduler();
-    log.scheduler("Email campaign scheduler started");
-    initSmsCampaignScheduler();
-    log.scheduler("SMS campaign scheduler started");
     startAutomationTicker();
     log.success("Server startup complete!");
     log.header("");
+    return true;
 };
-
-startServer().catch((error) => {
-    log.error(`Server startup failed: ${error instanceof Error ? error.message : String(error)}`);
-    process.exit(1);
-});
-
-// Prevent crashes from unhandled errors
-process.on("uncaughtException", (error) => {
-    log.error(`Uncaught Exception: ${error.message}`);
-    log.warning("Server continues running despite the error");
-});
-
-process.on("unhandledRejection", (reason, promise) => {
-    log.error(`Unhandled Rejection: ${reason}`);
-    log.warning("Server continues running despite the error");
-});
-
-process.on("SIGINT", () => {
-    if (!server) {
-        process.exit(0);
-        return;
-    }
-    server.close(() => {
-        log.info("Express server closed");
-        process.exit(0);
-    });
-});

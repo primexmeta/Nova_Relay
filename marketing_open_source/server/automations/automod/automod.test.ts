@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { DEFAULT_AUTOMOD_CONFIG, anyRuleOn, normalizeAutomodConfig, type AutomodConfig } from "./config";
 import {
     blockedLinks, capsPercent, countEmoji, findLinks, findViolation, isWhitelisted, mediaKindOf, pushActivity,

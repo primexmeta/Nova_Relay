@@ -1,18 +1,20 @@
 "use server";
 
+import { requireOwner } from "@/lib/require-user"
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { workspaceAdmin } from "@/lib/supabase/admin"
+import { supabaseAdmin } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache";
 
 // Lazy, not module-level: Next's build collects page data for every route (even
 // force-dynamic ones) by importing this module, and a clean release build has no
 // SUPABASE_SERVICE_ROLE_KEY at all (only the self-hoster's runtime does) -- supabase-js
 // throws on a missing key before any query runs, so eager client creation crashes the build.
-const createSupabaseAdminClient = (): SupabaseClient => workspaceAdmin()
+const createSupabaseAdminClient = (): SupabaseClient => supabaseAdmin()
 
 // ─── WhatsApp Sending Log ──────────────────────────────────────────────────
 
 export async function getWhatsAppSendingLog(page = 1, pageSize = 50) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient();
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
@@ -35,6 +37,7 @@ export async function getWhatsAppSendingLog(page = 1, pageSize = 50) {
 // ─── WhatsApp Automation Log ───────────────────────────────────────────────
 
 export async function getWhatsAppAutomationLog(page = 1, pageSize = 50) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient();
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
@@ -50,75 +53,14 @@ export async function getWhatsAppAutomationLog(page = 1, pageSize = 50) {
     return { rows: data ?? [], total: count ?? 0 };
 }
 
-// ─── Email Sending Log ─────────────────────────────────────────────────────
-
-export async function getEmailSendingLog(page = 1, pageSize = 50) {
-    const supabase = createSupabaseAdminClient();
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
-
-    const { data, error, count } = await supabase
-        .from("email_sending_log")
-        .select(
-            `id, status, sent_at, error_message, created_at,
-             campaign:campaign_id(id, subject),
-             contact:contact_id(id, email, company_name)`,
-            { count: "exact" }
-        )
-        .order("created_at", { ascending: false })
-        .range(from, to);
-
-    if (error) throw new Error(error.message);
-    return { rows: data ?? [], total: count ?? 0 };
-}
-
-// ─── Email Automation Log ──────────────────────────────────────────────────
-
-export async function getEmailAutomationLog(page = 1, pageSize = 50) {
-    const supabase = createSupabaseAdminClient();
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
-
-    const { data, error, count } = await supabase
-        .from("auto_reply_log")
-        .select("*", { count: "exact" })
-        .eq("platform", "email")
-        .order("sent_at", { ascending: false })
-        .range(from, to);
-
-    if (error) throw new Error(error.message);
-    return { rows: data ?? [], total: count ?? 0 };
-}
-
-// ─── SMS Sending Log ───────────────────────────────────────────────────────
-
-export async function getSmsSendingLog(page = 1, pageSize = 50) {
-    const supabase = createSupabaseAdminClient();
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
- 
-    const { data, error, count } = await supabase
-        .from("sms_sending_log")
-        .select(
-            `id, status, sent_at, delivered_at, error_message, message_sid, created_at,
-             campaign:campaign_id(id, name),
-             contact:contact_id(id, phone_number, company_name)`,
-            { count: "exact" }
-        )
-        .order("created_at", { ascending: false })
-        .range(from, to);
- 
-    if (error) throw new Error(error.message);
-    return { rows: data ?? [], total: count ?? 0 };
-}
-
 // ─── AI Interaction Log ────────────────────────────────────────────────────
 
 export async function getAiInteractionLog(
-    platform: "whatsapp" | "email",
+    platform: "whatsapp",
     page = 1,
     pageSize = 50
 ) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient();
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
@@ -156,6 +98,7 @@ const addTo = (b: AiCostBucket, r: { cost_usd: number | null; input_tokens: numb
 
 /** Everything the AI Logs cost panel shows, aggregated from ai_interaction_log (newest 20,000 calls). */
 export async function getAiCostSummary(): Promise<AiCostSummary> {
+    await requireOwner()
     const LIMIT = 20000
     const supabase = createSupabaseAdminClient()
     const { data, error } = await supabase

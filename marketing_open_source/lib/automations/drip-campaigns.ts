@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/drip-campaigns/config.ts.
+// Mirror of server/automations/drip-campaigns/config.ts.
 
 export type DripStep = {
     id: string

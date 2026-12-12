@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Card,
   CardContent,
@@ -22,9 +22,6 @@ import {
   Copy,
   KeyRound,
   MessageCircle,
-  Mail,
-  Smartphone,
-  Instagram,
   TrendingUp,
   Users,
   Bot,
@@ -35,9 +32,6 @@ import { MCP_SERVERS, getMcpBaseUrl, type McpServerInfo } from "@/lib/mcp-catalo
 
 const ICONS: Record<string, LucideIcon> = {
   MessageCircle,
-  Mail,
-  Smartphone,
-  Instagram,
   TrendingUp,
   Users,
   Bot,
@@ -104,7 +98,7 @@ function ServerCard({
     null,
     2
   );
-  const stdioClaude = `claude mcp add marketing-${server.name} --env MCP_BACKEND_URL=${baseUrl} --env MCP_API_KEY=${keyVal} -- bun run src/mcp/stdio.ts ${server.name}`;
+  const stdioClaude = `claude mcp add marketing-${server.name} --env MCP_BACKEND_URL=${baseUrl} --env MCP_API_KEY=${keyVal} -- npx tsx server/mcp/stdio.ts ${server.name}`;
 
   return (
     <Card className="overflow-hidden">
@@ -191,7 +185,7 @@ function ServerCard({
             <AccordionContent>
               <div className="space-y-3">
                 <Snippet title="Claude Code — HTTP" value={httpClaude} />
-                <Snippet title="Claude Code — stdio bridge" value={stdioClaude} />
+                <Snippet title="Claude Code — stdio bridge (run in the app folder)" value={stdioClaude} />
                 <Snippet title="mcp.json (Cursor / Claude Desktop) — HTTP" value={httpJson} />
               </div>
             </AccordionContent>
@@ -218,6 +212,10 @@ function Snippet({ title, value }: { title: string; value: string }) {
 
 export default function McpPage() {
   const [baseUrl, setBaseUrl] = useState(getMcpBaseUrl());
+  // With no NEXT_PUBLIC_APP_URL set, show the origin this page is actually served from.
+  useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_APP_URL) setBaseUrl(window.location.origin);
+  }, []);
   const [apiKey, setApiKey] = useState("");
   const cleanBase = baseUrl.replace(/\/+$/, "");
   const totalTools = MCP_SERVERS.reduce((n, s) => n + s.tools.length, 0);

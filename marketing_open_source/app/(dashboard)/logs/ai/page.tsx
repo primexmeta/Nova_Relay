@@ -1,11 +1,9 @@
 export const dynamic = "force-dynamic";
 
-import { notFound } from "next/navigation";
-import { getFeatureFlags } from "@/app/actions/featureFlags";
 import { getAiInteractionLog, getAiCostSummary } from "@/app/logs-actions";
 import { AiCostPanel } from "@/components/ai-cost-panel";
 import { LogColumn, LogTable } from "@/components/log-table";
-import { Bot, MessageCircle, Mail } from "lucide-react";
+import { Bot, MessageCircle } from "lucide-react";
 
 const PAGE_SIZE = 50;
 const BASE = "/logs/ai";
@@ -29,18 +27,13 @@ const columns: LogColumn[] = [
 export default async function AiLogsPage({
     searchParams,
 }: {
-    searchParams: Promise<{ wp?: string; ep?: string }>;
+    searchParams: Promise<{ wp?: string }>;
 }) {
-    const flags = getFeatureFlags();
-    if (!flags.whatsapp && !flags.email) notFound();
-
     const params = await searchParams;
     const wp = Math.max(1, parseInt(params.wp ?? "1", 10));
-    const ep = Math.max(1, parseInt(params.ep ?? "1", 10));
 
-    const [whatsappLogs, emailLogs, costSummary] = await Promise.all([
+    const [whatsappLogs, costSummary] = await Promise.all([
         getAiInteractionLog("whatsapp", wp, PAGE_SIZE),
-        getAiInteractionLog("email", ep, PAGE_SIZE),
         getAiCostSummary(),
     ]);
 
@@ -54,64 +47,37 @@ export default async function AiLogsPage({
                     </div>
                     <div>
                         <h1 className="text-lg font-bold text-white">AI Logs</h1>
-                        <p className="text-white/80 text-sm">Full Claude prompt/response traces for WhatsApp and Email automations</p>
+                        <p className="text-white/80 text-sm">Full Claude prompt/response traces for WhatsApp automations</p>
                     </div>
                 </div>
             </div>
 
             <AiCostPanel summary={costSummary} />
 
-            {flags.whatsapp && (
-                <div className="border border-border rounded-xl bg-card overflow-hidden">
-                    <div className="flex items-center gap-2.5 px-5 py-3.5 border-b border-border bg-muted/20">
-                        <div className="h-7 w-7 rounded-md bg-[#25D366]/10 flex items-center justify-center">
-                            <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
-                        </div>
-                        <div>
-                            <p className="text-sm font-semibold text-foreground">WhatsApp Claude Interactions</p>
-                            <p className="text-xs text-muted-foreground">{whatsappLogs.total} records</p>
-                        </div>
+            <div className="border border-border rounded-xl bg-card overflow-hidden">
+                <div className="flex items-center gap-2.5 px-5 py-3.5 border-b border-border bg-muted/20">
+                    <div className="h-7 w-7 rounded-md bg-[#25D366]/10 flex items-center justify-center">
+                        <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
                     </div>
-                    <div className="p-5">
-                        <LogTable
-                            rows={whatsappLogs.rows}
-                            columns={columns}
-                            total={whatsappLogs.total}
-                            page={wp}
-                            pageSize={PAGE_SIZE}
-                            basePath={BASE}
-                            pageParam="wp"
-                            emptyMessage="No WhatsApp AI interactions logged yet."
-                        />
+                    <div>
+                        <p className="text-sm font-semibold text-foreground">WhatsApp Claude Interactions</p>
+                        <p className="text-xs text-muted-foreground">{whatsappLogs.total} records</p>
                     </div>
                 </div>
-            )}
+                <div className="p-5">
+                    <LogTable
+                        rows={whatsappLogs.rows}
+                        columns={columns}
+                        total={whatsappLogs.total}
+                        page={wp}
+                        pageSize={PAGE_SIZE}
+                        basePath={BASE}
+                        pageParam="wp"
+                        emptyMessage="No WhatsApp AI interactions logged yet."
+                    />
+                </div>
+            </div>
 
-            {flags.email && (
-                <div className="border border-border rounded-xl bg-card overflow-hidden">
-                    <div className="flex items-center gap-2.5 px-5 py-3.5 border-b border-border bg-muted/20">
-                        <div className="h-7 w-7 rounded-md bg-[#1BA4E5]/10 flex items-center justify-center">
-                            <Mail className="h-3.5 w-3.5 text-[#1BA4E5]" />
-                        </div>
-                        <div>
-                            <p className="text-sm font-semibold text-foreground">Email Claude Interactions</p>
-                            <p className="text-xs text-muted-foreground">{emailLogs.total} records</p>
-                        </div>
-                    </div>
-                    <div className="p-5">
-                        <LogTable
-                            rows={emailLogs.rows}
-                            columns={columns}
-                            total={emailLogs.total}
-                            page={ep}
-                            pageSize={PAGE_SIZE}
-                            basePath={BASE}
-                            pageParam="ep"
-                            emptyMessage="No Email AI interactions logged yet."
-                        />
-                    </div>
-                </div>
-            )}
         </div>
     );
 }

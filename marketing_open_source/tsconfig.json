@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "target": "ES2017",
+    "target": "ES2022",
     "lib": [
       "dom",
       "dom.iterable",
@@ -37,7 +37,9 @@
   ],
   "exclude": [
     "node_modules",
-    "layout-audit.config.ts",
-    "**/*.test.ts"
+    ".next",
+    ".next-*",
+    ".wwebjs_auth",
+    ".wwebjs_cache"
   ]
 }

@@ -3,7 +3,6 @@ export const dynamic = "force-dynamic"
 import { getAutomationSummaries, getWorkerStatus } from "@/app/wa-automation-actions"
 import { AutomationGrid } from "@/components/automations/automation-grid"
 import { WorkerStatusBadge } from "@/components/automations/worker-status-badge"
-import { MetaApiSettingsDialog } from "@/components/automations/meta-api-settings-dialog"
 import { Sparkles } from "lucide-react"
 
 export default async function WhatsAppAutomationPage() {
@@ -21,17 +20,16 @@ export default async function WhatsAppAutomationPage() {
                         </div>
                         <div>
                             <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">WhatsApp Automation</h1>
-                            <p className="text-white/80 text-sm">Pick an automation, configure it, choose WhatsApp Web or the Meta API, switch it on</p>
+                            <p className="text-white/80 text-sm">Pick an automation, configure it, switch it on</p>
                         </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <MetaApiSettingsDialog connected={!!status.meta_configured} />
                         <WorkerStatusBadge status={status} variant="dark" />
                     </div>
                 </div>
             </div>
 
-            <AutomationGrid summaries={summaries} metaAvailable={!!status.meta_configured} />
+            <AutomationGrid summaries={summaries} />
         </div>
     )
 }

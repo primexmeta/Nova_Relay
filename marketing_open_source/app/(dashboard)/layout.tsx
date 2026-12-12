@@ -1,7 +1,7 @@
 import { SidebarProvider } from "@/components/sidebar-provider";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { getUser } from "@/lib/auth.actions";
-import { getFeatureFlags } from "../actions/featureFlags";
+import { redirect } from "next/navigation";
 
 // Dashboard pages are authenticated (read cookies via getUser) and fetch live
 // data, so they cannot be statically prerendered. Force dynamic rendering so the
@@ -15,11 +15,12 @@ export default async function DashboardLayout ({
     children: React.ReactNode;
 }) {
  
+    // The proxy already sends anyone but the signed-in owner to /login; this is the second check.
     const user = await getUser();
-    const flags = getFeatureFlags();
+    if (!user) redirect("/login");
     return (
         <SidebarProvider>
-            <DashboardShell user={user} enabledSections={flags}>{children}</DashboardShell>
+            <DashboardShell user={user}>{children}</DashboardShell>
         </SidebarProvider>
     );
 }

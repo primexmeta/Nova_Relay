@@ -1,53 +1,47 @@
 "use client"
 
-import { ChevronRight, Settings, User, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor } from "lucide-react"
+import { ChevronRight, Settings, User, LogOut, Menu, Sun, Moon, Monitor } from "lucide-react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { useState, useRef, useEffect } from "react"
 import { useTheme } from "next-themes"
 import { useSidebar } from "./sidebar-provider"
+import { logout } from "@/lib/auth.actions"
 
 // Map routes to breadcrumb titles
 const routeTitles: Record<string, string> = {
-  "/": "Contacts",
-  "/campaigns": "Campaigns",
-  "/templates": "Templates",
-  "/audience": "Audience",
-  "/inbox": "Inbox",
-  "/settings": "Settings",
+  "/": "Overview",
   "/whatsapp": "Overview",
+  "/whatsapp/inbox": "Inbox",
+  "/whatsapp/contact": "Contacts",
   "/whatsapp/campaigns": "Campaigns",
   "/whatsapp/connect": "Connect",
   "/whatsapp/audiences": "Audiences",
+  "/whatsapp/groups": "Groups",
   "/whatsapp/templates": "Templates",
+  "/whatsapp/automation": "Automation",
+  "/whatsapp/webhook-automation": "Webhook Automation",
   "/whatsapp/settings": "Settings",
   "/whatsapp-api/settings": "API Settings",
+  "/whatsapp-api/documentation": "Documentation",
   "/system-settings": "Settings",
-  "/team": "Team",
-  "/support": "Support",
+  "/mcp": "MCP Servers",
+  "/profile": "Profile",
+  "/logs/whatsapp": "WhatsApp Logs",
+  "/logs/ai": "AI Logs",
 }
 
 const sectionTitles: Record<string, string> = {
-  "": "Email",
+  "": "Home",
   "whatsapp": "WhatsApp",
   "whatsapp-api": "WhatsApp API",
   "system-settings": "System",
-  "team": "Workspace",
-  "support": "Help",
+  "mcp": "Tools",
+  "profile": "Account",
   "logs": "System Logs",
 }
 
-export function TopNavbar({
-  user,
-  canToggleCompact = false,
-  isCompact = false,
-  onCompactToggle,
-}: {
-  user?: any
-  canToggleCompact?: boolean
-  isCompact?: boolean
-  onCompactToggle?: () => void
-}) {
+export function TopNavbar({ user }: { user?: any }) {
   const pathname = usePathname()
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -66,8 +60,8 @@ export function TopNavbar({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const handleLogout = () => {
-    window.location.href = '/login'
+  const handleLogout = async () => {
+    await logout()
   }
 
   // Generate breadcrumbs from pathname
@@ -77,7 +71,7 @@ export function TopNavbar({
 
     // Get section from first segment
     const section = segments[0] || ""
-    const sectionTitle = sectionTitles[section] || "Email"
+    const sectionTitle = sectionTitles[section] || "Home"
 
     // Get page title
     let pageTitle = routeTitles[pathname]
@@ -96,7 +90,7 @@ export function TopNavbar({
 
   return (
     <header className="h-12 border-b border-border/60 bg-background sticky top-0 z-30 flex items-center justify-between px-3 sm:px-5">
-      {/* Left side - Menu button + Breadcrumb + Compact toggle */}
+      {/* Left side - Menu button + Breadcrumb */}
       <div className="flex items-center gap-3">
         {/* Mobile menu toggle */}
         <button
@@ -114,18 +108,6 @@ export function TopNavbar({
           <span className="text-[13px] font-semibold text-foreground">{pageTitle}</span>
         </div>
 
-        {/* Compact toggle - left side */}
-        {canToggleCompact && (
-          <button
-            type="button"
-            onClick={onCompactToggle}
-            className="hidden lg:flex h-8 w-8 rounded-md items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
-            aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
-            title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {isCompact ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-          </button>
-        )}
       </div>
 
       {/* Right side - Actions */}

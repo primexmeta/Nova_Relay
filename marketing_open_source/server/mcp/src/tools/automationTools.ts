@@ -11,7 +11,7 @@ import {
 } from "../../../supabase";
 import { run } from "../helpers";
 
-const platform = z.enum(["whatsapp", "email"]);
+const platform = z.enum(["whatsapp"]);
 
 const flowStep = z.object({
     id: z.string(),

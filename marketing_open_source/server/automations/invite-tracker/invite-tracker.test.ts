@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { zonedNow } from "../lib/time";
 import { DEFAULT_INVITE_CONFIG, normalizeInviteConfig } from "./config";
 import { appliesTo, creditedMembers, crossedMilestone, isAutoPostDue, leaderboardText, matchesCommand, myInvitesText } from "./tracker";

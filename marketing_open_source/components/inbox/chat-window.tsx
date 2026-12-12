@@ -81,7 +81,7 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
             <div className="flex h-full flex-col items-center justify-center gap-2 bg-muted/30 p-8 text-center">
                 <div className="flex h-14 w-14 items-center justify-center rounded-full bg-card text-2xl shadow-sm">💬</div>
                 <p className="text-sm font-medium">Pick a conversation</p>
-                <p className="max-w-xs text-xs text-muted-foreground">Messages from both your WhatsApp Web number and the Meta API land here, live.</p>
+                <p className="max-w-xs text-xs text-muted-foreground">Messages to your linked WhatsApp number land here, live.</p>
             </div>
         )
     }
@@ -181,7 +181,7 @@ function ChatHeader({ conversation, onBack }: { conversation: Conversation; onBa
             <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden" onClick={onBack} aria-label="Back to conversations">
                 <ArrowLeft className="h-4 w-4" />
             </Button>
-            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${conversation.channel === "meta" ? "bg-sky-100 text-sky-800" : "bg-emerald-100 text-emerald-800"}`}>
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold bg-emerald-100 text-emerald-800`}>
                 {initialsOf(conversation)}
             </span>
             <div className="min-w-0 flex-1">
@@ -190,7 +190,7 @@ function ChatHeader({ conversation, onBack }: { conversation: Conversation; onBa
                     {conversation.blocked && <span className="ml-2 rounded bg-red-50 px-1.5 py-px text-[10px] font-medium text-red-600">blocked</span>}
                     {conversation.status === "closed" && <span className="ml-2 rounded bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">closed</span>}
                 </p>
-                <p className="truncate text-[11px] text-muted-foreground">+{conversation.phone} · {conversation.channel === "meta" ? "Meta API" : "WhatsApp Web"}</p>
+                <p className="truncate text-[11px] text-muted-foreground">+{conversation.phone} · WhatsApp</p>
             </div>
 
             <DropdownMenu>
@@ -240,7 +240,7 @@ function ChatHeader({ conversation, onBack }: { conversation: Conversation; onBa
                     <AlertDialogHeader>
                         <AlertDialogTitle>Block {displayName(conversation)}?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            They won&apos;t be able to message your {conversation.channel === "meta" ? "Meta API" : "WhatsApp"} number and you can&apos;t send to them until you unblock. This is done on WhatsApp itself, not only in this inbox.
+                            They won&apos;t be able to message your WhatsApp number and you can&apos;t send to them until you unblock. This is done on WhatsApp itself, not only in this inbox.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

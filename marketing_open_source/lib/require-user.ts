@@ -1,12 +1,17 @@
 import { cache } from "react"
-import { requireWorkspace } from "@/lib/workspace"
+import { createClient } from "@/utils/supabase/server"
+import { isOwnerEmail } from "@/lib/owner"
 
-// Server actions are public HTTP endpoints, and most of ours use the
-// service-role client, so each one must verify the caller itself.
-// Verifying the caller also fixes which workspace the request acts on: the workspace-pinned
-// clients (utils/supabase/server, lib/supabase/admin) refuse to run until this has happened.
-// Memoized per request so a page calling several actions pays for one auth call.
-export const requireUser = cache(async () => {
-    const { user } = await requireWorkspace()
+// Server actions are public HTTP endpoints, and most of ours use the service-role client, so each one must verify the
+// caller itself: signed in, and listed in OWNER_EMAILS. Memoized per request so a page calling several actions pays
+// for one auth call.
+export const requireOwner = cache(async () => {
+    const supabase = await createClient()
+    const {
+        data: { user },
+        error,
+    } = await supabase.auth.getUser()
+    if (error || !user) throw new Error("Unauthorized")
+    if (!isOwnerEmail(user.email)) throw new Error("Forbidden")
     return user
 })

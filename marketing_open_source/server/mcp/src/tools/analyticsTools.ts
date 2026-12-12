@@ -3,8 +3,6 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
     getInboxStats,
     getStats,
-    getSmsStats,
-    getEmailCampaignPendingCount,
     getAutoReplyLogs,
     getWhatsappLogs,
     getAutomationSettings,
@@ -12,7 +10,7 @@ import {
 import { run } from "../helpers";
 
 /**
- * Analytics MCP tools — cross-channel rate-limit/stats, auto-reply logs,
+ * Analytics MCP tools — WhatsApp rate-limit/stats, auto-reply logs,
  * automation settings and WhatsApp logging config. Read-only.
  */
 export const registerAnalyticsTools = (server: McpServer): void => {
@@ -39,35 +37,12 @@ export const registerAnalyticsTools = (server: McpServer): void => {
     );
 
     server.registerTool(
-        "analytics_sms_limit",
-        {
-            title: "SMS limit status",
-            description: "Whether the SMS sending limit is currently exceeded.",
-            inputSchema: {},
-            annotations: { readOnlyHint: true, openWorldHint: true },
-        },
-        async () => run(async () => ({ isLimitExceeded: await getSmsStats() }))
-    );
-
-    server.registerTool(
-        "analytics_email_campaign_pending",
-        {
-            title: "Email campaign pending count",
-            description: "Number of pending emails remaining for a campaign.",
-            inputSchema: { campaignId: z.string() },
-            annotations: { readOnlyHint: true, openWorldHint: true },
-        },
-        async ({ campaignId }) =>
-            run(async () => ({ campaignId, pending: await getEmailCampaignPendingCount(campaignId) }))
-    );
-
-    server.registerTool(
         "analytics_auto_reply_logs",
         {
             title: "Auto-reply logs",
             description: "Recent AI/flow auto-reply log entries for a channel, optionally filtered by contact.",
             inputSchema: {
-                platform: z.enum(["whatsapp", "email"]),
+                platform: z.enum(["whatsapp"]),
                 contactIdentifier: z.string().optional(),
                 limit: z.number().int().positive().max(200).optional(),
             },
@@ -93,7 +68,7 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         {
             title: "Automation settings",
             description: "Current automation settings (AI / conditional flows enabled, delays) for a channel.",
-            inputSchema: { platform: z.enum(["whatsapp", "email"]) },
+            inputSchema: { platform: z.enum(["whatsapp"]) },
             annotations: { readOnlyHint: true, openWorldHint: true },
         },
         async ({ platform }) => run(() => getAutomationSettings(platform))

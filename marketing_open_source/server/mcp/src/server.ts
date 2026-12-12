@@ -1,9 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Client } from "whatsapp-web.js";
 import { registerWhatsAppTools } from "./tools";
-import { registerEmailTools } from "./tools/emailTools";
-import { registerSmsTools } from "./tools/smsTools";
-import { registerInstagramTools } from "./tools/instagramTools";
 import { registerAnalyticsTools } from "./tools/analyticsTools";
 import { registerCrmTools } from "./tools/crmTools";
 import { registerAutomationTools } from "./tools/automationTools";
@@ -46,31 +43,7 @@ export const buildMcpServer = (options: BuildMcpServerOptions): McpServer => {
     return server;
 };
 
-/** Build the Email MCP server (Resend + email data-layer). */
-export const buildEmailMcpServer = (): McpServer => {
-    const server = new McpServer({ name: "marketing-ai-email", version: MCP_SERVER_VERSION });
-    enableAudit(server, "email");
-    registerEmailTools(server);
-    return server;
-};
-
-/** Build the SMS MCP server (Twilio + SMS data-layer). */
-export const buildSmsMcpServer = (): McpServer => {
-    const server = new McpServer({ name: "marketing-ai-sms", version: MCP_SERVER_VERSION });
-    enableAudit(server, "sms");
-    registerSmsTools(server);
-    return server;
-};
-
-/** Build the Instagram MCP server (Meta Graph API). */
-export const buildInstagramMcpServer = (): McpServer => {
-    const server = new McpServer({ name: "marketing-ai-instagram", version: MCP_SERVER_VERSION });
-    enableAudit(server, "insta");
-    registerInstagramTools(server);
-    return server;
-};
-
-/** Build the Analytics MCP server (cross-channel stats, logs, automation settings). */
+/** Build the Analytics MCP server (stats, logs, automation settings). */
 export const buildAnalyticsMcpServer = (): McpServer => {
     const server = new McpServer({ name: "marketing-ai-analytics", version: MCP_SERVER_VERSION });
     enableAudit(server, "analytics");

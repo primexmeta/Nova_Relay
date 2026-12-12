@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/auto-translation/config.ts.
+// Mirror of server/automations/auto-translation/config.ts.
 
 export type AutoTranslationScope = "dms" | "groups" | "both"
 

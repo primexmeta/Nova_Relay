@@ -54,7 +54,6 @@ export function ReEngagementEditor({ initialConfig, initialEnabled, initialChann
                 subtitle="Checks once a day for contacts who've gone quiet and sends each one a single message — never twice within the cooldown window"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}

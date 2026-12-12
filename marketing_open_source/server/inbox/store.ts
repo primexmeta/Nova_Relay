@@ -98,7 +98,7 @@ export const insertMessage = async (m: NewMessage, opts: { merge?: boolean } = {
         sender_name: m.senderName ?? null,
         created_at: new Date((m.timestamp ?? Math.floor(Date.now() / 1000)) * 1000).toISOString(),
     };
-    // merge: the row may already exist from the channel's own echo (e.g. the Meta sender);
+    // merge: the row may already exist from the channel's own echo (e.g. an earlier send);
     // then we only want to attach client_ref / status to it, not overwrite its created_at
     const { created_at, ...rowWithoutCreatedAt } = row;
     const { data, error } = await supabase

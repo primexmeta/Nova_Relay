@@ -1,5 +1,6 @@
 "use server";
 
+import { requireOwner } from "@/lib/require-user"
 import { createClient } from "@/utils/supabase/server";
 import { revalidatePath } from "next/cache";
 
@@ -13,6 +14,7 @@ export interface WebhookContact {
 
 // Get all webhook contacts
 export async function getAllWebhookContacts(): Promise<WebhookContact[]> {
+    await requireOwner()
   try {
     const supabase = await createClient();
     const { data, error } = await supabase
@@ -36,6 +38,7 @@ export async function addWebhookContact(payload: {
   username: string;
   contact_number: string;
 }): Promise<{ success?: string; error?: string }> {
+    await requireOwner()
   try {
     const supabase = await createClient();
 
@@ -75,6 +78,7 @@ export async function updateWebhookContact(
   id: number,
   payload: { username: string; contact_number: string }
 ): Promise<{ success?: string; error?: string }> {
+    await requireOwner()
   try {
     const supabase = await createClient();
 
@@ -117,6 +121,7 @@ export async function updateWebhookContact(
 export async function deleteWebhookContact(
   id: number
 ): Promise<{ success?: string; error?: string }> {
+    await requireOwner()
   try {
     const supabase = await createClient();
     const { error } = await supabase
@@ -141,6 +146,7 @@ export async function toggleWebhookContactStatus(
   id: number,
   is_active: boolean
 ): Promise<{ success?: string; error?: string }> {
+    await requireOwner()
   try {
     const supabase = await createClient();
     const { error } = await supabase
@@ -168,6 +174,7 @@ export async function toggleWebhookContactStatus(
 export async function getActiveWebhookContactByPhone(
   contact_number: string
 ): Promise<WebhookContact | null> {
+    await requireOwner()
   try {
     const supabase = await createClient();
     const { data, error } = await supabase

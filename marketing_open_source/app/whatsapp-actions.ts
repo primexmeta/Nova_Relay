@@ -1,15 +1,15 @@
 "use server"
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js"
-import { workspaceAdmin } from "@/lib/supabase/admin"
-import { requireWorkspace } from "@/lib/workspace"
+import { supabaseAdmin } from "@/lib/supabase/admin"
 import { randomBytes } from "node:crypto"
 import { revalidatePath } from "next/cache"
-import { put } from '@vercel/blob'
+import { requireOwner } from "@/lib/require-user"
+import { uploadToMediaBucket } from '@/lib/media/storage'
 
 // Helper to create the admin client to avoid repetition
-// Workspace-pinned service-role client: see lib/supabase/admin.ts
-const createSupabaseAdminClient = (): SupabaseClient => workspaceAdmin()
+// Service-role client: see lib/supabase/admin.ts
+const createSupabaseAdminClient = (): SupabaseClient => supabaseAdmin()
 
 // Types
 export type WhatsAppAudience = {
@@ -59,6 +59,7 @@ export type WhatsAppCampaign = {
 // ============= AUDIENCE ACTIONS =============
 
 export async function getWhatsAppAudiences() {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const { data, error } = await supabase
@@ -71,6 +72,7 @@ export async function getWhatsAppAudiences() {
 }
 
 export async function getWhatsAppAudienceById(id: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     const { data, error } = await supabase
         .from('whatsapp_audiences')
@@ -83,6 +85,7 @@ export async function getWhatsAppAudienceById(id: string) {
 }
 
 export async function createWhatsAppAudience(formData: FormData) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const name = formData.get('name') as string
@@ -102,6 +105,7 @@ export async function createWhatsAppAudience(formData: FormData) {
 }
 
 export async function deleteWhatsAppAudience(id: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     const { error } = await supabase
         .from('whatsapp_audiences')
@@ -117,6 +121,7 @@ export async function deleteWhatsAppAudience(id: string) {
 // ============= CONTACT ACTIONS =============
 
 export async function getWhatsAppContacts(audienceId?: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     let query = supabase
         .from('whatsapp_audience_contacts')
@@ -134,6 +139,7 @@ export async function getWhatsAppContacts(audienceId?: string) {
 }
 
 export async function createWhatsAppContact(formData: FormData) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const phone_number = formData.get('phone_number') as string
@@ -162,6 +168,7 @@ export async function importWhatsAppContacts(
     audienceId: string, 
     contacts: Array<{ phone_number: string; name?: string; company_name?: string; source?: string }>
 ) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     // Deduplicate contacts by phone_number (keep the first occurrence)
@@ -200,6 +207,7 @@ export async function importWhatsAppContacts(
 }
 
 export async function updateWhatsAppContact(id: string, formData: FormData) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const phone_number = formData.get('phone_number') as string
@@ -224,6 +232,7 @@ export async function updateWhatsAppContact(id: string, formData: FormData) {
 }
 
 export async function deleteWhatsAppContact(id: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     const { error } = await supabase
         .from('whatsapp_audience_contacts')
@@ -237,6 +246,7 @@ export async function deleteWhatsAppContact(id: string) {
 }
 
 export async function unsubscribeWhatsAppContact(contactId: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     if (!contactId) return { error: "Invalid request. Contact ID is missing." }
@@ -251,6 +261,7 @@ export async function unsubscribeWhatsAppContact(contactId: string) {
 }
 
 export async function bulkDeleteWhatsAppContacts(contactIds: string[]) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     if (!contactIds || contactIds.length === 0) {
@@ -269,6 +280,7 @@ export async function bulkDeleteWhatsAppContacts(contactIds: string[]) {
 }
 
 export async function bulkUnsubscribeWhatsAppContacts(contactIds: string[]) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     if (!contactIds || contactIds.length === 0) {
@@ -289,6 +301,7 @@ export async function bulkUnsubscribeWhatsAppContacts(contactIds: string[]) {
 // ============= TEMPLATE ACTIONS =============
 
 export async function getWhatsAppTemplates() {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     // Try RPC first (workaround for schema cache issue)
@@ -306,6 +319,7 @@ export async function getWhatsAppTemplates() {
 }
 
 export async function getWhatsAppTemplateById(id: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     const { data, error } = await supabase
         .from('whatsapp_templates')
@@ -318,6 +332,7 @@ export async function getWhatsAppTemplateById(id: string) {
 }
 
 export async function createWhatsAppTemplate(formData: FormData) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const name = formData.get('name') as string
@@ -344,6 +359,7 @@ export async function createWhatsAppTemplate(formData: FormData) {
 }
 
 export async function updateWhatsAppTemplate(id: string, formData: FormData) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const name = formData.get('name') as string
@@ -371,6 +387,7 @@ export async function updateWhatsAppTemplate(id: string, formData: FormData) {
 }
 
 export async function deleteWhatsAppTemplate(id: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     const { error } = await supabase
         .from('whatsapp_templates')
@@ -384,6 +401,7 @@ export async function deleteWhatsAppTemplate(id: string) {
 }
 
 export async function uploadWhatsAppMedia(formData: FormData) {
+    await requireOwner()
     try {
         const file = formData.get('file') as File
         
@@ -408,13 +426,10 @@ export async function uploadWhatsAppMedia(formData: FormData) {
             return { error: 'Invalid file type' }
         }
 
-        // Upload to Vercel Blob
-        const blob = await put(`whatsapp-media/${Date.now()}-${file.name}`, file, {
-            access: 'public',
-            token: process.env.BLOB_READ_WRITE_TOKEN,
-        })
+        // Upload to the public Supabase Storage media bucket (WHATSAPP_MEDIA_BUCKET)
+        const url = await uploadToMediaBucket(file, 'templates')
 
-        return { success: 'File uploaded successfully!', url: blob.url }
+        return { success: 'File uploaded successfully!', url }
     } catch (error) {
         console.error('Upload error:', error)
         return { error: 'Failed to upload file' }
@@ -424,6 +439,7 @@ export async function uploadWhatsAppMedia(formData: FormData) {
 // ============= CAMPAIGN ACTIONS =============
 
 export async function getWhatsAppCampaignsWithStats() {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     // Try RPC first (workaround for schema cache issue)
@@ -468,6 +484,7 @@ export async function getWhatsAppCampaignsWithStats() {
 }
 
 export async function getWhatsAppCampaignDetails(campaignId: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const { data: campaign, error: campaignError } = await supabase
@@ -511,6 +528,7 @@ export async function scheduleWhatsAppCampaign({
     contactIdsToSchedule: string[]
     campaignName?: string
 }) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     if (!contactIdsToSchedule || contactIdsToSchedule.length === 0) {
@@ -557,6 +575,7 @@ export async function scheduleWhatsAppCampaign({
 }
 
 export async function checkWhatsAppAudienceForCampaign(audienceId: string, templateId: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
 
     const { data: contacts, error: contactsError } = await supabase
@@ -606,6 +625,7 @@ export async function checkWhatsAppAudienceForCampaign(audienceId: string, templ
 }
 
 export async function pauseWhatsAppCampaign(campaignId: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const { error } = await supabase
@@ -620,6 +640,7 @@ export async function pauseWhatsAppCampaign(campaignId: string) {
 }
 
 export async function resumeWhatsAppCampaign(campaignId: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const { error } = await supabase
@@ -634,6 +655,7 @@ export async function resumeWhatsAppCampaign(campaignId: string) {
 }
 
 export async function deleteWhatsAppCampaign(campaignId: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const { error } = await supabase
@@ -648,6 +670,7 @@ export async function deleteWhatsAppCampaign(campaignId: string) {
 }
 
 export async function resendWhatsAppCampaign(campaignId: string, campaignName: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     // Get the original campaign details
@@ -715,6 +738,7 @@ export async function resendWhatsAppCampaign(campaignId: string, campaignName: s
 }
 
 export async function updateWhatsAppCampaignStatus(campaignId: string, status: string) {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     // Validate status
@@ -738,6 +762,7 @@ export async function updateWhatsAppCampaignStatus(campaignId: string, status: s
 // ============= INBOX ACTIONS =============
 
 export async function getWhatsAppInboxMessages() {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const { data, error } = await supabase
@@ -780,6 +805,7 @@ export type WhatsAppApiSettings = {
  * Gets WhatsApp settings (rate limiting configuration)
  */
 export async function getWhatsAppSettings(): Promise<WhatsAppSettings> {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const { data, error } = await supabase
@@ -823,8 +849,8 @@ export async function getWhatsAppSettings(): Promise<WhatsAppSettings> {
  * Saves WhatsApp settings (rate limiting configuration)
  */
 export async function saveWhatsAppSettings(formData: FormData) {
-    // credentials, branding and rate limits belong to the workspace's admins and owner, not to every member
-    await requireWorkspace("admin")
+    // credentials, branding and rate limits: owner only
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const messageCount = parseInt(formData.get('message_count') as string)
@@ -900,6 +926,7 @@ export async function saveWhatsAppSettings(formData: FormData) {
  * Gets WhatsApp API settings (rate limiting configuration with cooldown)
  */
 export async function getWhatsAppApiSettings(): Promise<WhatsAppApiSettings> {
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const { data, error } = await supabase
@@ -951,8 +978,8 @@ export async function getWhatsAppApiSettings(): Promise<WhatsAppApiSettings> {
  * Saves WhatsApp API settings (rate limiting configuration with cooldown)
  */
 export async function saveWhatsAppApiSettings(formData: FormData) {
-    // credentials, branding and rate limits belong to the workspace's admins and owner, not to every member
-    await requireWorkspace("admin")
+    // credentials, branding and rate limits: owner only
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const messageCount = parseInt(formData.get('message_count') as string)
@@ -1042,8 +1069,8 @@ export async function saveWhatsAppApiSettings(formData: FormData) {
  * Regenerates the phone secret for WhatsApp API settings
  */
 export async function regeneratePhoneSecret(phoneNumber?: string) {
-    // the API secret logs in as this workspace: admins and up only
-    await requireWorkspace('admin')
+    // the API secret: owner only
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     // Validate phone number
@@ -1102,8 +1129,8 @@ export async function regeneratePhoneSecret(phoneNumber?: string) {
  * Saves phone number to WhatsApp API settings
  */
 export async function savePhoneNumber(phoneNumber: string) {
-    // the API secret logs in as this workspace: admins and up only
-    await requireWorkspace('admin')
+    // the API secret: owner only
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     // Validate phone number
@@ -1162,8 +1189,8 @@ export async function savePhoneNumber(phoneNumber: string) {
  * Returns the phone_secret string directly
  */
 export async function getPhoneSecret(): Promise<string> {
-    // the API secret logs in as this workspace: admins and up only
-    await requireWorkspace('admin')
+    // the API secret: owner only
+    await requireOwner()
     const supabase = createSupabaseAdminClient()
     
     const { data, error } = await supabase

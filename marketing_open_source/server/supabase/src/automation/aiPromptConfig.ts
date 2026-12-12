@@ -3,7 +3,7 @@ import { log } from "../../../config";
 
 export interface AiPromptConfig {
     id: string;
-    platform: "whatsapp" | "email";
+    platform: "whatsapp";
     general_prompt: string;
     allowed_topics: string[];
     restricted_topics: string[];
@@ -17,7 +17,7 @@ export interface AiPromptConfig {
 }
 
 export const getAiPromptConfig = async (
-    platform: "whatsapp" | "email"
+    platform: "whatsapp"
 ): Promise<AiPromptConfig | null> => {
     try {
         const { data, error } = await supabase
@@ -38,7 +38,7 @@ export const getAiPromptConfig = async (
 };
 
 export const upsertAiPromptConfig = async (
-    platform: "whatsapp" | "email",
+    platform: "whatsapp",
     payload: Partial<Omit<AiPromptConfig, "id" | "platform" | "created_at" | "updated_at">>
 ): Promise<boolean> => {
     try {

@@ -59,7 +59,6 @@ const runEffects = async (sender: ChatSender, msg: CommandMessage, effects: Comm
                 });
                 if (error) log.error(`[Commands] save submission: ${error.message}`);
             } else if (e.type === "notify") {
-                // on Meta this only reaches an admin who has messaged the business number in the last 24h
                 await sender.sendText(`${e.number}@c.us`, e.text);
             } else {
                 // the URL is a customer's: it must not reach this server's own network

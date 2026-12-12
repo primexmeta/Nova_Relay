@@ -17,8 +17,6 @@ const FEATURE_LABEL: Record<string, string> = {
     auto_translation: "Auto translation",
     moderation: "Hate-speech detection",
     wa_summary: "WhatsApp conversation summary",
-    email_summary: "Email conversation summary",
-    email_ai_reply: "Email AI reply",
 }
 const label = (f: string) => FEATURE_LABEL[f] ?? f
 

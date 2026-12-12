@@ -1,6 +1,6 @@
 import { log } from "../../config";
 import type { Channel, ChatSender } from "../../channels/types";
-import { activeContacts, senderForChannel } from "../../channels";
+import { senderForChannel } from "../../channels";
 import { deleteAutomationState, getAutomation, getAutomationState, listAutomationState, setAutomationState } from "../store";
 import { mentionOf } from "../group-event";
 import { zonedNow, weekdayOf } from "../lib/time";
@@ -16,16 +16,8 @@ export * from "./logic";
 
 export const ENGAGEMENT_KEY = "quiz_poll_challenge";
 
-/**
- * On the Meta API channel there are no groups: every activity runs in one shared
- * "scope" and each post goes to every contact who messaged in the last 24 hours
- * (Meta's free-form window). Streaks, points and leaderboards are then global.
- */
-export const META_SCOPE = "meta";
-
 /*
- * State keys (automation_state, key 'quiz_poll_challenge'); <g> is a group id on
- * web and META_SCOPE on Meta:
+ * State keys (automation_state, key 'quiz_poll_challenge'); <g> is a group id:
  *   slot:<a>|<g>                 last scheduled date posted
  *   posted:<a>|<g>               daily challenge posted today {date, challenge}
  *   streak:<a>|<g>|<member>      StreakData
@@ -34,7 +26,7 @@ export const META_SCOPE = "meta";
  *   vote:<a>|<g>|<round>|<voter> poll selection (latest counts)
  *   score:<a>|<g>|<member>       ScoreData
  *   qn:<a>                       quiz rounds asked so far
- *   poll:<messageId>             → which activity/round a poll / interactive menu belongs to
+ *   poll:<messageId>             → which activity/round a poll belongs to
  */
 
 interface Round {
@@ -64,12 +56,11 @@ export const loadEngagement = async (): Promise<EngagementAutomation> => {
     return { enabled: !!row?.enabled, channel: row?.channel ?? "web", config: normalizeEngagementConfig(row?.config) };
 };
 
-/** Where an activity runs: its groups on web, the single shared scope on Meta. */
-const scopesFor = (a: Activity, channel: Channel): string[] => (channel === "meta" ? [META_SCOPE] : a.groups.map((g) => g.id));
+/** Where an activity runs: its groups. */
+const scopesFor = (a: Activity): string[] => a.groups.map((g) => g.id);
 
-/** The chats a post for `scope` goes to. */
-const recipientsFor = async (sender: ChatSender, scope: string): Promise<string[]> =>
-    sender.channel === "meta" ? (await activeContacts()).map((c) => c.chatId) : [scope];
+/** The chats a post for `scope` goes to (the group itself). */
+const recipientsFor = async (_sender: ChatSender, scope: string): Promise<string[]> => [scope];
 
 const broadcast = async (sender: ChatSender, recipients: string[], text: string, mentions: string[] = []) => {
     for (const chatId of recipients) {
@@ -178,7 +169,7 @@ const closeRound = async (sender: ChatSender, a: Quiz | PollActivity, scope: str
 
 // ─── ticker ──────────────────────────────────────────────────────────────────
 
-/** Once a minute: close rounds that are due and post what is scheduled, on whichever channel the card uses. */
+/** Once a minute: close rounds that are due and post what is scheduled. */
 export const tickEngagement = async (now: Date): Promise<void> => {
     const { enabled, channel, config } = await loadEngagement();
     if (!enabled) return;
@@ -187,7 +178,7 @@ export const tickEngagement = async (now: Date): Promise<void> => {
     const z = zonedNow(now, config.timezone);
     for (const a of config.items) {
         if (!a.enabled) continue;
-        for (const scope of scopesFor(a, channel)) {
+        for (const scope of scopesFor(a)) {
             try {
                 if (a.type !== "daily_challenge") {
                     const round = await get<Round>(`round:${a.id}|${scope}`);
@@ -224,7 +215,7 @@ const scoreBoard = async (a: Quiz, scope: string) => {
     }));
 };
 
-/** A text message in a group (web) or a DM (Meta). */
+/** A text message in a group. */
 export interface EngagementEvent {
     chatId: string;
     senderId: string;
@@ -238,14 +229,14 @@ export interface EngagementEvent {
 export const handleEngagementMessage = async (sender: ChatSender, ev: EngagementEvent): Promise<boolean> => {
     const { enabled, channel, config } = await loadEngagement();
     if (!enabled || channel !== sender.channel) return false;
-    const scope = channel === "meta" ? META_SCOPE : ev.chatId;
+    const scope = ev.chatId;
     const today = zonedNow(new Date(), config.timezone).date;
     const reply = (text: string, mentions: string[] = []) =>
         sender.sendText(ev.chatId, text, { quotedMessageId: ev.messageId, ...(mentions.length ? { mentions } : {}) });
     const react = (emoji: string) => sender.react(ev.chatId, ev.messageId, emoji).catch(() => {});
 
     for (const a of config.items) {
-        if (!a.enabled || (channel === "web" && !a.groups.some((g) => g.id === ev.chatId))) continue;
+        if (!a.enabled || !a.groups.some((g) => g.id === ev.chatId)) continue;
 
         if (a.type === "daily_challenge") {
             if (matchesCommand(ev.body, a.leaderboard_command)) {
@@ -320,8 +311,6 @@ export interface ActivityPreview {
 export interface EngagementPreview {
     items: ActivityPreview[];
     channel: Channel;
-    /** Meta only: how many contacts are inside the 24h window right now */
-    audience?: number;
 }
 
 export const previewEngagement = async (rawConfig: unknown, channelOverride?: Channel): Promise<EngagementPreview> => {
@@ -329,7 +318,6 @@ export const previewEngagement = async (rawConfig: unknown, channelOverride?: Ch
     const channel = channelOverride ?? (await loadEngagement()).channel;
     const now = new Date();
     const today = zonedNow(now, cfg.timezone).date;
-    const audience = channel === "meta" ? (await activeContacts(now.getTime())).length : undefined;
 
     const boardFor = async (a: Activity, scope: string, name: string) => {
         if (a.type === "daily_challenge") return { group_id: scope, group_name: name, title: "Streaks", rows: (await streakBoard(a, scope, today)).filter((r) => r.value > 0).sort((x, y) => y.value - x.value).slice(0, 5) };
@@ -345,9 +333,8 @@ export const previewEngagement = async (rawConfig: unknown, channelOverride?: Ch
 
     return {
         channel,
-        audience,
         items: await Promise.all(cfg.items.map(async (a): Promise<ActivityPreview> => {
-            const firstScope = scopesFor(a, channel)[0];
+            const firstScope = scopesFor(a)[0];
             const slot = firstScope ? (await get<{ date: string }>(`slot:${a.id}|${firstScope}`))?.date : undefined;
             let sample = "";
             let warning: string | undefined;
@@ -365,27 +352,21 @@ export const previewEngagement = async (rawConfig: unknown, channelOverride?: Ch
                 sample = a.question ? `[Poll] ${a.question}\n${a.options.map((o) => `○ ${o}`).join("\n")}` : "";
                 if (!a.question || a.options.length < 2) warning = "Add a question and at least 2 options";
             }
-            if (channel === "web" && !a.groups.length) warning = "Pick at least one group";
-            if (channel === "meta" && audience === 0) warning = "No contacts in the 24h window yet — posts go to people who messaged recently";
+            if (!a.groups.length) warning = "Pick at least one group";
 
-            const boards = channel === "meta"
-                ? [await boardFor(a, META_SCOPE, "Meta API contacts")]
-                : await Promise.all(a.groups.slice(0, 5).map((g) => boardFor(a, g.id, g.name)));
+            const boards = await Promise.all(a.groups.slice(0, 5).map((g) => boardFor(a, g.id, g.name)));
             return { id: a.id, next_runs: nextRuns(a.schedule, cfg.timezone, now, 3, slot).map((d) => d.toISOString()), sample, warning, boards };
         })),
     };
 };
 
-/** "Post now" from the dashboard — really posts in every group (web) or to every recent contact (Meta). */
+/** "Post now" from the dashboard — really posts in every group. */
 export const postActivityNow = async (sender: ChatSender, rawConfig: unknown, id: string) => {
     const cfg = normalizeEngagementConfig(rawConfig);
     const a = cfg.items.find((x) => x.id === id);
     if (!a) throw new Error("Activity not found");
-    const scopes = scopesFor(a, sender.channel);
+    const scopes = scopesFor(a);
     if (!scopes.length) throw new Error("Pick at least one group");
-    if (sender.channel === "meta" && !(await activeContacts()).length) {
-        throw new Error("No contacts have messaged in the last 24 hours — Meta only allows free-form messages inside that window");
-    }
     const today = zonedNow(new Date(), cfg.timezone).date;
     let posted = 0;
     for (const scope of scopes) if (await post(sender, a, scope, today)) posted++;

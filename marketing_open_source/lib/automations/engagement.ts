@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/engagement/config.ts + worker responses.
+// Mirror of server/automations/engagement/config.ts + worker responses.
 
 import type { Schedule } from "./scheduled-actions"
 
@@ -94,7 +94,5 @@ export type ActivityPreview = {
 /** Response of the worker POST /v1/automations/engagement/preview */
 export type EngagementPreview = {
     items: ActivityPreview[]
-    channel: "web" | "meta"
-    /** Meta only: contacts inside the 24h window right now */
-    audience?: number
+    channel: "web"
 }

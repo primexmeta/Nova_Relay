@@ -4,10 +4,11 @@ import Link from "next/link"
 import { ArrowLeft, Crown, Loader2, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { WorkerStatus } from "@/lib/automations/prompt-based"
-import { getCatalogItem, type AutomationChannel } from "@/lib/automations/catalog"
+import type { AutomationChannel } from "@/lib/automations/catalog"
+import { Switch } from "@/components/ui/switch"
+import { Label } from "@/components/ui/label"
 import { AutomationIcon } from "./automation-icons"
 import { WorkerStatusBadge } from "./worker-status-badge"
-import { ChannelSwitch } from "./channel-switch"
 
 type Props = {
     automationKey: string
@@ -16,18 +17,15 @@ type Props = {
     pro?: boolean
     status: WorkerStatus
     enabled: boolean
-    /** which connection the card runs on; defaults to the QR-linked number */
-    channel?: AutomationChannel
     dirty: boolean
     saving: boolean
-    /** called with the new state; a card runs on one channel at a time */
+    /** called with the new state; cards always run on the QR-linked number ("web") */
     onToggle: (enabled: boolean, channel: AutomationChannel) => void
     onSave: () => void
 }
 
-/** Back link, title, worker status, per-channel on/off switches and save button for an automation editor. */
-export function EditorTopBar({ automationKey, title, subtitle, pro, status, enabled, channel = "web", dirty, saving, onToggle, onSave }: Props) {
-    const channels = getCatalogItem(automationKey)?.channels ?? ["web"]
+/** Back link, title, worker status, on/off switch and save button for an automation editor. */
+export function EditorTopBar({ automationKey, title, subtitle, pro, status, enabled, dirty, saving, onToggle, onSave }: Props) {
     return (
         <div className="bg-card rounded-xl border border-border/60 p-4 flex flex-wrap items-center gap-3">
             <Link href="/whatsapp/automation" className="p-1.5 rounded-md hover:bg-muted text-muted-foreground" aria-label="Back to automations">
@@ -47,15 +45,8 @@ export function EditorTopBar({ automationKey, title, subtitle, pro, status, enab
             </div>
             <WorkerStatusBadge status={status} />
             <div className="flex items-center gap-2 pl-2 border-l border-border/60">
-                <ChannelSwitch
-                    id={automationKey}
-                    enabled={enabled}
-                    channel={channel}
-                    channels={channels}
-                    metaAvailable={!!status.meta_configured}
-                    disabled={saving}
-                    onChange={onToggle}
-                />
+                <Label htmlFor={`${automationKey}-enabled`} className="text-xs text-muted-foreground">{enabled ? "On" : "Off"}</Label>
+                <Switch id={`${automationKey}-enabled`} checked={enabled} disabled={saving} onCheckedChange={v => onToggle(v, "web")} />
             </div>
             <Button onClick={onSave} disabled={saving || !dirty} size="sm" className="gap-1.5">
                 {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}

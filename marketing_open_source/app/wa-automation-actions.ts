@@ -6,13 +6,11 @@
 // No automation logic lives here.
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js"
-import { requireWorkspace } from "@/lib/workspace"
-import { workspaceAdmin } from "@/lib/supabase/admin"
+import { supabaseAdmin } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
-import { requireUser } from "@/lib/require-user"
-import { getAuthToken } from "@/lib/whatsapp-auth"
-import { getCatalogItem, supportsChannel, CHANNEL_LABEL, type AutomationChannel } from "@/lib/automations/catalog"
-import { withMetaApiDefaults, type MetaApiSettings, type MetaApiTestResult } from "@/lib/automations/meta-api"
+import { requireOwner } from "@/lib/require-user"
+import { getAuthToken, internalApiUrl } from "@/lib/whatsapp-auth"
+import { getCatalogItem, type AutomationChannel } from "@/lib/automations/catalog"
 import {
     withPromptDefaults,
     type PreviewResult,
@@ -67,10 +65,11 @@ import { withAutoTranslationDefaults, type AutoTranslationConfig } from "@/lib/a
 import { withReEngagementDefaults, type ReEngagementConfig } from "@/lib/automations/re-engagement"
 import { withWeeklyDigestDefaults, type WeeklyDigestConfig } from "@/lib/automations/weekly-digest"
 
-// Workspace-pinned service-role client: see lib/supabase/admin.ts
-const adminClient = (): SupabaseClient => workspaceAdmin()
+// Service-role client: see lib/supabase/admin.ts
+const adminClient = (): SupabaseClient => supabaseAdmin()
 
-const workerUrl = () => (process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001").replace(/\/+$/, "")
+// The /v1 API runs in this same process: call it over loopback.
+const workerUrl = internalApiUrl
 const PAGE = "/whatsapp/automation"
 
 async function callWorker<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -95,17 +94,18 @@ async function callWorker<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export type AutomationSummary = { key: string; enabled: boolean; channel: AutomationChannel; updated_at: string | null }
 
-const channelOf = (v: unknown): AutomationChannel => (v === "meta" ? "meta" : "web")
+// WhatsApp runs on the QR-linked number only, so every card is on the "web" channel.
+const channelOf = (_v: unknown): AutomationChannel => "web"
 
 export async function getAutomationSummaries(): Promise<AutomationSummary[]> {
-    await requireUser()
+    await requireOwner()
     const supabase = adminClient()
     const [{ data: rows }, { data: settings }] = await Promise.all([
         supabase.from("automations").select("key, enabled, channel, updated_at"),
         supabase.from("automation_settings").select("conditional_enabled, updated_at").eq("platform", "whatsapp").maybeSingle(),
     ])
     const list = ((rows ?? []) as Array<{ key: string; enabled: boolean; channel: unknown; updated_at: string | null }>)
-        .filter(r => !!getCatalogItem(r.key)) // 'meta_api' is the connection row, not a card
+        .filter(r => !!getCatalogItem(r.key))
         .map(r => ({ ...r, channel: channelOf(r.channel) }))
     // Conditional flows predate the cards; their switch still lives in automation_settings.
     return list.map(r => r.key === "conditions_based"
@@ -113,17 +113,12 @@ export async function getAutomationSummaries(): Promise<AutomationSummary[]> {
         : r)
 }
 
-/**
- * Switch a card on for one channel (or off). A card runs on exactly one channel,
- * so turning on "Meta API" turns "WhatsApp Web" off and vice versa.
- */
+/** Switch a card on or off. */
 export async function setAutomationEnabled(key: string, enabled: boolean, channel?: AutomationChannel): Promise<{ success?: string; error?: string }> {
-    await requireUser()
+    await requireOwner()
     const item = getCatalogItem(key)
     if (!item) return { error: "Unknown automation" }
     if (item.status !== "ready") return { error: `${item.title} is coming soon` }
-    const problem = await channelProblem(key, enabled, channel)
-    if (problem) return { error: problem }
 
     const supabase = adminClient()
     const patch: Record<string, unknown> = channel ? { channel } : {}
@@ -135,12 +130,12 @@ export async function setAutomationEnabled(key: string, enabled: boolean, channe
     if (error) return { error: error.message }
     revalidatePath(PAGE)
     revalidatePath(`${PAGE}/${key}`)
-    return { success: `${item.title} ${enabled ? `enabled on ${CHANNEL_LABEL[channel ?? "web"]}` : "disabled"}` }
+    return { success: `${item.title} ${enabled ? "enabled" : "disabled"}` }
 }
 
 /** Conditional flows predate the cards -- enabled lives in automation_settings, not automations.enabled. */
 export async function getConditionsBasedState(): Promise<{ enabled: boolean; channel: AutomationChannel }> {
-    await requireUser()
+    await requireOwner()
     const supabase = adminClient()
     const [{ data: row }, { data: settings }] = await Promise.all([
         supabase.from("automations").select("channel").eq("key", "conditions_based").maybeSingle(),
@@ -149,95 +144,10 @@ export async function getConditionsBasedState(): Promise<{ enabled: boolean; cha
     return { enabled: !!settings?.conditional_enabled, channel: channelOf(row?.channel) }
 }
 
-/** Shared check before a card is saved as enabled on a channel. */
-async function channelProblem(key: string, enabled: boolean, channel: AutomationChannel | undefined): Promise<string | null> {
-    if (!channel) return null
-    if (!supportsChannel(key, channel)) return `${getCatalogItem(key)?.title ?? key} can\u2019t run on ${CHANNEL_LABEL[channel]}`
-    if (enabled && channel === "meta" && !(await metaConnectionSaved())) return "Connect the Meta API first (Meta API connection on the automation page)"
-    return null
-}
-
-// ─── Meta API connection ──────────────────────────────────────────────────────
-
-const META_KEY = "meta_api"
-
-async function metaConnectionSaved(): Promise<boolean> {
-    const { data } = await adminClient().from("automations").select("config").eq("key", META_KEY).maybeSingle()
-    const c = withMetaApiDefaults(data?.config)
-    return !!c.phone_number_id && !!c.access_token
-}
-
-/** The saved Cloud API connection; the access token is only hinted, never sent back in full. */
-export async function getMetaApiSettings(): Promise<MetaApiSettings> {
-    await requireUser()
-    const { data } = await adminClient().from("automations").select("config").eq("key", META_KEY).maybeSingle()
-    const c = withMetaApiDefaults(data?.config)
-    return {
-        phone_number_id: c.phone_number_id,
-        verify_token: c.verify_token,
-        graph_version: c.graph_version,
-        access_token: "",
-        access_token_hint: c.access_token ? `\u2026${c.access_token.slice(-6)}` : "",
-        app_secret: "",
-        app_secret_set: !!c.app_secret,
-    }
-}
-
-/** Saves the connection. Empty token / secret fields keep what is already stored. */
-export async function saveMetaApiSettings(input: MetaApiSettings): Promise<{ success?: string; error?: string }> {
-    // credentials, branding and rate limits belong to the workspace's admins and owner, not to every member
-    await requireWorkspace("admin")
-    await requireUser()
-    const supabase = adminClient()
-    const { data } = await supabase.from("automations").select("config").eq("key", META_KEY).maybeSingle()
-    const prev = withMetaApiDefaults(data?.config)
-    const version = String(input.graph_version ?? "").trim()
-    const next = {
-        phone_number_id: String(input.phone_number_id ?? "").replace(/\D/g, ""),
-        access_token: String(input.access_token ?? "").trim() || prev.access_token,
-        verify_token: String(input.verify_token ?? "").trim(),
-        app_secret: input.clear_app_secret ? "" : String(input.app_secret ?? "").trim() || prev.app_secret,
-        graph_version: /^v\d+\.\d+$/.test(version) ? version : prev.graph_version || "v22.0",
-    }
-    if (!next.phone_number_id) return { error: "Phone number id is required" }
-    if (!next.access_token) return { error: "Access token is required" }
-    if (!next.verify_token) return { error: "Verify token is required (any secret word; paste the same one in the Meta webhook settings)" }
-    const { error } = await supabase.from("automations").upsert({ key: META_KEY, platform: "whatsapp", enabled: false, channel: "meta", config: next })
-    if (error) return { error: error.message }
-    revalidatePath(PAGE)
-    return { success: "Meta API connection saved" }
-}
-
-/** Asks the worker to read the phone number from the Graph API with the given (unsaved) details. */
-export async function testMetaApi(input?: MetaApiSettings): Promise<MetaApiTestResult> {
-    await requireUser()
-    let config: Record<string, string> | undefined
-    if (input) {
-        const { data } = await adminClient().from("automations").select("config").eq("key", META_KEY).maybeSingle()
-        const prev = withMetaApiDefaults(data?.config)
-        config = {
-            phone_number_id: String(input.phone_number_id ?? "").replace(/\D/g, ""),
-            access_token: String(input.access_token ?? "").trim() || prev.access_token,
-            graph_version: String(input.graph_version ?? "").trim() || prev.graph_version,
-        }
-    }
-    try {
-        return await callWorker<MetaApiTestResult>("/automations/meta/test", { method: "POST", body: JSON.stringify({ config }) })
-    } catch (e) {
-        return { ok: false, error: e instanceof Error ? e.message : "Test failed" }
-    }
-}
-
-/** Where Meta must send webhooks: the worker public URL + /v1/meta/webhook. */
-export async function getMetaWebhookUrl(): Promise<string> {
-    await requireUser()
-    return `${workerUrl()}/v1/meta/webhook`
-}
-
 // ─── Prompt based automation ──────────────────────────────────────────────────
 
 export async function getPromptAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: PromptAutomationConfig; updated_at: string | null }> {
-    await requireUser()
+    await requireOwner()
     const { data } = await adminClient()
         .from("automations")
         .select("enabled, channel, config, updated_at")
@@ -254,11 +164,9 @@ export async function savePromptAutomation(
     enabled: boolean,
     channel?: AutomationChannel
 ): Promise<{ success?: string; error?: string }> {
-    await requireUser()
+    await requireOwner()
     const c = withPromptDefaults(config)
     if (enabled && !c.system_prompt.trim()) return { error: "Add a business prompt before enabling the automation" }
-    const channelIssue = await channelProblem("prompt_based", enabled, channel)
-    if (channelIssue) return { error: channelIssue }
     if (c.system_prompt.length > 20_000 || c.knowledge_base.length > 50_000) return { error: "Prompt or knowledge base is too long" }
 
     const clean: PromptAutomationConfig = {
@@ -289,7 +197,7 @@ export async function previewPromptAutomation(
     conversation: PreviewTurn[],
     testNumber?: string
 ): Promise<PreviewResult | { error: string }> {
-    await requireUser()
+    await requireOwner()
     try {
         return await callWorker<PreviewResult>("/automations/prompt-based/preview", {
             method: "POST",
@@ -301,7 +209,7 @@ export async function previewPromptAutomation(
 }
 
 export async function getWorkerStatus(): Promise<WorkerStatus> {
-    await requireUser()
+    await requireOwner()
     try {
         return await callWorker<WorkerStatus>("/automations/status")
     } catch (e) {
@@ -319,7 +227,7 @@ export type RecentReply = {
 }
 
 export async function getRecentReplies(limit = 8, types: string[] = ["ai", "fallback", "handover"]): Promise<RecentReply[]> {
-    await requireUser()
+    await requireOwner()
     const { data } = await adminClient()
         .from("auto_reply_log")
         .select("id, contact_identifier, reply_type, trigger_text, reply_text, created_at")
@@ -333,7 +241,7 @@ export async function getRecentReplies(limit = 8, types: string[] = ["ai", "fall
 // ─── FAQ ──────────────────────────────────────────────────────────────────────
 
 export async function getFaqAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: FaqConfig }> {
-    await requireUser()
+    await requireOwner()
     const { data } = await adminClient()
         .from("automations")
         .select("enabled, channel, config")
@@ -364,11 +272,9 @@ function validateTree(nodes: FaqNode[], depth: number, path: string): string | n
 }
 
 export async function saveFaqAutomation(config: FaqConfig, enabled: boolean, channel?: AutomationChannel): Promise<{ success?: string; error?: string }> {
-    await requireUser()
+    await requireOwner()
     const c = withFaqDefaults(config)
     if (enabled && c.questions.length === 0) return { error: "Add at least one question before enabling FAQ" }
-    const channelIssue = await channelProblem("faq", enabled, channel)
-    if (channelIssue) return { error: channelIssue }
     const problem = validateTree(c.questions, 1, "Main menu")
     if (problem) return { error: problem }
     if (c.trigger === "keywords" && cleanList(c.trigger_keywords).length === 0) return { error: "Add at least one trigger keyword" }
@@ -396,7 +302,7 @@ export async function previewFaq(
     input: FaqInput,
     testNumber?: string
 ): Promise<FaqPreviewResult | { error: string }> {
-    await requireUser()
+    await requireOwner()
     try {
         return await callWorker<FaqPreviewResult>("/automations/faq/preview", {
             method: "POST",
@@ -412,7 +318,7 @@ export type UnansweredQuestion = { question: string; count: number; lastAskedAt:
 /** What people asked that the FAQ menu couldn't match, grouped by exact wording — already
  *  logged by every "no_match" event, just never surfaced before. */
 export async function getUnansweredFaqQuestions(limit = 10): Promise<UnansweredQuestion[]> {
-    await requireUser()
+    await requireOwner()
     const { data } = await adminClient()
         .from("auto_reply_log")
         .select("trigger_text, created_at")
@@ -444,8 +350,6 @@ async function readAutomation(key: string): Promise<{ enabled: boolean; channel:
 }
 
 async function writeAutomation(key: string, config: unknown, enabled: boolean, label: string, channel?: AutomationChannel): Promise<{ success?: string; error?: string }> {
-    const problem = await channelProblem(key, enabled, channel)
-    if (problem) return { error: problem }
     const { error } = await adminClient().from("automations").upsert({ key, platform: "whatsapp", enabled, config, ...(channel ? { channel } : {}) })
     if (error) return { error: error.message }
     revalidatePath(PAGE)
@@ -464,13 +368,13 @@ const workerAction = async <T>(path: string, init?: RequestInit): Promise<T | { 
 // ─── Invite Tracker ───────────────────────────────────────────────────────────
 
 export async function getInviteTracker(): Promise<{ enabled: boolean; config: InviteTrackerConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("invite_tracker")
     return { enabled: row.enabled, config: withInviteDefaults(row.config) }
 }
 
 export async function saveInviteTracker(config: InviteTrackerConfig, enabled: boolean) {
-    await requireUser()
+    await requireOwner()
     const c = withInviteDefaults(config)
     const lb = c.leaderboard_command.trim().toLowerCase()
     const mine = c.my_invites_command.trim().toLowerCase()
@@ -489,24 +393,24 @@ export async function saveInviteTracker(config: InviteTrackerConfig, enabled: bo
 }
 
 export async function previewInviteMessages(config: InviteTrackerConfig) {
-    await requireUser()
+    await requireOwner()
     return workerAction<InvitePreview>("/automations/invite-tracker/preview", { method: "POST", body: JSON.stringify({ config }) })
 }
 
 export async function getInviteLeaderboards() {
-    await requireUser()
+    await requireOwner()
     return workerAction<{ groups: GroupLeaderboard[] }>("/automations/invite-tracker/leaderboard")
 }
 
 export async function resetInviteGroup(groupId: string) {
-    await requireUser()
+    await requireOwner()
     return workerAction<{ success: boolean }>("/automations/invite-tracker/reset", { method: "POST", body: JSON.stringify({ group_id: groupId }) })
 }
 
 // ─── Scheduled actions ────────────────────────────────────────────────────────
 
 export async function getScheduledActions(): Promise<{ enabled: boolean; config: ScheduledActionsConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("scheduled_actions")
     return { enabled: row.enabled, config: withScheduledDefaults(row.config) }
 }
@@ -527,7 +431,7 @@ function validateScheduled(c: ScheduledActionsConfig): string | null {
 }
 
 export async function saveScheduledActions(config: ScheduledActionsConfig, enabled: boolean) {
-    await requireUser()
+    await requireOwner()
     const c = withScheduledDefaults(config)
     const problem = validateScheduled(c)
     if (problem) return { error: problem }
@@ -539,13 +443,13 @@ export async function saveScheduledActions(config: ScheduledActionsConfig, enabl
 }
 
 export async function previewScheduledActions(config: ScheduledActionsConfig) {
-    await requireUser()
+    await requireOwner()
     return workerAction<ScheduledPreview>("/automations/scheduled-actions/preview", { method: "POST", body: JSON.stringify({ config }) })
 }
 
 /** Really sends the item on WhatsApp right now (uses the unsaved form version of it). */
 export async function sendScheduledNow(config: ScheduledActionsConfig, itemId: string) {
-    await requireUser()
+    await requireOwner()
     return workerAction<SendNowResult>("/automations/scheduled-actions/send-now", {
         method: "POST",
         body: JSON.stringify({ config, item_id: itemId }),
@@ -555,20 +459,20 @@ export async function sendScheduledNow(config: ScheduledActionsConfig, itemId: s
 // ─── WhatsApp groups (for pickers) ────────────────────────────────────────────
 
 export async function listWhatsAppGroups(): Promise<{ groups: Array<{ id: string; name: string }> } | { error: string }> {
-    await requireUser()
+    await requireOwner()
     return workerAction<{ groups: Array<{ id: string; name: string }> }>("/groups")
 }
 
 // ─── Giveaway ─────────────────────────────────────────────────────────────────
 
 export async function getGiveaways(): Promise<{ enabled: boolean; config: GiveawayConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("giveaway")
     return { enabled: row.enabled, config: withGiveawayDefaults(row.config) }
 }
 
 export async function saveGiveaways(config: GiveawayConfig, enabled: boolean) {
-    await requireUser()
+    await requireOwner()
     const c = withGiveawayDefaults(config)
     if (c.items.length > MAX_GIVEAWAYS) return { error: `Max ${MAX_GIVEAWAYS} giveaways` }
     for (const [i, g] of c.items.entries()) {
@@ -586,25 +490,25 @@ export async function saveGiveaways(config: GiveawayConfig, enabled: boolean) {
 }
 
 export async function previewGiveaways(config: GiveawayConfig) {
-    await requireUser()
+    await requireOwner()
     return workerAction<{ items: GiveawayPreview[] }>("/automations/giveaway/preview", { method: "POST", body: JSON.stringify({ config }) })
 }
 
 /** Draws winners right now and announces them on WhatsApp. */
 export async function endGiveawayNow(config: GiveawayConfig, id: string) {
-    await requireUser()
+    await requireOwner()
     return workerAction<{ winners?: Array<{ id: string }> }>("/automations/giveaway/end-now", { method: "POST", body: JSON.stringify({ config, id }) })
 }
 
 export async function rerollGiveaway(config: GiveawayConfig, id: string) {
-    await requireUser()
+    await requireOwner()
     return workerAction<{ id: string; name?: string }>("/automations/giveaway/reroll", { method: "POST", body: JSON.stringify({ config, id }) })
 }
 
 // ─── Quiz, Poll & Daily Challenge ─────────────────────────────────────────────
 
 export async function getEngagement(): Promise<{ enabled: boolean; channel: AutomationChannel; config: EngagementConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("quiz_poll_challenge")
     return { enabled: row.enabled, channel: row.channel, config: withEngagementDefaults(row.config) }
 }
@@ -613,7 +517,6 @@ function validateEngagement(c: EngagementConfig, channel: AutomationChannel): st
     if (c.items.length > MAX_ACTIVITIES) return `Max ${MAX_ACTIVITIES} activities`
     for (const [i, a] of c.items.entries()) {
         const name = a.name.trim() || `Activity ${i + 1}`
-        // on Meta there are no groups: posts go to every contact in the 24h window
         if (channel === "web" && !a.groups.length) return `"${name}": pick at least one group`
         if (!/^\d{1,2}:\d{2}$/.test(a.schedule.time)) return `"${name}": pick a time`
         if (a.schedule.repeat === "once" && !/^\d{4}-\d{2}-\d{2}$/.test(a.schedule.date)) return `"${name}": pick a date`
@@ -639,7 +542,7 @@ function validateEngagement(c: EngagementConfig, channel: AutomationChannel): st
 }
 
 export async function saveEngagement(config: EngagementConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withEngagementDefaults(config)
     const problem = validateEngagement(c, channel ?? (await readAutomation("quiz_poll_challenge")).channel)
     if (problem) return { error: problem }
@@ -661,26 +564,26 @@ export async function saveEngagement(config: EngagementConfig, enabled: boolean,
 }
 
 export async function previewEngagement(config: EngagementConfig, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     return workerAction<EngagementPreview>("/automations/engagement/preview", { method: "POST", body: JSON.stringify({ config, channel }) })
 }
 
-/** Posts the activity right now: in its groups (web) or to every recent contact (Meta). Real messages. */
+/** Posts the activity right now in its groups. Real messages. */
 export async function postActivityNow(config: EngagementConfig, id: string, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     return workerAction<{ posted: number }>("/automations/engagement/post-now", { method: "POST", body: JSON.stringify({ config, id, channel }) })
 }
 
 // ─── Hate speech & violence prevention ────────────────────────────────────────
 
 export async function getModeration(): Promise<{ enabled: boolean; config: ModerationConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("hate_speech_prevention")
     return { enabled: row.enabled, config: withModerationDefaults(row.config) }
 }
 
 export async function saveModeration(config: ModerationConfig, enabled: boolean) {
-    await requireUser()
+    await requireOwner()
     const c = withModerationDefaults(config)
     const words = Array.from(new Set(c.words.map(w => w.trim().toLowerCase()).filter(Boolean)))
     if (words.length > MAX_WORDS) return { error: `Max ${MAX_WORDS} blocked words` }
@@ -700,19 +603,19 @@ export async function saveModeration(config: ModerationConfig, enabled: boolean)
 
 /** Checks a sample message against the unsaved config on the worker. Nothing is deleted. */
 export async function testModeration(config: ModerationConfig, text: string) {
-    await requireUser()
+    await requireOwner()
     return workerAction<ModerationTestResult>("/automations/moderation/test", { method: "POST", body: JSON.stringify({ config, text }) })
 }
 
 export async function getModerationStatus(config: ModerationConfig) {
-    await requireUser()
+    await requireOwner()
     return workerAction<ModerationStatus>("/automations/moderation/status", { method: "POST", body: JSON.stringify({ config }) })
 }
 
 // ─── Automod in groups ────────────────────────────────────────────────────────
 
 export async function getAutomod(): Promise<{ enabled: boolean; config: AutomodConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("automod")
     return { enabled: row.enabled, config: withAutomodDefaults(row.config) }
 }
@@ -720,7 +623,7 @@ export async function getAutomod(): Promise<{ enabled: boolean; config: AutomodC
 const clampInt = (v: unknown, d: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(v) || d)))
 
 export async function saveAutomod(config: AutomodConfig, enabled: boolean) {
-    await requireUser()
+    await requireOwner()
     const c = withAutomodDefaults(config)
     const r = c.rules
     const anyOn = Object.entries(r).some(([k, v]) => v.enabled && (k !== "media" || r.media.types.length > 0))
@@ -752,19 +655,19 @@ export async function saveAutomod(config: AutomodConfig, enabled: boolean) {
 
 /** Checks a sample message against the unsaved config on the worker. Nothing is deleted. */
 export async function testAutomod(config: AutomodConfig, input: AutomodTestInput) {
-    await requireUser()
+    await requireOwner()
     return workerAction<AutomodTestResult>("/automations/automod/test", { method: "POST", body: JSON.stringify({ config, ...input }) })
 }
 
 export async function getAutomodStatus(config: AutomodConfig) {
-    await requireUser()
+    await requireOwner()
     return workerAction<AutomodStatus>("/automations/automod/status", { method: "POST", body: JSON.stringify({ config }) })
 }
 
 // ─── Command based ────────────────────────────────────────────────────────────
 
 export async function getCommands(): Promise<{ enabled: boolean; channel: AutomationChannel; config: CommandsConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("command_based")
     return { enabled: row.enabled, channel: row.channel, config: withCommandsDefaults(row.config) }
 }
@@ -808,7 +711,7 @@ function validateCommands(c: CommandsConfig): string | null {
 }
 
 export async function saveCommands(config: CommandsConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withCommandsDefaults(config)
     const problem = validateCommands(c)
     if (problem) return { error: problem }
@@ -826,7 +729,7 @@ export async function saveCommands(config: CommandsConfig, enabled: boolean, cha
 
 /** One chat step on the worker with the unsaved config. Nothing is sent, saved or posted. */
 export async function previewCommands(config: CommandsConfig, session: CommandSession | null, text: string, opts: { asAdmin: boolean; inGroup: boolean }) {
-    await requireUser()
+    await requireOwner()
     return workerAction<CommandPreview>("/automations/commands/preview", {
         method: "POST",
         body: JSON.stringify({ config, session, text, as_admin: opts.asAdmin, in_group: opts.inGroup }),
@@ -834,20 +737,20 @@ export async function previewCommands(config: CommandsConfig, session: CommandSe
 }
 
 export async function getSubmissions() {
-    await requireUser()
+    await requireOwner()
     return workerAction<{ submissions: Submission[] }>("/automations/commands/submissions")
 }
 
 // ─── Lead capture ─────────────────────────────────────────────────────────────
 
 export async function getLeadCaptureAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: LeadCaptureConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("lead_capture")
     return { enabled: row.enabled, channel: row.channel, config: withLeadCaptureDefaults(row.config) }
 }
 
 export async function saveLeadCaptureAutomation(config: LeadCaptureConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withLeadCaptureDefaults(config)
     if (c.trigger === "keywords" && cleanList(c.trigger_keywords).length === 0) return { error: "Add at least one trigger keyword, or switch to \"every message\"" }
     if (c.followup.enabled && !c.followup.message.trim()) return { error: "Add a follow-up message, or turn follow-up off" }
@@ -861,7 +764,7 @@ export async function saveLeadCaptureAutomation(config: LeadCaptureConfig, enabl
 
 /** Captured leads, newest first. Read directly — this is data, not automation logic. */
 export async function getLeads(limit = 50): Promise<WaLead[]> {
-    await requireUser()
+    await requireOwner()
     const { data } = await adminClient()
         .from("wa_leads")
         .select("*")
@@ -871,7 +774,7 @@ export async function getLeads(limit = 50): Promise<WaLead[]> {
 }
 
 export async function setLeadStatus(id: string, status: WaLead["status"]): Promise<{ success?: string; error?: string }> {
-    await requireUser()
+    await requireOwner()
     const { error } = await adminClient().from("wa_leads").update({ status }).eq("id", id)
     if (error) return { error: error.message }
     revalidatePath(`${PAGE}/lead_capture`)
@@ -881,20 +784,20 @@ export async function setLeadStatus(id: string, status: WaLead["status"]): Promi
 // ─── Sentiment & intent tagging ─────────────────────────────────────────────────
 
 export async function getConversationTagsAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: ConversationTagsConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("conversation_tags")
     return { enabled: row.enabled, channel: row.channel, config: withConversationTagsDefaults(row.config) }
 }
 
 export async function saveConversationTagsAutomation(config: ConversationTagsConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withConversationTagsDefaults(config)
     return writeAutomation("conversation_tags", { ...c, excluded_numbers: cleanList(c.excluded_numbers) }, enabled, "Sentiment & intent tagging", channel)
 }
 
 /** Tagged conversations, newest first. Read directly — this is data, not automation logic. */
 export async function getConversationTags(limit = 50): Promise<ConversationTag[]> {
-    await requireUser()
+    await requireOwner()
     const { data } = await adminClient()
         .from("wa_conversation_tags")
         .select("*")
@@ -906,13 +809,13 @@ export async function getConversationTags(limit = 50): Promise<ConversationTag[]
 // ─── Business hours ──────────────────────────────────────────────────────────────
 
 export async function getBusinessHoursAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: BusinessHoursConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("business_hours")
     return { enabled: row.enabled, channel: row.channel, config: withBusinessHoursDefaults(row.config) }
 }
 
 export async function saveBusinessHoursAutomation(config: BusinessHoursConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withBusinessHoursDefaults(config)
     if (!c.away_message.trim()) return { error: "Add an away message" }
     return writeAutomation("business_hours", { ...c, excluded_numbers: cleanList(c.excluded_numbers) }, enabled, "Business hours", channel)
@@ -921,13 +824,13 @@ export async function saveBusinessHoursAutomation(config: BusinessHoursConfig, e
 // ─── Booking requests ────────────────────────────────────────────────────────────
 
 export async function getBookingRequestsAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: BookingRequestsConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("booking_requests")
     return { enabled: row.enabled, channel: row.channel, config: withBookingRequestsDefaults(row.config) }
 }
 
 export async function saveBookingRequestsAutomation(config: BookingRequestsConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withBookingRequestsDefaults(config)
     if (c.trigger === "keywords" && cleanList(c.trigger_keywords).length === 0) return { error: "Add at least one trigger keyword, or switch to \"every message\"" }
     if (!c.ask_date_message.trim() || !c.ask_time_message.trim() || !c.confirmation_message.trim()) return { error: "All three messages are required" }
@@ -936,7 +839,7 @@ export async function saveBookingRequestsAutomation(config: BookingRequestsConfi
 
 /** Captured booking requests, newest first. Read directly — this is data, not automation logic. */
 export async function getBookingRequests(limit = 50): Promise<WaBookingRequest[]> {
-    await requireUser()
+    await requireOwner()
     const { data } = await adminClient()
         .from("wa_booking_requests")
         .select("*")
@@ -946,7 +849,7 @@ export async function getBookingRequests(limit = 50): Promise<WaBookingRequest[]
 }
 
 export async function setBookingRequestStatus(id: string, status: WaBookingRequest["status"]): Promise<{ success?: string; error?: string }> {
-    await requireUser()
+    await requireOwner()
     const { error } = await adminClient().from("wa_booking_requests").update({ status }).eq("id", id)
     if (error) return { error: error.message }
     revalidatePath(`${PAGE}/booking_requests`)
@@ -956,13 +859,13 @@ export async function setBookingRequestStatus(id: string, status: WaBookingReque
 // ─── Support tickets ─────────────────────────────────────────────────────────────
 
 export async function getSupportTicketsAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: SupportTicketsConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("support_tickets")
     return { enabled: row.enabled, channel: row.channel, config: withSupportTicketsDefaults(row.config) }
 }
 
 export async function saveSupportTicketsAutomation(config: SupportTicketsConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withSupportTicketsDefaults(config)
     if (c.trigger === "keywords" && cleanList(c.trigger_keywords).length === 0) return { error: "Add at least one trigger keyword, or switch to \"every message\"" }
     if (!c.ask_details_message.trim() || !c.confirmation_message.trim()) return { error: "Both messages are required" }
@@ -971,7 +874,7 @@ export async function saveSupportTicketsAutomation(config: SupportTicketsConfig,
 
 /** Open tickets, newest first. Read directly — this is data, not automation logic. */
 export async function getSupportTickets(limit = 50): Promise<WaSupportTicket[]> {
-    await requireUser()
+    await requireOwner()
     const { data } = await adminClient()
         .from("wa_support_tickets")
         .select("*")
@@ -981,7 +884,7 @@ export async function getSupportTickets(limit = 50): Promise<WaSupportTicket[]> 
 }
 
 export async function setSupportTicketStatus(id: string, status: WaSupportTicket["status"]): Promise<{ success?: string; error?: string }> {
-    await requireUser()
+    await requireOwner()
     const { error } = await adminClient().from("wa_support_tickets").update({ status }).eq("id", id)
     if (error) return { error: error.message }
     revalidatePath(`${PAGE}/support_tickets`)
@@ -991,13 +894,13 @@ export async function setSupportTicketStatus(id: string, status: WaSupportTicket
 // ─── Feedback requests ───────────────────────────────────────────────────────────
 
 export async function getFeedbackRequestsAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: FeedbackRequestsConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("feedback_requests")
     return { enabled: row.enabled, channel: row.channel, config: withFeedbackRequestsDefaults(row.config) }
 }
 
 export async function saveFeedbackRequestsAutomation(config: FeedbackRequestsConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withFeedbackRequestsDefaults(config)
     if (!c.question_message.trim() || !c.thank_you_message.trim()) return { error: "Both messages are required" }
     return writeAutomation("feedback_requests", {
@@ -1009,7 +912,7 @@ export async function saveFeedbackRequestsAutomation(config: FeedbackRequestsCon
 
 /** Feedback responses, newest first. Read directly — this is data, not automation logic. */
 export async function getFeedbackRequests(limit = 50): Promise<WaFeedbackRequest[]> {
-    await requireUser()
+    await requireOwner()
     const { data } = await adminClient()
         .from("wa_feedback_requests")
         .select("*")
@@ -1021,13 +924,13 @@ export async function getFeedbackRequests(limit = 50): Promise<WaFeedbackRequest
 // ─── Group welcome ───────────────────────────────────────────────────────────────
 
 export async function getGroupWelcome(): Promise<{ enabled: boolean; config: GroupWelcomeConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("group_welcome")
     return { enabled: row.enabled, config: withGroupWelcomeDefaults(row.config) }
 }
 
 export async function saveGroupWelcome(config: GroupWelcomeConfig, enabled: boolean) {
-    await requireUser()
+    await requireOwner()
     const c = withGroupWelcomeDefaults(config)
     if (!c.welcome_message.trim()) return { error: "Add a welcome message" }
     return writeAutomation("group_welcome", { ...c, excluded_numbers: cleanList(c.excluded_numbers) }, enabled, "Group welcome")
@@ -1036,13 +939,13 @@ export async function saveGroupWelcome(config: GroupWelcomeConfig, enabled: bool
 // ─── Drip campaigns ───────────────────────────────────────────────────────────────
 
 export async function getDripCampaignsAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: DripCampaignsConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("drip_campaigns")
     return { enabled: row.enabled, channel: row.channel, config: withDripCampaignsDefaults(row.config) }
 }
 
 export async function saveDripCampaignsAutomation(config: DripCampaignsConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withDripCampaignsDefaults(config)
     if (c.steps.length === 0) return { error: "Add at least one step to the sequence" }
     if (c.steps.some(s => !s.message.trim())) return { error: "Every step needs a message" }
@@ -1057,7 +960,7 @@ export async function saveDripCampaignsAutomation(config: DripCampaignsConfig, e
 
 /** Active/completed enrollments, most recently enrolled first. Read directly — this is data, not automation logic. */
 export async function getDripEnrollments(limit = 50): Promise<WaDripEnrollment[]> {
-    await requireUser()
+    await requireOwner()
     const { data } = await adminClient()
         .from("wa_drip_enrollments")
         .select("*")
@@ -1067,7 +970,7 @@ export async function getDripEnrollments(limit = 50): Promise<WaDripEnrollment[]
 }
 
 export async function stopDripEnrollment(id: string): Promise<{ success?: string; error?: string }> {
-    await requireUser()
+    await requireOwner()
     const { error } = await adminClient().from("wa_drip_enrollments").update({ status: "stopped" }).eq("id", id)
     if (error) return { error: error.message }
     revalidatePath(`${PAGE}/drip_campaigns`)
@@ -1082,7 +985,7 @@ export type BuilderUsage = { input_tokens: number; output_tokens: number; cost_u
 
 /** Asks the worker's AI builder for a flow (or an edit of `current`). Nothing is saved. */
 export async function askFlowBuilder(prompt: string, current?: Omit<BuilderProposal, "summary">): Promise<{ proposal: BuilderProposal; usage: BuilderUsage } | { error: string }> {
-    await requireUser()
+    await requireOwner()
     const res = await workerAction<{ proposal: BuilderProposal; usage: BuilderUsage }>("/automations/ai-builder/generate", {
         method: "POST",
         body: JSON.stringify({ prompt, current }),
@@ -1092,7 +995,7 @@ export async function askFlowBuilder(prompt: string, current?: Omit<BuilderPropo
 
 /** Saves an accepted proposal as a new WhatsApp flow. */
 export async function createFlowFromProposal(p: BuilderProposal): Promise<{ success?: string; error?: string; id?: string }> {
-    await requireUser()
+    await requireOwner()
     const { data, error } = await adminClient()
         .from("conditional_flows")
         .insert({ platform: "whatsapp", name: p.name, description: p.summary, trigger_keywords: p.trigger_keywords, steps: p.steps, is_active: true })
@@ -1105,7 +1008,7 @@ export async function createFlowFromProposal(p: BuilderProposal): Promise<{ succ
 
 /** Replaces an existing flow's name, triggers and steps with an accepted proposal. */
 export async function applyProposalToFlow(flowId: string, p: BuilderProposal): Promise<{ success?: string; error?: string }> {
-    await requireUser()
+    await requireOwner()
     const { error } = await adminClient()
         .from("conditional_flows")
         .update({ name: p.name, description: p.summary, trigger_keywords: p.trigger_keywords, steps: p.steps, updated_at: new Date().toISOString() })
@@ -1118,13 +1021,13 @@ export async function applyProposalToFlow(flowId: string, p: BuilderProposal): P
 // ─── Auto translation ─────────────────────────────────────────────────────────────
 
 export async function getAutoTranslationAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: AutoTranslationConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("auto_translation")
     return { enabled: row.enabled, channel: row.channel, config: withAutoTranslationDefaults(row.config) }
 }
 
 export async function saveAutoTranslationAutomation(config: AutoTranslationConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withAutoTranslationDefaults(config)
     if (!c.target_language.trim()) return { error: "Set a target language" }
     return writeAutomation("auto_translation", { ...c, excluded_numbers: cleanList(c.excluded_numbers) }, enabled, "Auto translation", channel)
@@ -1133,13 +1036,13 @@ export async function saveAutoTranslationAutomation(config: AutoTranslationConfi
 // ─── Re-engagement ────────────────────────────────────────────────────────────────
 
 export async function getReEngagementAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: ReEngagementConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("re_engagement")
     return { enabled: row.enabled, channel: row.channel, config: withReEngagementDefaults(row.config) }
 }
 
 export async function saveReEngagementAutomation(config: ReEngagementConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withReEngagementDefaults(config)
     if (!c.message.trim()) return { error: "Add a check-in message" }
     return writeAutomation("re_engagement", {
@@ -1153,13 +1056,13 @@ export async function saveReEngagementAutomation(config: ReEngagementConfig, ena
 // ─── Weekly digest ────────────────────────────────────────────────────────────────
 
 export async function getWeeklyDigestAutomation(): Promise<{ enabled: boolean; channel: AutomationChannel; config: WeeklyDigestConfig }> {
-    await requireUser()
+    await requireOwner()
     const row = await readAutomation("weekly_digest")
     return { enabled: row.enabled, channel: row.channel, config: withWeeklyDigestDefaults(row.config) }
 }
 
 export async function saveWeeklyDigestAutomation(config: WeeklyDigestConfig, enabled: boolean, channel?: AutomationChannel) {
-    await requireUser()
+    await requireOwner()
     const c = withWeeklyDigestDefaults(config)
     if (!c.recipient.replace(/\D/g, "")) return { error: "Add a recipient WhatsApp number" }
     if (!Object.values(c.sections).some(Boolean)) return { error: "Include at least one section" }

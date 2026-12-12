@@ -6,12 +6,12 @@ import {
     getCooldownAndBreakSettings,
     getWhatsappLogs
 } from "../../supabase";
-import { getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry, perWorkspace } from "../../config";
+import { getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { formatPhoneNumber } from "./templateUtils";
-import { sendMessageFailureEmail } from "./emailHelpers";
 
-// The timestamp until which task2 should be paused, per workspace
-const pause = perWorkspace(() => ({ until: null as Date | null }));
+// The timestamp until which task2 should be paused
+const current = { until: null as Date | null };
+const pause = () => current;
 
 /**
  * Task 2 - Processes inbox messages based on execution_time
@@ -131,7 +131,6 @@ export const task2 = async (): Promise<void> => {
             }
 
             // Send failure notification to api_logs groups
-            let notificationSent = false;
             const logs = await getWhatsappLogs();
             if (logs?.api_logs) {
                 const logGroupIds = logs.api_logs.split(',').map(id => id.trim()).filter(id => id);
@@ -143,22 +142,12 @@ export const task2 = async (): Promise<void> => {
                             `❌ Failed to send API message to: ${message.to_number}\nError: ${error instanceof Error ? error.message : String(error)}`,
                             { sendSeen: false }
                         );
-                        notificationSent = true;
                     } catch (notifyError) {
                         log.error(`Failed to send notification to ${logGroupId}`);
                     }
                 }
             }
 
-            // If WhatsApp notification failed, send email as fallback
-            if (!notificationSent) {
-                await sendMessageFailureEmail({
-                    type: 'api',
-                    recipient: message.to_number,
-                    error: error instanceof Error ? error.message : String(error),
-                    timestamp: new Date().toLocaleString()
-                });
-            }
         }
     };
 

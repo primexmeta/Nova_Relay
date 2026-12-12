@@ -12,7 +12,7 @@ import { moderationGroupStatus, testModeration } from "../../automations/moderat
 import { automodGroupStatus, testAutomod } from "../../automations/automod";
 import { listSubmissions, loadCommands, previewCommand } from "../../automations/commands";
 import { loadEngagement } from "../../automations/engagement";
-import { channelUnavailableMessage, getPhoneInfo, isMetaConfigValid, loadMetaConfig, normalizeMetaConfig, senderForChannel, isChannel } from "../../channels";
+import { channelUnavailableMessage, senderForChannel, isChannel } from "../../channels";
 
 // Worker side of the web ↔ worker automation interface (all under /v1/automations).
 // Config itself is saved by the dashboard into the `automations` table; these
@@ -25,14 +25,13 @@ const router = Router();
  * Whether the worker can actually run automations right now.
  */
 router.get("/status", authenticateJWT, async (_req: Request, res: Response) => {
-    const [prompt, faq, commands, engagement, meta] = await Promise.all([
-        loadPromptAutomation(), loadFaqAutomation(), loadCommands(), loadEngagement(), loadMetaConfig(true),
+    const [prompt, faq, commands, engagement] = await Promise.all([
+        loadPromptAutomation(), loadFaqAutomation(), loadCommands(), loadEngagement(),
     ]);
     const card = (a: { enabled: boolean; channel: string }) => ({ enabled: a.enabled, channel: a.channel });
     res.json({
         worker: "online",
         whatsapp_ready: getIsClientReady(),
-        meta_configured: isMetaConfigValid(meta),
         ai_configured: !!env.anthropicApiKey,
         model: env.anthropicModel,
         automations: { prompt_based: card(prompt), faq: card(faq), command_based: card(commands), quiz_poll_challenge: card(engagement) },
@@ -56,24 +55,6 @@ router.post("/ai-builder/generate", authenticateJWT, async (req: Request, res: R
         return;
     }
     res.json({ proposal: result.proposal, usage: { input_tokens: result.inputTokens, output_tokens: result.outputTokens, cost_usd: result.costUsd } });
-});
-
-/**
- * POST /automations/meta/test
- * Body: { config? } — checks the (unsaved) Meta connection by reading the phone number from the Graph API.
- */
-router.post("/meta/test", authenticateJWT, async (req: Request, res: Response) => {
-    const cfg = req.body?.config ? normalizeMetaConfig(req.body.config) : await loadMetaConfig(true);
-    if (!isMetaConfigValid(cfg)) {
-        res.status(400).json({ error: "Phone number id and access token are required" });
-        return;
-    }
-    try {
-        const info = await getPhoneInfo(cfg);
-        res.json({ ok: true, phone: info.display_phone_number ?? null, verified_name: info.verified_name ?? null, quality_rating: info.quality_rating ?? null });
-    } catch (error) {
-        res.status(400).json({ ok: false, error: error instanceof Error ? error.message : String(error) });
-    }
 });
 
 /**
@@ -222,7 +203,7 @@ router.post("/engagement/preview", authenticateJWT, async (req: Request, res: Re
 
 /**
  * POST /automations/engagement/post-now  Body: { config, id, channel? }
- * Really posts: in the activity's groups (web) or to every contact in the 24h window (Meta).
+ * Really posts in the activity's groups.
  */
 router.post("/engagement/post-now", authenticateJWT, async (req: Request, res: Response) => {
     const channel = isChannel(req.body?.channel) ? req.body.channel : (await loadEngagement()).channel;

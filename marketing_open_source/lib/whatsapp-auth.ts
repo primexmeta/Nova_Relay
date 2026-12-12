@@ -1,24 +1,20 @@
 /**
- * Worker authentication for the dashboard.
+ * API authentication for the dashboard.
  *
- * Every call to the worker carries a short-lived token naming the workspace, the person and their role (see
- * worker-token.ts). Nothing is cached across requests: a token is cheap to sign, and a cached one could outlive a
- * change of workspace or role.
+ * Every call from the dashboard to the app's own /v1 API carries a short-lived token naming the signed-in owner (see
+ * worker-token.ts). Nothing is cached across requests: a token is cheap to sign.
  */
 
-import { requireWorkspace } from "@/lib/workspace"
+import { requireOwner } from "@/lib/require-user"
 import { signWorkerToken } from "@/lib/worker-token"
 
-/** A token for the signed-in member acting on their active workspace, or null when the dashboard cannot sign one. */
+/** A token for the signed-in owner, or null when the dashboard cannot sign one. */
 export async function getAuthToken(): Promise<string | null> {
   try {
-    const { user, workspace } = await requireWorkspace()
-    return signWorkerToken(
-      { workspaceId: workspace.workspaceId, userId: user.id, role: workspace.role },
-      process.env.WORKER_JWT_SECRET ?? "",
-    )
+    const user = await requireOwner()
+    return signWorkerToken({ userId: user.id }, process.env.APP_SECRET ?? "")
   } catch (error) {
-    console.error("Worker authentication error:", error instanceof Error ? error.message : error)
+    console.error("API authentication error:", error instanceof Error ? error.message : error)
     return null
   }
 }
@@ -28,3 +24,6 @@ export const refreshAuthToken = getAuthToken
 
 /** Nothing to clear: tokens are not cached. */
 export function clearAuth() {}
+
+/** Base URL for server-side calls to the app's own /v1 API (same process, loopback). */
+export const internalApiUrl = () => `http://127.0.0.1:${process.env.PORT ?? 3000}`

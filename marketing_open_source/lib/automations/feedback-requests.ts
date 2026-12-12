@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/feedback-requests/config.ts.
+// Mirror of server/automations/feedback-requests/config.ts.
 
 export type FeedbackRequestsConfig = {
     after_hours: number

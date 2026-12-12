@@ -1,11 +1,10 @@
 // Cards shown on /whatsapp/automation. UI metadata only — the logic for each
-// automation lives in apps/worker. `key` matches automations.key in the DB.
+// automation lives in the worker (server/automations). `key` matches automations.key in the DB.
 
 export type AutomationStatus = "ready" | "coming_soon"
 export type AutomationTier = "free" | "pro"
-/** which WhatsApp connection runs a card: the QR-linked number (web) or the Meta Cloud API */
-export type AutomationChannel = "web" | "meta"
-export const CHANNEL_LABEL: Record<AutomationChannel, string> = { web: "WhatsApp Web", meta: "Meta API" }
+/** which WhatsApp connection runs a card: always the QR-linked number */
+export type AutomationChannel = "web"
 
 export type AutomationCatalogItem = {
     key: string
@@ -16,8 +15,6 @@ export type AutomationCatalogItem = {
     status: AutomationStatus
     /** shown on the coming-soon page so users know what to expect */
     features: string[]
-    /** channels this card can run on; group-only cards are web only */
-    channels: AutomationChannel[]
 }
 
 export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
@@ -29,7 +26,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "pro",
         status: "ready",
         features: ["Business prompt & knowledge base", "Tone, length, language", "Restricted topics & fallback", "Human handover", "Active hours", "Live preview"],
-        channels: ["web", "meta"],
     },
     {
         key: "conditions_based",
@@ -39,7 +35,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Keyword triggers per flow", "Multi-step flows", "Branching on each reply", "Any number of flows"],
-        channels: ["web", "meta"],
     },
     {
         key: "faq",
@@ -49,7 +44,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Tap-to-choose menu (poll)", "Follow-up questions tree", "Main menu / human / end options", "Live preview"],
-        channels: ["web", "meta"],
     },
     {
         key: "command_based",
@@ -59,7 +53,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Unlimited commands + aliases", "Reply, step flow, FAQ or AI", "Questions, conditions, save & alerts", "Submissions list + CSV", "Live preview"],
-        channels: ["web", "meta"],
     },
     {
         key: "automod",
@@ -69,7 +62,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Link blocking with allow-list", "Flood & repeated-message limits", "Forward / media / caps / emoji rules", "Per-rule action + strikes", "Admins & whitelist exempt", "Admin alerts"],
-        channels: ["web"],
     },
     {
         key: "hate_speech_prevention",
@@ -79,7 +71,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "pro",
         status: "ready",
         features: ["Blocked words list", "Smart matching (b@d, b.a.d)", "Delete / warn / strikes / remove", "Admin alerts", "Optional AI detection"],
-        channels: ["web"],
     },
     {
         key: "auto_translation",
@@ -89,7 +80,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "pro",
         status: "ready",
         features: ["Target language", "Groups and DMs", "Skip messages already in target language"],
-        channels: ["web", "meta"],
     },
     {
         key: "group_welcome",
@@ -99,7 +89,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Per-group or every group", "@mentions the new member", "Excluded numbers (e.g. staff/bots)"],
-        channels: ["web"],
     },
     {
         key: "invite_tracker",
@@ -109,7 +98,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Per-inviter counts", "!invites / !myinvites commands", "Thank-you & milestone messages", "Weekly leaderboard post"],
-        channels: ["web"],
     },
     {
         key: "giveaway",
@@ -119,7 +107,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Keyword entry with ✅ reaction", "Start/end time", "Fair random winners", "Invite requirement", "Reroll"],
-        channels: ["web"],
     },
     {
         key: "quiz_poll_challenge",
@@ -129,7 +116,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Daily challenge + streaks", "Quizzes with points", "Polls with results", "Leaderboard commands"],
-        channels: ["web", "meta"],
     },
     {
         key: "lead_capture",
@@ -139,7 +125,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "pro",
         status: "ready",
         features: ["Runs silently alongside any other automation", "Name, email, company, need", "Keyword or every-message trigger", "Business context for better extraction", "Leads list with status"],
-        channels: ["web", "meta"],
     },
     {
         key: "conversation_tags",
@@ -149,7 +134,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "pro",
         status: "ready",
         features: ["Runs silently alongside any other automation", "Sentiment: positive / neutral / negative", "Intent: sales / support / complaint / other", "Tagged conversations list"],
-        channels: ["web", "meta"],
     },
     {
         key: "business_hours",
@@ -159,7 +143,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Hours per day of the week, any timezone", "Custom away message with {{hours}}", "Cooldown so the same chat isn't spammed", "Blocks AI/FAQ/commands while closed"],
-        channels: ["web", "meta"],
     },
     {
         key: "booking_requests",
@@ -169,7 +152,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "pro",
         status: "ready",
         features: ["Keyword or every-message trigger", "Asks for date/time only if missing", "Confirmation message with {{date}}/{{time}}/{{name}}", "Booking list with status"],
-        channels: ["web", "meta"],
     },
     {
         key: "support_tickets",
@@ -179,7 +161,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "pro",
         status: "ready",
         features: ["Keyword or every-message trigger", "Asks for more detail if vague", "Short ticket reference (e.g. T-K3Q7F)", "Ticket list with status"],
-        channels: ["web", "meta"],
     },
     {
         key: "feedback_requests",
@@ -189,7 +170,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Fires automatically after a ticket resolves", "Configurable delay", "Reads back a 1–5 rating + comment", "Feedback list with average rating"],
-        channels: ["web", "meta"],
     },
     {
         key: "drip_campaigns",
@@ -199,7 +179,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "pro",
         status: "ready",
         features: ["Keyword or every-message trigger", "Any number of timed steps", "One-time enrollment, never re-enrolls", "Live enrollments list"],
-        channels: ["web", "meta"],
     },
     {
         key: "re_engagement",
@@ -209,7 +188,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "pro",
         status: "ready",
         features: ["Dormant-after-N-days detection", "One message per contact, then a cooldown", "Runs on its own, once a day", "Excluded numbers"],
-        channels: ["web", "meta"],
     },
     {
         key: "weekly_digest",
@@ -219,7 +197,6 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Leads, bookings, tickets, sentiment", "One recipient, weekly schedule", "Timezone aware", "Pick which sections to include"],
-        channels: ["web", "meta"],
     },
     {
         key: "scheduled_actions",
@@ -229,9 +206,7 @@ export const AUTOMATION_CATALOG: AutomationCatalogItem[] = [
         tier: "free",
         status: "ready",
         features: ["Once / daily / weekly / monthly", "Contacts and groups", "Timezone aware", "Send now to test"],
-        channels: ["web"],
     },
 ]
 
 export const getCatalogItem = (key: string) => AUTOMATION_CATALOG.find(a => a.key === key)
-export const supportsChannel = (key: string, channel: AutomationChannel) => !!getCatalogItem(key)?.channels.includes(channel)

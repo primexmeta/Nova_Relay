@@ -1,0 +1,70 @@
+/**
+ * The whole app in one Node process.
+ *
+ *   /v1/*, /mcp, /mcp/*, /health  -> the Express API (server/app.ts)
+ *   everything else               -> Next.js (the dashboard, /api routes, static files)
+ *
+ * After the server is listening it starts the background services: the Supabase check, the WhatsApp session, the
+ * campaign scheduler and the automation ticker (server/server.ts).
+ */
+import { createServer } from "node:http";
+import { parse } from "node:url";
+import dotenv from "dotenv";
+
+// .env.local wins over .env; neither overrides variables already set in the environment.
+dotenv.config({ path: ".env.local", quiet: true });
+dotenv.config({ path: ".env", quiet: true });
+
+const API_PREFIXES = ["/v1", "/mcp", "/health"];
+const isApiPath = (pathname: string) =>
+    API_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+const main = async () => {
+    const dev = process.env.NODE_ENV !== "production";
+    const port = Number(process.env.PORT ?? 3000);
+
+    // Imported after dotenv so server/config/src/env.ts sees the loaded values.
+    const { default: next } = await import("next");
+    const { default: api } = await import("./server/app");
+    const { startServices } = await import("./server/server");
+    const { log } = await import("./server/config");
+
+    const nextApp = next({ dev, dir: __dirname, port });
+    const handleNext = nextApp.getRequestHandler();
+    await nextApp.prepare();
+
+    const server = createServer((req, res) => {
+        const { pathname } = parse(req.url ?? "/");
+        if (isApiPath(pathname ?? "/")) {
+            api(req, res);
+            return;
+        }
+        handleNext(req, res).catch((error: unknown) => {
+            log.error(`Next request failed: ${error instanceof Error ? error.message : String(error)}`);
+            if (!res.headersSent) res.statusCode = 500;
+            res.end("Internal Server Error");
+        });
+    });
+
+    await new Promise<void>((resolve) => server.listen(port, resolve));
+    log.api(`App running on http://localhost:${port} (${dev ? "development" : "production"})`);
+
+    process.on("SIGINT", () => server.close(() => process.exit(0)));
+    process.on("SIGTERM", () => server.close(() => process.exit(0)));
+
+    const ok = await startServices();
+    if (!ok) process.exit(1);
+};
+
+// Keep running through stray errors from WhatsApp/Puppeteer; log them instead.
+process.on("uncaughtException", (error) => {
+    console.error(`Uncaught Exception: ${error.message}`);
+});
+process.on("unhandledRejection", (reason) => {
+    console.error(`Unhandled Rejection: ${reason instanceof Error ? reason.message : String(reason)}`);
+});
+
+main().catch((error) => {
+    console.error(`Startup failed: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
+    process.exit(1);
+});

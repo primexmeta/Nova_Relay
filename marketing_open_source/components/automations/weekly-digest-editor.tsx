@@ -55,7 +55,6 @@ export function WeeklyDigestEditor({ initialConfig, initialEnabled, initialChann
                 subtitle="One scheduled message summarizing the week's leads, bookings, tickets and sentiment — not tied to any chat"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}

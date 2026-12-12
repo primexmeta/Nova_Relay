@@ -1,16 +1,29 @@
-import { scopeClient } from '@/lib/supabase/scope'
-import { getSessionContext } from '@/lib/workspace'
-import { createSessionClient } from './session'
+import { createServerClient } from '@supabase/ssr'
+import { cookies } from 'next/headers'
 
-/**
- * The signed-in user's Supabase client, pinned to their active workspace: reads are filtered to it and writes are
- * stamped with it, on top of the row-level security the database already applies. Before sign-in (login, password
- * reset) there is no workspace, so the plain client comes back and only its auth calls are useful.
- */
+/** The signed-in user's Supabase client (anon key + their session cookie). Row-level security lets only the owner in. */
 export async function createClient() {
-  const session = await createSessionClient()
-  const ctx = await getSessionContext()
-  if (!ctx?.active) return session
-  const workspaceId = ctx.active.workspaceId
-  return scopeClient(session, () => workspaceId)
+  const cookieStore = await cookies()
+
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll()
+        },
+        setAll(cookiesToSet) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            )
+          } catch {
+            // The `setAll` method was called from a Server Component.
+            // This can be ignored: the proxy refreshes sessions.
+          }
+        },
+      },
+    }
+  )
 }

@@ -1,4 +1,4 @@
-// Mirror of apps/worker/src/automations/conversation-tags/config.ts.
+// Mirror of server/automations/conversation-tags/config.ts.
 
 export type ConversationTagsConfig = {
     business_context: string

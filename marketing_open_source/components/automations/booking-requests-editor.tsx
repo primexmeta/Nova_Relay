@@ -61,7 +61,6 @@ export function BookingRequestsEditor({ initialConfig, initialEnabled, initialCh
                 subtitle="Collects appointment/demo requests — asks for date/time if missing, confirms once both are known"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}

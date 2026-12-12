@@ -23,7 +23,7 @@ export default function WhatsAppApiDocsPage() {
         </CardHeader>
         <CardContent>
           <code className="text-sm bg-muted px-3 py-2 rounded block">
-            {process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001"}
+            {process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}
           </code>
         </CardContent>
       </Card>
@@ -124,7 +124,7 @@ export default function WhatsAppApiDocsPage() {
               <div>
                 <h4 className="font-semibold mb-2">cURL Example</h4>
                 <pre className="text-sm bg-muted p-4 rounded overflow-x-auto">
-                  {`curl -X POST ${process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001"}/v1/auth \\
+                  {`curl -X POST ${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/v1/auth \\
   -H "Content-Type: application/json" \\
   -d '{
     "phone_number": "+1234567890",
@@ -200,7 +200,7 @@ Content-Type: application/json`}
               <div>
                 <h4 className="font-semibold mb-2">cURL Example</h4>
                 <pre className="text-sm bg-muted p-4 rounded overflow-x-auto">
-                  {`curl -X POST ${process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001"}/v1/message \\
+                  {`curl -X POST ${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/v1/message \\
   -H "Authorization: Bearer YOUR_TOKEN_HERE" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -273,7 +273,7 @@ Content-Type: application/json`}
               <div>
                 <h4 className="font-semibold mb-2">cURL Example</h4>
                 <pre className="text-sm bg-muted p-4 rounded overflow-x-auto">
-                  {`curl -X GET ${process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001"}/v1/groups \\
+                  {`curl -X GET ${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/v1/groups \\
   -H "Authorization: Bearer YOUR_TOKEN_HERE"`}
                 </pre>
               </div>
@@ -357,7 +357,7 @@ Content-Type: application/json`}
               <div>
                 <h4 className="font-semibold mb-2">cURL Example</h4>
                 <pre className="text-sm bg-muted p-4 rounded overflow-x-auto">
-                  {`curl -X POST ${process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001"}/v1/groups/send \\
+                  {`curl -X POST ${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/v1/groups/send \\
   -H "Authorization: Bearer YOUR_TOKEN_HERE" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -494,7 +494,7 @@ Content-Type: application/json`}
               <div>
                 <h4 className="font-semibold mb-2">cURL Example</h4>
                 <pre className="text-sm bg-muted p-4 rounded overflow-x-auto">
-                  {`curl -X POST ${process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001"}/v1/validate-number \\
+                  {`curl -X POST ${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/v1/validate-number \\
   -H "Authorization: Bearer YOUR_TOKEN_HERE" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -611,7 +611,7 @@ Content-Type: application/json`}
               <div>
                 <h4 className="font-semibold mb-2">cURL Example</h4>
                 <pre className="text-sm bg-muted p-4 rounded overflow-x-auto">
-{`curl -X GET ${process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001"}/v1/audience \\
+{`curl -X GET ${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/v1/audience \\
   -H "Authorization: Bearer YOUR_TOKEN_HERE"`}
                 </pre>
               </div>
@@ -786,7 +786,7 @@ or
               <div>
                 <h4 className="font-semibold mb-2">cURL Example</h4>
                 <pre className="text-sm bg-muted p-4 rounded overflow-x-auto">
-{`curl -X POST ${process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001"}/v1/audience/upload-contacts \\
+{`curl -X POST ${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/v1/audience/upload-contacts \\
   -H "Authorization: Bearer YOUR_TOKEN_HERE" \\
   -H "Content-Type: application/json" \\
   -d '{

@@ -62,7 +62,7 @@ export function PromptAutomationEditor({ initialConfig, initialEnabled, initialC
             setEnabled(nextEnabled)
             setChannel(nextChannel)
             setSaved(JSON.stringify({ c: config, e: nextEnabled, ch: nextChannel }))
-            toast.success(nextEnabled !== enabled || nextChannel !== channel ? `Automation ${nextEnabled ? `enabled on ${nextChannel === "meta" ? "Meta API" : "WhatsApp Web"}` : "disabled"} and saved` : res.success!)
+            toast.success(nextEnabled !== enabled || nextChannel !== channel ? `Automation ${nextEnabled ? `enabled` : "disabled"} and saved` : res.success!)
             router.refresh()
         })
     }
@@ -81,7 +81,6 @@ export function PromptAutomationEditor({ initialConfig, initialEnabled, initialC
                 pro
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}

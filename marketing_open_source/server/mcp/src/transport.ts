@@ -25,17 +25,11 @@ interface MountEndpointOptions {
  */
 const mountMcpEndpoint = (app: Express, { path, buildServer, authenticate }: MountEndpointOptions): void => {
     const transports = new Map<string, StreamableHTTPServerTransport>();
-    // which workspace opened each session: a session id must never be usable from another workspace
-    const sessionWorkspace = new Map<string, string>();
-    const foreign = (sid: string | undefined, res: Response) => {
-        const owner = sid ? sessionWorkspace.get(sid) : undefined;
-        return Boolean(owner && res.locals.workspaceId && owner !== res.locals.workspaceId);
-    };
 
     const handleSessionRequest = async (req: Request, res: Response): Promise<void> => {
         const sessionId = req.headers["mcp-session-id"] as string | undefined;
         const transport = sessionId ? transports.get(sessionId) : undefined;
-        if (!transport || foreign(sessionId, res)) {
+        if (!transport) {
             res.status(400).send("Invalid or missing session ID");
             return;
         }
@@ -48,14 +42,12 @@ const mountMcpEndpoint = (app: Express, { path, buildServer, authenticate }: Mou
             let transport: StreamableHTTPServerTransport | undefined = sessionId
                 ? transports.get(sessionId)
                 : undefined;
-            if (transport && foreign(sessionId, res)) transport = undefined;
 
             if (!transport && !sessionId && isInitializeRequest(req.body)) {
                 transport = new StreamableHTTPServerTransport({
                     sessionIdGenerator: () => randomUUID(),
                     onsessioninitialized: (sid) => {
                         transports.set(sid, transport!);
-                        if (res.locals.workspaceId) sessionWorkspace.set(sid, res.locals.workspaceId);
                         log.api(`MCP session initialized (${path}): ${sid}`);
                     },
                 });
@@ -63,7 +55,6 @@ const mountMcpEndpoint = (app: Express, { path, buildServer, authenticate }: Mou
                     const sid = transport!.sessionId;
                     if (sid && transports.has(sid)) {
                         transports.delete(sid);
-                        sessionWorkspace.delete(sid);
                         log.api(`MCP session closed (${path}): ${sid}`);
                     }
                 };

@@ -1,7 +1,5 @@
-import { requireSection } from "@/lib/workspace"
 import ApiTabs from "./api-tabs"
 
-export default async function WhatsAppApiLayout({ children }: { children: React.ReactNode }) {
-  await requireSection("api")
+export default function WhatsAppApiLayout({ children }: { children: React.ReactNode }) {
   return <ApiTabs>{children}</ApiTabs>
 }

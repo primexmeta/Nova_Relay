@@ -48,7 +48,7 @@ export function FaqAutomationEditor({ initialConfig, initialEnabled, initialChan
             setEnabled(nextEnabled)
             setChannel(nextChannel)
             setSaved(JSON.stringify({ c: config, e: nextEnabled, ch: nextChannel }))
-            toast.success(nextEnabled !== enabled || nextChannel !== channel ? `FAQ ${nextEnabled ? `enabled on ${nextChannel === "meta" ? "Meta API" : "WhatsApp Web"}` : "disabled"} and saved` : res.success!)
+            toast.success(nextEnabled !== enabled || nextChannel !== channel ? `FAQ ${nextEnabled ? `enabled` : "disabled"} and saved` : res.success!)
             router.refresh()
         })
     }
@@ -61,18 +61,12 @@ export function FaqAutomationEditor({ initialConfig, initialEnabled, initialChan
                 subtitle="Customers pick a question from a menu, get the answer, and continue with follow-up questions"
                 status={status}
                 enabled={enabled}
-                channel={channel}
                 dirty={dirty}
                 saving={isPending}
                 onToggle={(v, ch) => save(v, v ? ch : channel)}
                 onSave={() => save()}
             />
 
-            {channel === "meta" && (
-                <p className="text-[11px] text-sky-800 bg-sky-50 border border-sky-200 rounded-md px-3 py-2">
-                    Meta API: the tap-to-choose menu is sent as reply buttons (up to 3 options) or a list (up to 10). Bigger menus fall back to a numbered text menu; typing the number always works.
-                </p>
-            )}
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
                 <Tabs defaultValue="questions" className="min-w-0">

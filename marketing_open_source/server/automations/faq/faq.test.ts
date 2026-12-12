@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { DEFAULT_FAQ_CONFIG, normalizeFaqConfig, type FaqConfig } from "./config";
 import { buildMenu, resolveSelection, step, type FaqSession } from "./engine";
 

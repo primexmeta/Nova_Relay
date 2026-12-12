@@ -1,11 +1,13 @@
 "use server"
 
-import { getAuthToken, refreshAuthToken } from "@/lib/whatsapp-auth"
+import { requireOwner } from "@/lib/require-user"
+import { getAuthToken, internalApiUrl, refreshAuthToken } from "@/lib/whatsapp-auth"
 
 /**
  * Server action to get WhatsApp auth status
  */
 export async function getWhatsAppAuthStatus() {
+    await requireOwner()
   try {
     const token = await getAuthToken()
     
@@ -33,6 +35,7 @@ export async function getWhatsAppAuthStatus() {
  * Server action to manually refresh the auth token
  */
 export async function refreshWhatsAppAuth() {
+    await requireOwner()
   try {
     const token = await refreshAuthToken()
     
@@ -59,6 +62,7 @@ export async function refreshWhatsAppAuth() {
  * Make authenticated request to WhatsApp API
  */
 export async function makeWhatsAppRequest(endpoint: string, options: RequestInit = {}) {
+    await requireOwner()
   try {
     const token = await getAuthToken()
     
@@ -66,8 +70,7 @@ export async function makeWhatsAppRequest(endpoint: string, options: RequestInit
       throw new Error("No authentication token available")
     }
 
-    const apiUrl = process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001"
-    const url = `${apiUrl}${endpoint}`
+    const url = `${internalApiUrl()}${endpoint}`
     
     const response = await fetch(url, {
       ...options,
@@ -93,6 +96,7 @@ export async function makeWhatsAppRequest(endpoint: string, options: RequestInit
  * Fetch all WhatsApp groups
  */
 export async function fetchWhatsAppGroups() {
+    await requireOwner()
   try {
     const data = await makeWhatsAppRequest("/v1/groups", {
       method: "GET"
@@ -115,17 +119,20 @@ export async function fetchWhatsAppGroups() {
 }
 
 /**
- * What the browser needs to open this workspace's QR stream: the worker's address and a short-lived token for the
- * signed-in member. (An EventSource cannot send headers, so the token travels in the URL; it is good for minutes.)
+ * What the browser needs to open the QR stream: a short-lived token for the signed-in owner. The browser calls the
+ * same origin (relative /v1/...). An EventSource cannot send headers, so the token travels in the URL; it is good for
+ * minutes.
  */
 export async function getWhatsAppStreamAuth() {
+    await requireOwner()
   const token = await getAuthToken()
   if (!token) return null
-  return { apiUrl: (process.env.NEXT_PUBLIC_WORKER_URL || "http://localhost:3001").replace(/\/+$/, ""), token }
+  return { token }
 }
 
-/** Starts this workspace's WhatsApp session (admins and up). Safe to call when it is already running. */
+/** Starts the WhatsApp session. Safe to call when it is already running. */
 export async function startWhatsAppConnection() {
+    await requireOwner()
   try {
     await makeWhatsAppRequest("/v1/whatsapp/connect", { method: "POST", body: "{}" })
     return { success: true as const }
@@ -134,8 +141,9 @@ export async function startWhatsAppConnection() {
   }
 }
 
-/** Disconnects this workspace's number. With `forget`, the saved login is deleted too, so the next connect asks for a QR code. */
+/** Disconnects the linked number. With `forget`, the saved login is deleted too, so the next connect asks for a QR code. */
 export async function stopWhatsAppConnection(forget = false) {
+    await requireOwner()
   try {
     await makeWhatsAppRequest("/v1/whatsapp/disconnect", { method: "POST", body: JSON.stringify({ forget }) })
     return { success: true as const }
@@ -145,6 +153,7 @@ export async function stopWhatsAppConnection(forget = false) {
 }
 
 export async function getWhatsAppConnectionStatus() {
+    await requireOwner()
   try {
     const data = await makeWhatsAppRequest("/v1/whatsapp/status", { method: "GET" })
     return { success: true as const, ...(data as { status: string; ready: boolean; has_qr: boolean; phone_number: string | null; detail: string | null }) }

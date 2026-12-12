@@ -2,17 +2,13 @@ import type { Client } from "whatsapp-web.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
     buildMcpServer,
-    buildEmailMcpServer,
-    buildSmsMcpServer,
-    buildInstagramMcpServer,
     buildAnalyticsMcpServer,
     buildCrmMcpServer,
     buildAutomationMcpServer,
 } from "./server";
 
 /**
- * Dependencies available to every MCP server builder. Add more here (supabase,
- * resend, twilio, …) as new MCP servers are introduced.
+ * Dependencies available to every MCP server builder. Add more here as new MCP servers are introduced.
  */
 export interface McpServerDeps {
     /** Returns the live, ready WhatsApp client, or null when unavailable. */
@@ -37,8 +33,8 @@ export interface McpServerDef {
 }
 
 /**
- * The registry of MCP servers. WhatsApp is implemented today; email, SMS,
- * analytics and CRM are planned (see MCP_PLAN.md) and slot in here.
+ * The registry of MCP servers: WhatsApp, analytics, CRM and automation.
+ * New servers slot in here.
  */
 export const MCP_SERVERS: McpServerDef[] = [
     {
@@ -49,33 +45,15 @@ export const MCP_SERVERS: McpServerDef[] = [
         build: ({ getClient }) => buildMcpServer({ getClient }),
     },
     {
-        name: "email",
-        title: "Email",
-        description: "Email send, audiences, contacts, inbox and campaign tools (Resend).",
-        build: () => buildEmailMcpServer(),
-    },
-    {
-        name: "sms",
-        title: "SMS",
-        description: "SMS send, audiences, contacts, settings, stats and campaign tools (Twilio).",
-        build: () => buildSmsMcpServer(),
-    },
-    {
-        name: "insta",
-        title: "Instagram",
-        description: "Instagram account, media, comments, insights and direct-message tools (Meta Graph API).",
-        build: () => buildInstagramMcpServer(),
-    },
-    {
         name: "analytics",
         title: "Analytics",
-        description: "Cross-channel rate-limit/stats, auto-reply logs and automation settings (read-only).",
+        description: "WhatsApp rate-limit/stats, auto-reply logs and automation settings (read-only).",
         build: () => buildAnalyticsMcpServer(),
     },
     {
         name: "crm",
         title: "CRM",
-        description: "Unified audiences, contact upload and the cross-channel opt-out registry.",
+        description: "WhatsApp audiences, contact upload and the opt-out registry.",
         build: () => buildCrmMcpServer(),
     },
     {

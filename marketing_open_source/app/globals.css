@@ -44,7 +44,7 @@
 }
 
 /* 
- * PrimeX Brand Design System
+ * Marketing AI Design System
  * Primary Colors:
  *   - Dark Navy: #060524
  *   - Bright Blue: #1BA4E5
@@ -63,7 +63,7 @@
 :root {
   --radius: 0.75rem;
   
-  /* Clean Light Theme with PrimeX Brand Colors */
+  /* Clean Light Theme with brand colors */
   --background: #FFFFFF;
   --foreground: #060524;
   
@@ -207,12 +207,12 @@
   background: #5A50A9;
 }
 
-/* PrimeX Brand Gradient */
-.primex-gradient {
+/* Brand gradient */
+.brand-gradient {
   background: linear-gradient(135deg, #1BA4E5 0%, #5866D2 50%, #9534CF 100%);
 }
 
-.primex-gradient-text {
+.brand-gradient-text {
   background: linear-gradient(135deg, #1BA4E5 0%, #5866D2 50%, #9534CF 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { zonedNow, zonedToUtc } from "../lib/time";
 import { normalizeScheduledConfig, type Schedule, type ScheduledItem } from "./config";
 import { firesOnDate, isDue, nextRuns, numberToChatId, recipientsOf, renderMessage } from "./schedule";
