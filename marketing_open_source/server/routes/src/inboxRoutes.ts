@@ -1,10 +1,10 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import multer from "multer";
-import type { Message } from "whatsapp-web.js";
+import { Poll, ScheduledEvent, type Message } from "whatsapp-web.js";
 import { authenticateJWT, getIsClientReady, getWhatsAppClient, log } from "../../config";
 import { channelUnavailableMessage, senderForChannel } from "../../channels";
-import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
+import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, backfillGroupSenders, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
 import type { ConversationPatch, Quote } from "../../inbox";
 import type { MessageType } from "../../inbox";
 
@@ -110,6 +110,7 @@ router.post("/media", authenticateJWT, upload.single("file"), async (req: Reques
     const caption = (str(req.body?.caption) ?? "").trim().slice(0, 1024);
     const clientRef = str(req.body?.client_ref) ?? null;
     const wantsVoice = req.body?.voice === "1";
+    const wantsSticker = req.body?.sticker === "1";
     if (!file || !conversationId) {
         res.status(400).json({ error: "file and conversation_id are required" });
         return;
@@ -134,7 +135,11 @@ router.post("/media", authenticateJWT, upload.single("file"), async (req: Reques
         res.status(503).json({ error: channelUnavailableMessage(conv.channel) });
         return;
     }
-    const type: MessageType = kind === "sticker" ? "sticker" : kind;
+    if (wantsSticker && kind !== "image") {
+        res.status(400).json({ error: "A sticker is made from a picture" });
+        return;
+    }
+    const type: MessageType = wantsSticker || kind === "sticker" ? "sticker" : kind;
     let bytes: Uint8Array = new Uint8Array(file.buffer);
     let filename = file.originalname || `file.${mime.split("/")[1] ?? "bin"}`;
     let voice = false;
@@ -147,7 +152,7 @@ router.post("/media", authenticateJWT, upload.single("file"), async (req: Reques
     const mediaUrl = await uploadMedia(bytes, mime, `${conv.chat_id.split("@")[0]}-${Date.now()}`, filename);
     const fileInfo = { mediaName: voice ? null : filename, mediaSize: bytes.byteLength, isVoice: voice, quote };
     try {
-        const sent = await sender.sendMediaBytes(conv.chat_id, { bytes, mime, filename }, voice ? undefined : caption || undefined, { voice, ...(quotedMessageId ? { quotedMessageId } : {}) });
+        const sent = await sender.sendMediaBytes(conv.chat_id, { bytes, mime, filename }, voice ? undefined : caption || undefined, { voice, sticker: wantsSticker, ...(quotedMessageId ? { quotedMessageId } : {}) });
         const row = await insertMessage(
             { channel: conv.channel, chatId: conv.chat_id, direction: "out", type, body: (!voice && caption) || null, mediaUrl, mediaMime: mime, status: "sent", waMessageId: sent.id ?? null, clientRef, ...fileInfo },
             { merge: true }
@@ -198,7 +203,9 @@ router.post("/update", authenticateJWT, async (req: Request, res: Response) => {
         return;
     }
     // the owner's own name for the contact; empty clears it and WhatsApp's names show again
-    const patch: { custom_name?: string | null; status?: "open" | "closed" } = {};
+    const patch: { custom_name?: string | null; status?: "open" | "closed"; labels?: string[] } = {};
+    // the chat's lists ("Add to list"): short names, no duplicates
+    if (Array.isArray(req.body?.labels)) patch.labels = [...new Set<string>(req.body.labels.map((l: unknown) => String(l ?? "").trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
     if ("name" in (req.body ?? {})) patch.custom_name = str(req.body.name)?.trim().slice(0, 120) || null;
     if (req.body?.status === "open" || req.body?.status === "closed") patch.status = req.body.status;
     if (!Object.keys(patch).length) {
@@ -354,6 +361,67 @@ router.post("/forward", authenticateJWT, async (req: Request, res: Response) => 
     }
 });
 
+/**
+ * POST /inbox/compose  Body: { conversation_id, kind: "contact" | "poll" | "event", client_ref?, ... }
+ *   contact: { contact_conversation_id }      sends that person as a contact card
+ *   poll:    { question, options[], multiple } a WhatsApp poll (2 to 12 options)
+ *   event:   { name, start, end?, description?, location? }
+ */
+router.post("/compose", authenticateJWT, async (req: Request, res: Response) => {
+    const conv = await getConversation(str(req.body?.conversation_id) ?? "");
+    if (!conv) { res.status(404).json({ error: "Conversation not found" }); return; }
+    if (conv.blocked) { res.status(409).json({ error: "This contact is blocked. Unblock to send." }); return; }
+    const client = getIsClientReady() ? getWhatsAppClient() : null;
+    if (!client) { res.status(503).json({ error: "WhatsApp is not connected" }); return; }
+    const kind = str(req.body?.kind);
+    let content: unknown;
+    let body: string;
+    try {
+        if (kind === "contact") {
+            const other = await getConversation(str(req.body?.contact_conversation_id) ?? "");
+            if (!other || other.is_group) { res.status(400).json({ error: "Pick a contact to share" }); return; }
+            content = await client.getContactById(other.chat_id);
+            body = `👤 ${other.custom_name || other.name || other.push_name || (other.phone ? `+${other.phone}` : "Contact")}${other.phone ? `\n+${other.phone}` : ""}`;
+        } else if (kind === "poll") {
+            const question = (str(req.body?.question) ?? "").trim().slice(0, 255);
+            const options = (Array.isArray(req.body?.options) ? req.body.options : []).map((o: unknown) => String(o ?? "").trim().slice(0, 100)).filter(Boolean);
+            if (!question || options.length < 2 || options.length > 12 || new Set(options).size !== options.length) {
+                res.status(400).json({ error: "A poll needs a question and 2 to 12 different options" }); return;
+            }
+            content = new Poll(question, options, { allowMultipleAnswers: !!req.body?.multiple, messageSecret: undefined });
+            body = `📊 ${question}\n${options.map((o: string) => `○ ${o}`).join("\n")}`;
+        } else if (kind === "event") {
+            const name = (str(req.body?.name) ?? "").trim().slice(0, 255);
+            const start = new Date(str(req.body?.start) ?? "");
+            const end = str(req.body?.end) ? new Date(str(req.body?.end)!) : undefined;
+            if (!name || Number.isNaN(start.getTime())) { res.status(400).json({ error: "An event needs a name and a start time" }); return; }
+            if (end && (Number.isNaN(end.getTime()) || end <= start)) { res.status(400).json({ error: "The end must be after the start" }); return; }
+            content = new ScheduledEvent(name, start, {
+                description: str(req.body?.description)?.slice(0, 2048), location: str(req.body?.location)?.slice(0, 255), endTime: end,
+                // WhatsApp Web no longer has the module that makes event call links, so events go without one
+                callType: "none", messageSecret: undefined,
+            });
+            const when = start.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+            body = `📅 ${name}\n${when}${str(req.body?.location) ? `\n📍 ${str(req.body?.location)}` : ""}${str(req.body?.description) ? `\n${str(req.body?.description)}` : ""}`;
+        } else {
+            res.status(400).json({ error: "Unknown kind" }); return;
+        }
+    } catch (error) {
+        fail(res, error, 502); return;
+    }
+    const clientRef = str(req.body?.client_ref) ?? null;
+    try {
+        const sent = await client.sendMessage(conv.chat_id, content as never);
+        const row = await insertMessage(
+            { channel: conv.channel, chatId: conv.chat_id, direction: "out", type: "text", body, status: "sent", waMessageId: sent?.id?._serialized ?? null, clientRef },
+            { merge: true }
+        );
+        res.json({ message: row });
+    } catch (error) {
+        fail(res, error, 502);
+    }
+});
+
 /** POST /inbox/typing  Body: { conversation_id }  shows "typing…" to the contact for a few seconds */
 router.post("/typing", authenticateJWT, async (req: Request, res: Response) => {
     const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
@@ -389,6 +457,11 @@ router.post("/chat", authenticateJWT, async (req: Request, res: Response) => {
         res.status(404).json({ error: "Conversation not found" });
         return;
     }
+    // Favorites live in the dashboard
+    if (action === "favorite" || action === "unfavorite") {
+        res.json({ conversation: await patchConversation(conv.id, { favorite: action === "favorite" }) });
+        return;
+    }
     const client = getIsClientReady() ? getWhatsAppClient() : null;
     if (!client) {
         res.status(503).json({ error: "WhatsApp is not connected" });
@@ -411,6 +484,12 @@ router.post("/chat", authenticateJWT, async (req: Request, res: Response) => {
                 break;
             }
             case "unmute": await chat.unmute(); patch = { muted_until: null }; break;
+            case "leave": {
+                if (!chat.isGroup) { res.status(400).json({ error: "Only a group can be left" }); return; }
+                await (chat as unknown as { leave: () => Promise<void> }).leave();
+                patch = { status: "closed" };
+                break;
+            }
             case "mark_unread": {
                 await chat.markUnread();
                 patch = { unread_count: Math.max(1, conv.unread_count) };
@@ -477,6 +556,26 @@ router.post("/profile", authenticateJWT, async (req: Request, res: Response) => 
         res.json({ common_groups: [] });
         return;
     }
+    if (conv.is_group) {
+        try {
+            const chat = await client.getChatById(conv.chat_id);
+            const parts = ((chat as unknown as { groupMetadata?: { participants?: { id: { _serialized: string; user: string }; isAdmin?: boolean; isSuperAdmin?: boolean }[]; creation?: number } }).groupMetadata?.participants ?? []);
+            const contacts = new Map((await client.getContacts().catch(() => [])).map((c) => [c.id._serialized, c]));
+            const me = client.info?.wid?._serialized;
+            const members = parts.slice(0, 500).map((p) => {
+                const c = contacts.get(p.id._serialized) as unknown as { name?: string; pushname?: string; number?: string; isMe?: boolean } | undefined;
+                return {
+                    id: p.id._serialized,
+                    name: c?.isMe || p.id._serialized === me ? "You" : (c?.name || (c?.pushname ? `~${c.pushname}` : null) || (c?.number ? `+${c.number}` : p.id._serialized.endsWith("@c.us") ? `+${p.id.user}` : "Member")),
+                    admin: !!(p.isAdmin || p.isSuperAdmin),
+                };
+            }).sort((a, b) => Number(b.name === "You") - Number(a.name === "You") || Number(b.admin) - Number(a.admin) || a.name.localeCompare(b.name));
+            res.json({ common_groups: [], members, members_total: parts.length });
+        } catch (error) {
+            fail(res, error, 502);
+        }
+        return;
+    }
     try {
         const contact = await client.getContactById(conv.chat_id);
         const ids = await Promise.race([contact.getCommonGroups(), new Promise<[]>((r) => setTimeout(() => r([]), 8000))]).catch(() => []);
@@ -504,7 +603,7 @@ router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
     }
     try {
         const chats = (await client.getChats())
-            .filter((c) => !c.isGroup && (c.id._serialized.endsWith("@c.us") || c.id._serialized.endsWith("@lid")))
+            .filter((c) => c.isGroup || c.id._serialized.endsWith("@c.us") || c.id._serialized.endsWith("@lid"))
             .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0)); // newest first
         // Real phone numbers for chats WhatsApp identifies by a private @lid id, looked up in one call.
         const phoneOf = new Map<string, string>();
@@ -520,6 +619,8 @@ router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
 
         let synced = 0;
         const needMedia: Message[] = [];
+        // your own number ("Message yourself")
+        const myDigits = client.info?.wid?.user ?? null;
         // every one-to-one chat, ten at a time: quick, without opening hundreds of database requests at once
         const BATCH = 10;
         for (let i = 0; i < chats.length; i += BATCH) {
@@ -540,8 +641,10 @@ router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
                     if (last.hasMedia) needMedia.push(last);
                 }
                 // unread as WhatsApp counts it, not "one new message" for every chat we just copied in
-                const c = chat as unknown as { pinned?: boolean; archived?: boolean; isMuted?: boolean; muteExpiration?: number };
+                const c = chat as unknown as { pinned?: boolean; archived?: boolean; isMuted?: boolean; muteExpiration?: number; groupMetadata?: { participants?: unknown[] } };
                 await patchConversation(conv.id, {
+                    ...(myDigits && (phone === myDigits || chatId === `${myDigits}@c.us`) ? { is_self: true } : {}),
+                    ...(chat.isGroup ? { is_group: true, name: chat.name || null, participants_count: c.groupMetadata?.participants?.length ?? null } : {}),
                     unread_count: chat.unreadCount ?? 0,
                     pinned: !!c.pinned,
                     archived: !!c.archived,
@@ -564,6 +667,7 @@ router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
         })();
         // alongside: every chat's saved name, profile name and photo
         void (async () => {
+            await backfillGroupSenders(client).catch(() => 0);
             const checked = await refreshDueContacts(client, 0, 5000).catch(() => 0);
             log.info(`[Inbox] sync contacts: names and photos checked for ${checked} chats`);
         })();

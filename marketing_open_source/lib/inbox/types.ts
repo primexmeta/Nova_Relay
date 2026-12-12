@@ -27,6 +27,15 @@ export type Conversation = {
     archived: boolean
     /** ISO time, "infinity" for always, or null when not muted */
     muted_until: string | null
+    is_group: boolean
+    participants_count: number | null
+    group_description: string | null
+    is_self: boolean
+    favorite: boolean
+    /** delivery status of the last message when it is ours (ticks in the list) */
+    last_message_status: MessageStatus | null
+    /** who sent the last message, in a group */
+    last_message_sender: string | null
     last_message_text: string | null
     last_message_at: string | null
     last_message_direction: Direction | null
@@ -50,6 +59,7 @@ export type Message = {
     wa_message_id: string | null
     client_ref: string | null
     sender_name: string | null
+    sender_id: string | null
     error: string | null
     media_name: string | null
     media_size: number | null
@@ -65,7 +75,7 @@ export type Message = {
     created_at: string
 }
 
-export const CONVERSATION_COLS = "id, channel, chat_id, phone, name, push_name, custom_name, avatar_url, about, about_set_at, is_business, business_profile, pinned, archived, muted_until, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked"
+export const CONVERSATION_COLS = "id, channel, chat_id, phone, name, push_name, custom_name, avatar_url, about, about_set_at, is_business, business_profile, pinned, archived, muted_until, is_group, participants_count, group_description, is_self, favorite, last_message_status, last_message_sender, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked"
 
 /** WhatsApp's per-type media limits; the composer checks these before uploading. */
 export const MEDIA_LIMITS: Record<string, number> = { image: 5 * 1024 * 1024, sticker: 500 * 1024, video: 16 * 1024 * 1024, audio: 16 * 1024 * 1024, document: 100 * 1024 * 1024 }
@@ -78,7 +88,7 @@ export const mediaKindOfMime = (mime: string): "image" | "sticker" | "video" | "
     return "document"
 }
 export const formatBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
-export const MESSAGE_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, error, media_name, media_size, is_voice, quoted_wa_id, quoted_body, quoted_type, quoted_from_me, reactions, edited_at, starred, deleted_at, created_at"
+export const MESSAGE_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, sender_id, error, media_name, media_size, is_voice, quoted_wa_id, quoted_body, quoted_type, quoted_from_me, reactions, edited_at, starred, deleted_at, created_at"
 
 /** every chat loads at once (rows are small); pinned and archived chats need the whole list */
 export const CONVERSATION_PAGE = 5000
@@ -86,11 +96,13 @@ export const MESSAGE_PAGE = 40
 
 export const formatPhone = (phone: string | null | undefined) => (phone ? `+${phone}` : null)
 
-type Named = Pick<Conversation, "name" | "phone"> & Partial<Pick<Conversation, "push_name" | "custom_name">>
+type Named = Pick<Conversation, "name" | "phone"> & Partial<Pick<Conversation, "push_name" | "custom_name" | "is_self" | "is_group">>
 
 /** Your own name for them, else the saved contact name, else the number, else their WhatsApp profile name. */
-export const displayName = (c: Named) =>
-    c.custom_name?.trim() || c.name?.trim() || formatPhone(c.phone) || (c.push_name ? `~${c.push_name}` : null) || "Unknown contact"
+export const displayName = (c: Named) => {
+    const n = c.custom_name?.trim() || c.name?.trim() || formatPhone(c.phone) || (c.push_name ? `~${c.push_name}` : null) || (c.is_group ? "Group" : "Unknown contact")
+    return c.is_self ? `${n} (You)` : n
+}
 
 /** Their WhatsApp profile name, shown beside the number when you have not saved them ("~Aman"). */
 export const profileNameHint = (c: Named) => {

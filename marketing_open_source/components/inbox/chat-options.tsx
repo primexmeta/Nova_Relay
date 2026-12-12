@@ -20,7 +20,7 @@ export const MUTE_CHOICES = [
     { hours: 0, label: "Always" },
 ]
 
-type Confirm = "clear" | "delete" | "block" | "mute" | "rename" | null
+type Confirm = "clear" | "delete" | "block" | "mute" | "rename" | "leave" | "newlist" | null
 
 /**
  * Chat options shared by the chat header menu and the Contact info panel: everything is done on WhatsApp itself
@@ -39,6 +39,7 @@ export function useChatOptions(conversation: Conversation) {
     const DONE: Partial<Record<ChatAction, string>> = {
         pin: "Chat pinned", unpin: "Chat unpinned", archive: "Chat archived", unarchive: "Chat unarchived",
         mute: "Notifications muted", unmute: "Notifications on", mark_unread: "Marked as unread", clear: "Chat cleared", delete: "Chat deleted",
+        favorite: "Added to favorites", unfavorite: "Removed from favorites", leave: "You left the group",
     }
 
     const run = async (action: ChatAction, hours?: number) => {
@@ -84,9 +85,63 @@ export function useChatOptions(conversation: Conversation) {
         toast.success(name.trim() ? "Name saved" : "Your name removed; WhatsApp's name shows again")
     }
 
+    // lists ("Add to list") are the chat's labels; a list exists while at least one chat is in it
+    const setLists = async (labels: string[], message?: string) => {
+        const r = await updateInboxConversation(conversation.id, { labels })
+        if (!r.ok) { toast.error(r.error); return false }
+        upsertConversation(r.conversation)
+        if (message) toast.success(message)
+        return true
+    }
+    const toggleList = (list: string) => {
+        const has = conversation.labels.includes(list)
+        return setLists(has ? conversation.labels.filter((l) => l !== list) : [...conversation.labels, list], has ? `Removed from ${list}` : `Added to ${list}`)
+    }
+    const [listName, setListName] = useState("")
+    const createList = async () => {
+        const n = listName.trim().slice(0, 40)
+        if (!n) return
+        setBusy(true)
+        const ok = await setLists([...new Set([...conversation.labels, n])], `Added to ${n}`)
+        setBusy(false)
+        if (ok) setConfirm(null)
+    }
+
     const who = displayName(conversation)
     const dialogs = (
         <>
+            <AlertDialog open={confirm === "leave"} onOpenChange={(v) => !v && setConfirm(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Exit &ldquo;{who}&rdquo;?</AlertDialogTitle>
+                        <AlertDialogDescription>You leave the group on WhatsApp. Members are told, and you stop getting its messages. The chat stays here, closed.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction disabled={busy} className="bg-red-600 text-white hover:bg-red-700" onClick={(e) => { e.preventDefault(); run("leave") }}>
+                            {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Exit group
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <Dialog open={confirm === "newlist"} onOpenChange={(v) => !v && setConfirm(null)}>
+                <DialogContent className="sm:max-w-sm">
+                    <DialogHeader>
+                        <DialogTitle>New list</DialogTitle>
+                        <DialogDescription>Lists show as filters above your chats, like Work or Family. This chat is added to it.</DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-1">
+                        <Label className="text-xs">List name</Label>
+                        <Input value={listName} onChange={(e) => setListName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") createList() }} maxLength={40} autoFocus className="h-9 text-sm" placeholder="e.g. Clients" />
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setConfirm(null)}>Cancel</Button>
+                        <Button onClick={createList} disabled={busy || !listName.trim()}>{busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Create</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             <AlertDialog open={confirm === "clear" || confirm === "delete" || confirm === "block"} onOpenChange={(v) => !v && setConfirm(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -162,6 +217,9 @@ export function useChatOptions(conversation: Conversation) {
         askBlock: () => setConfirm("block"),
         askMute: () => { setMuteHours(8); setConfirm("mute") },
         askRename: () => { setName(conversation.custom_name ?? ""); setConfirm("rename") },
+        askLeave: () => setConfirm("leave"),
+        askNewList: () => { setListName(""); setConfirm("newlist") },
+        toggleList,
         dialogs,
     }
 }

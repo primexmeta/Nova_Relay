@@ -82,7 +82,7 @@ export async function setInboxBlocked(conversationId: string, blocked: boolean) 
 }
 
 /** Rename the contact or close / reopen the chat. */
-export async function updateInboxConversation(conversationId: string, patch: { name?: string; status?: "open" | "closed" }) {
+export async function updateInboxConversation(conversationId: string, patch: { name?: string; status?: "open" | "closed"; labels?: string[] }) {
     await requireOwner()
     return wrap(() => callWorker<{ conversation: Conversation }>("/inbox/update", { conversation_id: conversationId, ...patch }))
 }
@@ -123,13 +123,24 @@ export async function sendInboxTyping(conversationId: string) {
     return wrap(() => callWorker<{ ok: true }>("/inbox/typing", { conversation_id: conversationId }))
 }
 
+export type ComposeInput =
+    | { kind: "contact"; contact_conversation_id: string }
+    | { kind: "poll"; question: string; options: string[]; multiple: boolean }
+    | { kind: "event"; name: string; start: string; end?: string; description?: string; location?: string }
+
+/** Sends a contact card, a poll or an event. */
+export async function sendInboxCompose(conversationId: string, input: ComposeInput, clientRef?: string) {
+    await requireOwner()
+    return wrap(() => callWorker<{ message: Message }>("/inbox/compose", { conversation_id: conversationId, client_ref: clientRef, ...input }))
+}
+
 /** Re-reads the contact's names and profile photo from WhatsApp. */
 export async function refreshInboxContact(conversationId: string, force = false) {
     await requireOwner()
     return wrap(() => callWorker<{ conversation: Conversation | null }>("/inbox/contact", { conversation_id: conversationId, force }))
 }
 
-export type ChatAction = "pin" | "unpin" | "archive" | "unarchive" | "mute" | "unmute" | "mark_unread" | "clear" | "delete"
+export type ChatAction = "pin" | "unpin" | "archive" | "unarchive" | "mute" | "unmute" | "mark_unread" | "clear" | "delete" | "favorite" | "unfavorite" | "leave"
 
 /** Chat options (pin, archive, mute, mark unread, clear, delete), done on WhatsApp too. */
 export async function inboxChatAction(conversationId: string, action: ChatAction, hours?: number) {
@@ -152,5 +163,5 @@ export async function inboxMessageInfo(messageId: string) {
 /** Groups you share with the contact. */
 export async function inboxContactProfile(conversationId: string) {
     await requireOwner()
-    return wrap(() => callWorker<{ common_groups: { id: string; name: string; participants: number | null }[] }>("/inbox/profile", { conversation_id: conversationId }))
+    return wrap(() => callWorker<{ common_groups: { id: string; name: string; participants: number | null }[]; members?: { id: string; name: string; admin: boolean }[]; members_total?: number }>("/inbox/profile", { conversation_id: conversationId }))
 }

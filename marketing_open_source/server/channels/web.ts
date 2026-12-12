@@ -39,10 +39,10 @@ export const webSender = (client: Client): ChatSender => ({
         await msg.react(emoji);
     },
 
-    async sendMediaBytes(chatId: string, file: { bytes: Uint8Array; mime: string; filename: string }, caption?: string, opts?: SendOptions & { voice?: boolean }): Promise<SentMessage> {
+    async sendMediaBytes(chatId: string, file: { bytes: Uint8Array; mime: string; filename: string }, caption?: string, opts?: SendOptions & { voice?: boolean; sticker?: boolean }): Promise<SentMessage> {
         const media = new MessageMedia(file.mime, Buffer.from(file.bytes).toString("base64"), file.filename);
-        const sticker = file.mime === "image/webp";
-        const inline = /^(image|video|audio)\//.test(file.mime);
+        const sticker = file.mime === "image/webp" || !!opts?.sticker;
+        const inline = sticker || /^(image|video|audio)\//.test(file.mime);
         const options: Record<string, unknown> = { sendMediaAsDocument: !inline };
         if (caption && !sticker) options.caption = caption;
         if (sticker) options.sendMediaAsSticker = true;

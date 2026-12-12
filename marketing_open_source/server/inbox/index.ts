@@ -2,8 +2,9 @@
 // event into wa_messages / wa_conversations rows.
 
 import type { Message, MessageMedia } from "whatsapp-web.js";
-import { log } from "../config";
+import { getIsClientReady, getWhatsAppClient, log } from "../config";
 import { isGroupChat } from "../channels/types";
+import { groupSenderName } from "./contacts";
 import { mediaKindOfMime, uploadBase64 } from "./media";
 import { insertMessage, setMessageMedia, updateMessageStatus, type MessageType, type Quote } from "./store";
 
@@ -87,7 +88,9 @@ export const recordWebMessage = async (
 ): Promise<void> => {
     if (isSystemMessage(String(msg.type))) return;
     const chatId = msg.fromMe ? msg.to : msg.from;
-    if (!chatId || isGroupChat(chatId) || chatId.endsWith("@broadcast")) return;
+    // one-to-one chats and groups; not status updates, broadcast lists or channels
+    if (!chatId || chatId.endsWith("@broadcast") || chatId.endsWith("@newsletter")) return;
+    const group = isGroupChat(chatId);
     const body = msg.body || PLACEHOLDER[String(msg.type)] || null;
     // Business messages (interactive, template, list, button replies...) carry ordinary text: show them as text.
     const mapped = webTypeOf(String(msg.type));
@@ -125,7 +128,8 @@ export const recordWebMessage = async (
         quote: await quoteOf(msg),
         status: msg.fromMe ? "sent" : "received",
         waMessageId: msg.id._serialized,
-        senderName: msg.fromMe ? null : webName(msg),
+        senderName: msg.fromMe ? null : group && msg.author ? await groupSenderName(getIsClientReady() ? getWhatsAppClient() : null, msg.author, webName(msg)) : webName(msg),
+        senderId: group && !msg.fromMe ? msg.author ?? null : null,
         contactName: msg.fromMe ? null : webName(msg),
         phone: phone ?? null,
         timestamp: msg.timestamp,

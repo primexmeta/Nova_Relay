@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { Users } from "lucide-react"
 import { refreshInboxContact } from "@/app/inbox-actions"
 import { initialsOf, type Conversation } from "@/lib/inbox/types"
 import { useInbox } from "./store"
@@ -9,7 +10,7 @@ import { useInbox } from "./store"
 const retried = new Set<string>()
 
 /** The contact's WhatsApp photo; their initials (or the number's last digits) when there is none or it fails to load, and then a fresh copy is fetched. */
-export function ContactAvatar({ c, size = 40 }: { c: Pick<Conversation, "id" | "name" | "phone" | "push_name" | "custom_name" | "avatar_url">; size?: number }) {
+export function ContactAvatar({ c, size = 40 }: { c: Pick<Conversation, "id" | "name" | "phone" | "push_name" | "custom_name" | "avatar_url"> & Partial<Pick<Conversation, "is_group">>; size?: number }) {
     const [broken, setBroken] = useState(false)
     const upsertConversation = useInbox((s) => s.upsertConversation)
     const onError = () => {
@@ -31,7 +32,7 @@ export function ContactAvatar({ c, size = 40 }: { c: Pick<Conversation, "id" | "
     }
     return (
         <span style={style} className="flex shrink-0 items-center justify-center rounded-full bg-emerald-100 font-semibold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200">
-            {initialsOf(c)}
+            {c.is_group ? <Users style={{ width: size * 0.45, height: size * 0.45 }} /> : initialsOf(c)}
         </span>
     )
 }

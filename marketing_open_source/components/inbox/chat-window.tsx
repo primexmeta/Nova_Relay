@@ -5,8 +5,9 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { toast } from "sonner"
 import {
-    Archive, ArchiveRestore, ArrowDown, ArrowLeft, BadgeCheck, Ban, Bell, BellOff, CheckCircle2, Copy, FileText, Info, Loader2, MessageCircle, Mic,
-    MinusCircle, MoreVertical, Paperclip, Pencil, Pin, PinOff, Search, SendHorizontal, ShieldCheck, Smile, Trash2, Upload, X, XCircle,
+    Archive, ArchiveRestore, ArrowDown, ArrowLeft, BadgeCheck, Ban, Bell, BellOff, Check, CheckCircle2, CheckSquare, Copy, FileText, Forward, Heart, HeartOff, Info,
+    ListPlus, Loader2, LogOut, MessageCircle, Mic, MinusCircle, MoreVertical, Palette, Pencil, Pin, PinOff, Plus, Search, SendHorizontal, ShieldCheck, Smile, Star,
+    StarOff, Trash2, Upload, X, XCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,17 +16,22 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
-    deleteInboxMessage, editInboxMessage, forwardInboxMessage, inboxMessageInfo, markInboxRead, reactToInboxMessage, refreshInboxContact, sendInboxMedia,
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { useShallow } from "zustand/react/shallow"
+import {
+    deleteInboxMessage, editInboxMessage, forwardInboxMessage, inboxMessageInfo, markInboxRead, reactToInboxMessage, refreshInboxContact, sendInboxMedia, sendInboxCompose,
     sendInboxMessage, sendInboxTyping, setInboxBlocked, starInboxMessage,
 } from "@/app/inbox-actions"
 import {
     MEDIA_LIMITS, MESSAGE_COLS, MESSAGE_PAGE, dayLabel, displayName, formatBytes, isMuted, mediaKindOfMime, previewOf, profileNameHint, timeLabel,
     type Conversation, type Message,
 } from "@/lib/inbox/types"
-import { selectVisible, useInbox } from "./store"
+import { selectLists, selectVisible, useInbox } from "./store"
 import { MessageBubble, type BubbleActions } from "./message-bubble"
+import { AttachMenu } from "./attach-menu"
+import type { ComposeInput } from "@/app/inbox-actions"
 import { ContactAvatar } from "./contact-avatar"
 import { EmojiPicker } from "./emoji-picker"
 import { useChatOptions } from "./chat-options"
@@ -52,7 +58,10 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
     const [replyTo, setReplyTo] = useState<Message | null>(null)
     const [editing, setEditing] = useState<Message | null>(null)
     const [deleting, setDeleting] = useState<Message | null>(null)
-    const [forwarding, setForwarding] = useState<Message | null>(null)
+    const [forwarding, setForwarding] = useState<Message | Message[] | null>(null)
+    // "Select messages": ids of the picked messages, null when not selecting
+    const [picked, setPicked] = useState<Set<string> | null>(null)
+    const chatTheme = useInbox((s) => s.chatTheme)
     const [lightbox, setLightbox] = useState<string | null>(null)
     const [infoFor, setInfoFor] = useState<Message | null>(null)
     const jump = useInbox((s) => s.jump)
@@ -78,7 +87,7 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
     // open a chat: first page (once), mark as read, and fetch the contact's latest name and photo
     useEffect(() => {
         if (!selectedId) return
-        setReplyTo(null); setEditing(null); setSearchOpen(false); setHighlight("")
+        setReplyTo(null); setEditing(null); setSearchOpen(false); setHighlight(""); setPicked(null)
         if (hasMore === undefined) loadPage(selectedId)
         if (conversation && conversation.unread_count > 0) {
             clearUnread(selectedId)
@@ -179,7 +188,7 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
             onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false) }}
             onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f && !conversation.blocked) setDroppedFile(f) }}
         >
-            <ChatHeader conversation={conversation} onBack={() => select(null)} onSearch={() => setSearchOpen((v) => !v)} />
+            <ChatHeader onSelect={() => setPicked(new Set())} conversation={conversation} onBack={() => select(null)} onSearch={() => setSearchOpen((v) => !v)} />
 
             {searchOpen && (
                 <ChatSearch supabase={supabase} conversationId={conversation.id}
@@ -188,7 +197,7 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
                     onPick={(m) => { void jumpTo((x) => x.id === m.id, m.created_at) }} />
             )}
 
-            <div className="wa-chat-bg relative min-h-0 flex-1">
+            <div className="wa-chat-bg relative min-h-0 flex-1" style={chatThemeStyle(chatTheme)}>
                 {messages.length === 0 && !loading ? (
                     <div className="flex h-full items-center justify-center p-6 text-center text-xs text-muted-foreground">No messages yet. Say hello 👋</div>
                 ) : (
@@ -215,7 +224,19 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
                                             <span className="rounded-lg bg-white/95 px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-sm dark:bg-[#182229] dark:text-[#8696a0]">{dayLabel(m.created_at)}</span>
                                         </div>
                                     )}
-                                    <MessageBubble m={m} grouped={!!prev && !newDay && prev.direction === m.direction} actions={actions} highlight={highlight || undefined} flash={flashId === m.id} />
+                                    {picked ? (
+                                        <div role="checkbox" aria-checked={picked.has(m.id)} tabIndex={0}
+                                            onClick={() => { if (m.id.startsWith("tmp-")) return; const next = new Set(picked); if (next.has(m.id)) next.delete(m.id); else next.add(m.id); setPicked(next) }}
+                                            onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLElement).click() } }}
+                                            className={`-mx-3 flex cursor-pointer items-center gap-3 px-3 sm:-mx-[6%] sm:px-[6%] ${picked.has(m.id) ? "bg-[#25D366]/10" : "hover:bg-black/[0.03] dark:hover:bg-white/[0.03]"}`}>
+                                            <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[4px] border-2 ${picked.has(m.id) ? "border-[#25D366] bg-[#25D366] text-white" : "border-muted-foreground/50 bg-card"}`}>
+                                                {picked.has(m.id) && <Check className="h-3 w-3" strokeWidth={3} />}
+                                            </span>
+                                            <div className="pointer-events-none min-w-0 flex-1">
+                                                <MessageBubble m={m} inGroup={conversation.is_group} grouped={!!prev && !newDay && prev.direction === m.direction && (!conversation.is_group || prev.sender_id === m.sender_id)} actions={actions} highlight={highlight || undefined} />
+                                            </div>
+                                        </div>
+                                    ) : <MessageBubble m={m} inGroup={conversation.is_group} grouped={!!prev && !newDay && prev.direction === m.direction && (!conversation.is_group || prev.sender_id === m.sender_id)} actions={actions} highlight={highlight || undefined} flash={flashId === m.id} />}
                                 </div>
                             )
                         }}
@@ -235,7 +256,10 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
                 )}
             </div>
 
-            {conversation.blocked ? (
+            {picked ? (
+                <SelectionBar messages={messages.filter((m) => picked.has(m.id))} onCancel={() => setPicked(null)}
+                    onForward={(ms) => { setForwarding(ms); setPicked(null) }} onDone={() => setPicked(null)} />
+            ) : conversation.blocked ? (
                 <div className="flex items-center justify-between gap-3 border-t border-border/60 bg-red-50 px-4 py-3 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">
                     <span className="inline-flex items-center gap-1.5"><Ban className="h-3.5 w-3.5" />You blocked this contact. Their messages are not delivered and you can&apos;t send.</span>
                     <UnblockButton conversation={conversation} />
@@ -312,7 +336,9 @@ function ChatSearch({ supabase, conversationId, onQuery, onClose, onPick }: {
 
 // ─── header + contact actions ────────────────────────────────────────────────
 
-function ChatHeader({ conversation, onBack, onSearch }: { conversation: Conversation; onBack: () => void; onSearch: () => void }) {
+function ChatHeader({ conversation, onBack, onSearch, onSelect }: { conversation: Conversation; onBack: () => void; onSearch: () => void; onSelect: () => void }) {
+    const lists = useInbox(useShallow(selectLists))
+    const [themeOpen, setThemeOpen] = useState(false)
     const setInfoOpen = useInbox((s) => s.setInfoOpen)
     const infoOpen = useInbox((s) => s.infoOpen)
     const opts = useChatOptions(conversation)
@@ -321,14 +347,16 @@ function ChatHeader({ conversation, onBack, onSearch }: { conversation: Conversa
     const hint = profileNameHint(conversation)
     const shown = displayName(conversation)
     const phone = conversation.phone ? `+${conversation.phone}` : null
-    const sub = [shown !== phone ? phone : null, hint].filter(Boolean).join(" · ") || (phone ? "Tap for contact info" : "Number hidden by WhatsApp")
+    const sub = conversation.is_group
+        ? (conversation.participants_count ? `${conversation.participants_count} members · tap for group info` : "Tap for group info")
+        : [shown !== phone ? phone : null, hint].filter(Boolean).join(" · ") || (phone ? "Tap for contact info" : "Number hidden by WhatsApp")
 
     return (
         <header className="flex items-center gap-2 border-b border-border/60 bg-card px-3 py-2">
             <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden" onClick={onBack} aria-label="Back to conversations">
                 <ArrowLeft className="h-4 w-4" />
             </Button>
-            <button type="button" onClick={() => setInfoOpen(!infoOpen)} className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left" title="Contact info">
+            <button type="button" onClick={() => setInfoOpen(!infoOpen)} className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left" title={conversation.is_group ? "Group info" : "Contact info"}>
                 <ContactAvatar c={conversation} size={40} />
                 <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 truncate text-sm font-semibold leading-tight">
@@ -352,27 +380,53 @@ function ChatHeader({ conversation, onBack, onSearch }: { conversation: Conversa
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuItem onClick={() => setInfoOpen(true)}><Info className="h-4 w-4" />Contact info</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setInfoOpen(true)}><Info className="h-4 w-4" />{conversation.is_group ? "Group info" : "Contact info"}</DropdownMenuItem>
                     <DropdownMenuItem onClick={onSearch}><Search className="h-4 w-4" />Search</DropdownMenuItem>
-                    <DropdownMenuItem onClick={opts.askRename}><Pencil className="h-4 w-4" />{conversation.custom_name ? "Change your name for them" : "Rename contact"}</DropdownMenuItem>
-                    {phone && <DropdownMenuItem onClick={() => navigator.clipboard.writeText(phone).then(() => toast.success("Number copied"))}><Copy className="h-4 w-4" />Copy number</DropdownMenuItem>}
-                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={onSelect}><CheckSquare className="h-4 w-4" />Select messages</DropdownMenuItem>
                     {muted
                         ? <DropdownMenuItem onClick={() => opts.run("unmute")}><Bell className="h-4 w-4" />Unmute notifications</DropdownMenuItem>
-                        : <DropdownMenuItem onClick={opts.askMute}><BellOff className="h-4 w-4" />Mute notifications</DropdownMenuItem>}
+                        : (
+                            <DropdownMenuSub>
+                                <DropdownMenuSubTrigger className="gap-2"><BellOff className="h-4 w-4" />Mute notifications</DropdownMenuSubTrigger>
+                                <DropdownMenuSubContent>
+                                    <DropdownMenuItem onClick={() => opts.run("mute", 8)}>8 hours</DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => opts.run("mute", 168)}>1 week</DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => opts.run("mute", 0)}>Always</DropdownMenuItem>
+                                </DropdownMenuSubContent>
+                            </DropdownMenuSub>
+                        )}
+                    <DropdownMenuItem onClick={() => setThemeOpen(true)}><Palette className="h-4 w-4" />Chat theme</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => opts.run(conversation.favorite ? "unfavorite" : "favorite")}>{conversation.favorite ? <><HeartOff className="h-4 w-4" />Remove from Favorites</> : <><Heart className="h-4 w-4" />Add to Favorites</>}</DropdownMenuItem>
+                    <DropdownMenuSub>
+                        <DropdownMenuSubTrigger className="gap-2"><ListPlus className="h-4 w-4" />Add to list</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent className="w-52">
+                            {lists.map((l) => (
+                                <DropdownMenuItem key={l} onSelect={(e) => { e.preventDefault(); void opts.toggleList(l) }}>
+                                    <span className={`flex h-4 w-4 items-center justify-center rounded-[3px] border ${conversation.labels.includes(l) ? "border-[#25D366] bg-[#25D366] text-white" : "border-muted-foreground/50"}`}>{conversation.labels.includes(l) && <Check className="h-3 w-3" strokeWidth={3} />}</span>
+                                    <span className="truncate">{l}</span>
+                                </DropdownMenuItem>
+                            ))}
+                            {lists.length > 0 && <DropdownMenuSeparator />}
+                            <DropdownMenuItem onClick={opts.askNewList}><Plus className="h-4 w-4" />New list</DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    {!conversation.is_group && <DropdownMenuItem onClick={opts.askRename}><Pencil className="h-4 w-4" />{conversation.custom_name ? "Change your name for them" : "Rename contact"}</DropdownMenuItem>}
                     <DropdownMenuItem onClick={() => opts.run(conversation.pinned ? "unpin" : "pin")}>{conversation.pinned ? <><PinOff className="h-4 w-4" />Unpin chat</> : <><Pin className="h-4 w-4" />Pin chat</>}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => opts.run(conversation.archived ? "unarchive" : "archive")}>{conversation.archived ? <><ArchiveRestore className="h-4 w-4" />Unarchive chat</> : <><Archive className="h-4 w-4" />Archive chat</>}</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => opts.run("mark_unread")}><MessageCircle className="h-4 w-4" />Mark as unread</DropdownMenuItem>
                     <DropdownMenuItem onClick={opts.toggleStatus}>{conversation.status === "closed" ? <><CheckCircle2 className="h-4 w-4" />Reopen chat</> : <><XCircle className="h-4 w-4" />Close chat</>}</DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    {conversation.blocked
-                        ? <DropdownMenuItem onClick={opts.unblock}><ShieldCheck className="h-4 w-4" />Unblock contact</DropdownMenuItem>
-                        : <DropdownMenuItem onClick={opts.askBlock} className="text-red-600 focus:text-red-600"><Ban className="h-4 w-4" />Block contact</DropdownMenuItem>}
-                    <DropdownMenuItem onClick={opts.askClear} className="text-red-600 focus:text-red-600"><MinusCircle className="h-4 w-4" />Clear chat</DropdownMenuItem>
-                    <DropdownMenuItem onClick={opts.askDelete} className="text-red-600 focus:text-red-600"><Trash2 className="h-4 w-4" />Delete chat</DropdownMenuItem>
+                    <DropdownMenuItem onClick={opts.askClear}><MinusCircle className="h-4 w-4" />Clear chat</DropdownMenuItem>
+                    {conversation.is_group
+                        ? <DropdownMenuItem onClick={opts.askLeave} className="text-red-600 focus:text-red-600"><LogOut className="h-4 w-4" />Exit group</DropdownMenuItem>
+                        : <>
+                            {conversation.blocked
+                                ? <DropdownMenuItem onClick={opts.unblock}><ShieldCheck className="h-4 w-4" />Unblock contact</DropdownMenuItem>
+                                : <DropdownMenuItem onClick={opts.askBlock} className="text-red-600 focus:text-red-600"><Ban className="h-4 w-4" />Block contact</DropdownMenuItem>}
+                            <DropdownMenuItem onClick={opts.askDelete} className="text-red-600 focus:text-red-600"><Trash2 className="h-4 w-4" />Delete chat</DropdownMenuItem>
+                        </>}
                 </DropdownMenuContent>
             </DropdownMenu>
             {opts.dialogs}
+            {themeOpen && <ChatThemeDialog onClose={() => setThemeOpen(false)} />}
         </header>
     )
 }
@@ -390,6 +444,119 @@ function UnblockButton({ conversation }: { conversation: Conversation }) {
         }}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}Unblock
         </Button>
+    )
+}
+
+// ─── chat theme and select messages ──────────────────────────────────────────
+
+const CHAT_THEMES: { key: string; label: string; light: string; dark: string }[] = [
+    { key: "default", label: "Default", light: "#efeae2", dark: "#0b141a" },
+    { key: "mint", label: "Mint", light: "#d9fdd3", dark: "#0d2a22" },
+    { key: "sky", label: "Sky", light: "#d6ecfa", dark: "#0c2233" },
+    { key: "sand", label: "Sand", light: "#f6ecd6", dark: "#2a2216" },
+    { key: "rose", label: "Rose", light: "#fbe3ea", dark: "#2c1820" },
+    { key: "lavender", label: "Lavender", light: "#ebe4fb", dark: "#1f1a30" },
+    { key: "slate", label: "Slate", light: "#e3e7eb", dark: "#161c22" },
+    { key: "plain", label: "Plain", light: "#ffffff", dark: "#111b21" },
+]
+
+/** Inline background for the chosen theme; the default keeps the CSS doodle pattern. */
+function chatThemeStyle(key: string): React.CSSProperties | undefined {
+    const t = CHAT_THEMES.find((x) => x.key === key)
+    if (!t || t.key === "default") return undefined
+    return { ["--chat-bg" as string]: t.light, ["--chat-bg-dark" as string]: t.dark, backgroundColor: "var(--chat-bg)" }
+}
+
+function ChatThemeDialog({ onClose }: { onClose: () => void }) {
+    const chatTheme = useInbox((s) => s.chatTheme)
+    const setChatTheme = useInbox((s) => s.setChatTheme)
+    return (
+        <Dialog open onOpenChange={(v) => !v && onClose()}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Chat theme</DialogTitle>
+                    <DialogDescription>The background behind every chat, saved in this browser.</DialogDescription>
+                </DialogHeader>
+                <div className="grid grid-cols-4 gap-3">
+                    {CHAT_THEMES.map((t) => (
+                        <button key={t.key} type="button" onClick={() => setChatTheme(t.key)} className="flex flex-col items-center gap-1.5 text-xs">
+                            <span className={`relative flex h-16 w-full items-end justify-end overflow-hidden rounded-lg border p-1.5 ${chatTheme === t.key ? "ring-2 ring-[#25D366] ring-offset-2 ring-offset-background" : ""}`}>
+                                <span className="absolute inset-0 dark:hidden" style={{ background: t.light }} />
+                                <span className="absolute inset-0 hidden dark:block" style={{ background: t.dark }} />
+                                <span className="relative h-2.5 w-8 rounded bg-[#d9fdd3] shadow-sm dark:bg-[#005c4b]" />
+                            </span>
+                            {t.label}
+                        </button>
+                    ))}
+                </div>
+                <DialogFooter><Button onClick={onClose}>Done</Button></DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function SelectionBar({ messages, onCancel, onForward, onDone }: {
+    messages: Message[]; onCancel: () => void; onForward: (ms: Message[]) => void; onDone: () => void
+}) {
+    const upsertMessage = useInbox((s) => s.upsertMessage)
+    const removeMessage = useInbox((s) => s.removeMessage)
+    const [confirm, setConfirm] = useState(false)
+    const [busy, setBusy] = useState(false)
+    const live = messages.filter((m) => !m.deleted_at)
+    const allStarred = live.length > 0 && live.every((m) => m.starred)
+    const allMine = live.length > 0 && live.every((m) => m.direction === "out")
+    const copy = () => {
+        const text = live.map((m) => `[${dayLabel(m.created_at)} ${timeLabel(m.created_at)}] ${m.direction === "out" ? "You" : m.sender_name ?? "Them"}: ${m.body ?? previewOf(m)}`).join("\n")
+        navigator.clipboard.writeText(text).then(() => { toast.success(`${live.length} message${live.length === 1 ? "" : "s"} copied`); onDone() })
+    }
+    const star = async () => {
+        setBusy(true)
+        for (const m of live) {
+            const r = await starInboxMessage(m.id, !allStarred)
+            if (r.ok && r.message) upsertMessage(r.message)
+        }
+        setBusy(false)
+        toast.success(allStarred ? "Unstarred" : "Starred")
+        onDone()
+    }
+    const remove = async (everyone: boolean) => {
+        setBusy(true)
+        let failed = 0
+        for (const m of messages) {
+            const r = await deleteInboxMessage(m.id, everyone)
+            if (!r.ok) { failed++; continue }
+            if (r.removed) removeMessage(m.conversation_id, r.removed)
+            else if (r.message) upsertMessage(r.message)
+        }
+        setBusy(false)
+        setConfirm(false)
+        if (failed) toast.error(`${failed} could not be deleted`)
+        else toast.success(`${messages.length} deleted`)
+        onDone()
+    }
+    const n = messages.length
+    return (
+        <div className="flex items-center gap-2 border-t border-border/60 bg-[#f0f2f5] px-3 py-2.5 dark:bg-[#202c33]">
+            <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onCancel} aria-label="Cancel selection"><X className="h-5 w-5" /></Button>
+            <span className="flex-1 text-sm">{n} selected</span>
+            <Button variant="ghost" size="icon" className="h-9 w-9" disabled={!live.length || busy} onClick={copy} aria-label="Copy" title="Copy"><Copy className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" className="h-9 w-9" disabled={!live.length || busy} onClick={star} aria-label={allStarred ? "Unstar" : "Star"} title={allStarred ? "Unstar" : "Star"}>{allStarred ? <StarOff className="h-5 w-5" /> : <Star className="h-5 w-5" />}</Button>
+            <Button variant="ghost" size="icon" className="h-9 w-9" disabled={!n || busy} onClick={() => setConfirm(true)} aria-label="Delete" title="Delete"><Trash2 className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" className="h-9 w-9" disabled={!live.length || busy} onClick={() => onForward(live)} aria-label="Forward" title="Forward"><Forward className="h-5 w-5" /></Button>
+            <AlertDialog open={confirm} onOpenChange={(v) => !v && setConfirm(false)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete {n} message{n === 1 ? "" : "s"}?</AlertDialogTitle>
+                        <AlertDialogDescription>{allMine ? "“Delete for everyone” removes them from their phone too. “Delete for me” only removes them here and on your phone." : "This removes them here and on your phone. Others keep their copy."}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="gap-2 sm:gap-0">
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <Button variant="outline" disabled={busy} onClick={() => remove(false)}>Delete for me</Button>
+                        {allMine && <Button disabled={busy} className="bg-red-600 text-white hover:bg-red-700" onClick={() => remove(true)}>{busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Delete for everyone</Button>}
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
     )
 }
 
@@ -471,7 +638,8 @@ function DeleteDialog({ m, onClose }: { m: Message | null; onClose: () => void }
     )
 }
 
-function ForwardDialog({ m, fromId, onClose }: { m: Message | null; fromId: string; onClose: () => void }) {
+function ForwardDialog({ m: one, fromId, onClose }: { m: Message | Message[] | null; fromId: string; onClose: () => void }) {
+    const many = one ? (Array.isArray(one) ? one : [one]) : []
     const conversations = useInbox((s) => s.conversations)
     const [q, setQ] = useState("")
     const [busy, setBusy] = useState<string | null>(null)
@@ -482,21 +650,23 @@ function ForwardDialog({ m, fromId, onClose }: { m: Message | null; fromId: stri
             .filter((c) => !term || displayName(c).toLowerCase().includes(term) || (c.phone ?? "").includes(term.replace(/\D/g, "") || "~"))
             .slice(0, 60)
     }, [conversations, q, fromId])
-    if (!m) return null
+    if (!many.length) return null
     const send = async (c: Conversation) => {
         setBusy(c.id)
-        const r = await forwardInboxMessage(m.id, c.id)
+        for (const x of many) {
+            const r = await forwardInboxMessage(x.id, c.id)
+            if (!r.ok) { setBusy(null); toast.error(r.error); return }
+        }
         setBusy(null)
-        if (!r.ok) { toast.error(r.error); return }
-        toast.success(`Forwarded to ${displayName(c)}`)
+        toast.success(`${many.length > 1 ? `${many.length} messages forwarded` : "Forwarded"} to ${displayName(c)}`)
         onClose()
     }
     return (
         <Dialog open onOpenChange={(v) => !v && onClose()}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Forward message</DialogTitle>
-                    <DialogDescription className="line-clamp-2">{previewOf(m)}</DialogDescription>
+                    <DialogTitle>{many.length > 1 ? `Forward ${many.length} messages` : "Forward message"}</DialogTitle>
+                    <DialogDescription className="line-clamp-2">{many.length > 1 ? "They are sent in order." : previewOf(many[0]!)}</DialogDescription>
                 </DialogHeader>
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" autoFocus className="h-9 text-sm" />
                 <ul className="-mx-2 max-h-80 overflow-y-auto">
@@ -528,11 +698,11 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
     const conversationId = conversation.id
     const [text, setText] = useState("")
     const [file, setFile] = useState<File | null>(null)
+    const [asSticker, setAsSticker] = useState(false)
     const [sending, setSending] = useState(false)
     const [emojiOpen, setEmojiOpen] = useState(false)
     const upsertMessage = useInbox((s) => s.upsertMessage)
     const ref = useRef<HTMLTextAreaElement>(null)
-    const fileRef = useRef<HTMLInputElement>(null)
     const lastTyping = useRef(0)
     const filePreview = useMemo(() => (file && file.type.startsWith("image/") ? URL.createObjectURL(file) : null), [file])
     useEffect(() => () => { if (filePreview) URL.revokeObjectURL(filePreview) }, [filePreview])
@@ -544,8 +714,9 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
     useEffect(() => { if (replyTo) ref.current?.focus() }, [replyTo])
     useEffect(() => { if (droppedFile) { pickFile(droppedFile); onDroppedFileTaken() } }) // eslint-disable-line react-hooks/exhaustive-deps
 
-    const pickFile = (f: File | null) => {
+    const pickFile = (f: File | null, opts?: { sticker?: boolean }) => {
         if (!f) return
+        setAsSticker(!!opts?.sticker)
         const kind = mediaKindOfMime(f.type || "application/octet-stream")
         const limit = MEDIA_LIMITS[kind] ?? MEDIA_LIMITS.document!
         if (f.size > limit) { toast.error(`${kind === "sticker" ? "Sticker" : kind[0]!.toUpperCase() + kind.slice(1)} files can be at most ${formatBytes(limit)} on WhatsApp`); return }
@@ -571,15 +742,15 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
     const optimisticBase = (clientRef: string): Message => ({
         id: `tmp-${clientRef}`, conversation_id: conversationId, channel: conversation.channel, chat_id: conversation.chat_id,
         direction: "out", type: "text", body: null, media_url: null, media_mime: null, status: "pending", wa_message_id: null,
-        client_ref: clientRef, sender_name: null, error: null, media_name: null, media_size: null, is_voice: false,
+        client_ref: clientRef, sender_name: null, sender_id: null, error: null, media_name: null, media_size: null, is_voice: false,
         quoted_wa_id: replyTo?.wa_message_id ?? null, quoted_body: replyTo?.body ?? null, quoted_type: replyTo?.type ?? null,
         quoted_from_me: replyTo ? replyTo.direction === "out" : null, reactions: {}, edited_at: null, starred: false, deleted_at: null,
         created_at: new Date().toISOString(),
     })
 
-    const sendFile = async (f: File, caption: string, voice = false) => {
+    const sendFile = async (f: File, caption: string, voice = false, sticker = false) => {
         const clientRef = crypto.randomUUID()
-        const kind = mediaKindOfMime(f.type || "application/octet-stream")
+        const kind = sticker ? "sticker" : mediaKindOfMime(f.type || "application/octet-stream")
         const optimistic: Message = {
             ...optimisticBase(clientRef), type: kind, body: voice ? null : caption || null,
             media_url: URL.createObjectURL(f), media_mime: f.type || null, media_name: voice ? null : f.name, media_size: f.size, is_voice: voice,
@@ -594,6 +765,7 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
         form.append("caption", voice ? "" : caption)
         form.append("client_ref", clientRef)
         if (voice) form.append("voice", "1")
+        if (sticker) form.append("sticker", "1")
         if (reply) form.append("reply_to", reply.id)
         const r = await sendInboxMedia(form)
         if (!r.ok) upsertMessage({ ...optimistic, status: "failed", error: r.error })
@@ -621,7 +793,7 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
         if (file) {
             const f = file
             setFile(null)
-            await sendFile(f, body)
+            await sendFile(f, asSticker ? "" : body, false, asSticker)
         } else {
             const clientRef = crypto.randomUUID()
             const optimistic: Message = { ...optimisticBase(clientRef), body }
@@ -638,6 +810,15 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
     }
 
     const canSend = (!!text.trim() || !!file) && !sending
+
+    const compose = async (input: ComposeInput) => {
+        const clientRef = crypto.randomUUID()
+        const r = await sendInboxCompose(conversationId, input, clientRef)
+        if (!r.ok) { toast.error(r.error); return false }
+        if (r.message) upsertMessage(r.message)
+        onSent()
+        return true
+    }
 
     return (
         <div className="border-t border-border/60 bg-[#f0f2f5] dark:bg-[#202c33]">
@@ -665,7 +846,7 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
                     )}
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{file.name}</p>
-                        <p className="text-[11px] text-muted-foreground">{formatBytes(file.size)} · {mediaKindOfMime(file.type || "application/octet-stream")}{text.trim() ? "" : " · add a caption below (optional)"}</p>
+                        <p className="text-[11px] text-muted-foreground">{formatBytes(file.size)} · {asSticker ? "sends as a sticker" : `${mediaKindOfMime(file.type || "application/octet-stream")}${text.trim() ? "" : " · add a caption below (optional)"}`}</p>
                     </div>
                     <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setFile(null)} aria-label="Remove attachment"><X className="h-4 w-4" /></Button>
                 </div>
@@ -680,13 +861,7 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
                         <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground" onClick={() => setEmojiOpen((v) => !v)} aria-label="Emoji" title="Emoji">
                             <Smile className="h-5 w-5" />
                         </Button>
-                        <input ref={fileRef} type="file" className="hidden" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip"
-                            onChange={(e) => { pickFile(e.target.files?.[0] ?? null); e.target.value = "" }} />
-                        {!editing && (
-                            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground" onClick={() => fileRef.current?.click()} disabled={sending} aria-label="Attach a file" title="Photo, video, audio or document">
-                                <Paperclip className="h-5 w-5" />
-                            </Button>
-                        )}
+                        {!editing && <AttachMenu disabled={sending} isGroup={conversation.is_group} onFile={pickFile} onCompose={compose} />}
                         <textarea
                             ref={ref}
                             value={text}
@@ -697,7 +872,7 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
                             }}
                             onPaste={(e) => { const f = Array.from(e.clipboardData.files)[0]; if (f) { e.preventDefault(); pickFile(f) } }}
                             rows={1}
-                            placeholder={file ? "Caption (optional)" : "Type a message"}
+                            placeholder={file ? (asSticker ? "Press Enter to send the sticker" : "Caption (optional)") : "Type a message"}
                             className="max-h-32 min-h-[40px] flex-1 resize-none rounded-lg border-0 bg-card px-3 py-2.5 text-sm outline-none ring-1 ring-transparent focus:ring-[#25D366]/60"
                             onInput={resize}
                         />

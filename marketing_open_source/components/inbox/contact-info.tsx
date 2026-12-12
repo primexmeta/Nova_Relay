@@ -14,6 +14,7 @@ import { inboxContactProfile } from "@/app/inbox-actions"
 import { MESSAGE_COLS, dayLabel, displayName, formatBytes, isMuted, previewOf, timeLabel, type Conversation, type Message } from "@/lib/inbox/types"
 import { useInbox } from "./store"
 import { ContactAvatar } from "./contact-avatar"
+import { ArchiveTrayIcon } from "./wa-icons"
 import { useChatOptions } from "./chat-options"
 
 type Tab = "media" | "links" | "docs"
@@ -32,6 +33,8 @@ export function ContactInfo({ supabase, conversation }: { supabase: SupabaseClie
     const [counts, setCounts] = useState({ media: 0, links: 0, docs: 0 })
     const [starred, setStarred] = useState<Message[]>([])
     const [groups, setGroups] = useState<{ id: string; name: string; participants: number | null }[] | null>(null)
+    const [members, setMembers] = useState<{ list: { id: string; name: string; admin: boolean }[]; total: number } | null>(null)
+    const [showAll, setShowAll] = useState(false)
     const id = conversation.id
 
     useEffect(() => {
@@ -51,7 +54,12 @@ export function ContactInfo({ supabase, conversation }: { supabase: SupabaseClie
             setCounts({ media: m.count ?? 0, links: l.count ?? 0, docs: d.count ?? 0 })
         })
         setGroups(null)
-        inboxContactProfile(id).then((r) => { if (!gone) setGroups(r.ok ? r.common_groups : []) })
+        setMembers(null)
+        inboxContactProfile(id).then((r) => {
+            if (gone) return
+            setGroups(r.ok ? r.common_groups : [])
+            setMembers(r.ok && r.members ? { list: r.members, total: r.members_total ?? r.members.length } : null)
+        })
         return () => { gone = true }
     }, [supabase, id])
 
@@ -65,7 +73,7 @@ export function ContactInfo({ supabase, conversation }: { supabase: SupabaseClie
         <aside className="flex h-full flex-col bg-muted/30">
             <header className="flex items-center gap-3 border-b border-border/60 bg-card px-3 py-3">
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setInfoOpen(false)} aria-label="Close contact info"><X className="h-4 w-4" /></Button>
-                <h2 className="text-sm font-semibold">Contact info</h2>
+                <h2 className="text-sm font-semibold">{conversation.is_group ? "Group info" : "Contact info"}</h2>
             </header>
 
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-6">
@@ -78,20 +86,26 @@ export function ContactInfo({ supabase, conversation }: { supabase: SupabaseClie
                         {name}
                         {conversation.is_business && <BadgeCheck className="h-4 w-4 text-[#25D366]" aria-label="Business account" />}
                     </p>
+                    {conversation.is_group && <p className="mt-0.5 text-sm text-muted-foreground">Group · {conversation.participants_count ?? members?.total ?? "—"} members</p>}
                     {phone && phone !== name && <p className="mt-0.5 text-sm text-muted-foreground">{phone}</p>}
                     {conversation.push_name && conversation.push_name !== name && <p className="mt-0.5 text-xs text-muted-foreground">~{conversation.push_name}</p>}
-                    {!phone && <p className="mt-0.5 text-xs text-muted-foreground">Number hidden by WhatsApp</p>}
+                    {!phone && !conversation.is_group && <p className="mt-0.5 text-xs text-muted-foreground">Number hidden by WhatsApp</p>}
                     <div className="mt-4 flex gap-2">
                         {phone && <ActionChip icon={Copy} label="Copy" onClick={() => navigator.clipboard.writeText(phone).then(() => toast.success("Number copied"))} />}
-                        <ActionChip icon={Pencil} label="Rename" onClick={opts.askRename} />
+                        {!conversation.is_group && <ActionChip icon={Pencil} label="Rename" onClick={opts.askRename} />}
                     </div>
                 </section>
 
                 {/* about / business */}
                 <section className="space-y-3 bg-card px-5 py-4">
                     <div>
+                        {conversation.is_group ? (<>
+                            <p className="text-xs text-muted-foreground">Description</p>
+                            <p className="mt-0.5 whitespace-pre-wrap text-sm">{conversation.group_description || <span className="text-muted-foreground">No description</span>}</p>
+                        </>) : (<>
                         <p className="text-xs text-muted-foreground">About{conversation.about && conversation.about_set_at ? ` · ${dayLabel(conversation.about_set_at)}` : ""}</p>
                         <p className="mt-0.5 whitespace-pre-wrap text-sm">{conversation.about || <span className="text-muted-foreground">Hidden or not set</span>}</p>
+                        </>)}
                     </div>
                     {conversation.is_business && (
                         <div className="space-y-2 border-t border-border/60 pt-3 text-sm">
@@ -183,12 +197,30 @@ export function ContactInfo({ supabase, conversation }: { supabase: SupabaseClie
                         onChange={(v) => (v ? opts.askMute() : opts.run("unmute"))} />
                     <ToggleRow icon={Pin} label="Pin chat" hint={conversation.pinned ? "Shown at the top of the list" : undefined} checked={conversation.pinned} disabled={opts.busy}
                         onChange={(v) => opts.run(v ? "pin" : "unpin")} />
-                    <Row icon={conversation.archived ? ArchiveRestore : Archive} label={conversation.archived ? "Unarchive chat" : "Archive chat"} onClick={() => opts.run(conversation.archived ? "unarchive" : "archive")} />
+                    <Row icon={conversation.archived ? ArchiveRestore : ArchiveTrayIcon} label={conversation.archived ? "Unarchive chat" : "Archive chat"} onClick={() => opts.run(conversation.archived ? "unarchive" : "archive")} />
                     <Row icon={conversation.status === "closed" ? CheckCircle2 : XCircle} label={conversation.status === "closed" ? "Reopen chat" : "Close chat"} hint="Inbox only: closed chats reopen when they write again" onClick={opts.toggleStatus} />
                     <Row icon={Lock} label="Encryption" hint="Messages are end-to-end encrypted on WhatsApp" />
                 </section>
 
-                {/* groups in common */}
+                {conversation.is_group ? (
+                    <section className="bg-card px-5 py-4">
+                        <p className="mb-2 flex items-center gap-2 text-sm"><Users className="h-4 w-4 text-muted-foreground" />{members ? `${members.total} members` : "Members"}</p>
+                        {members === null ? <Empty>Loading…</Empty> : (
+                            <ul className="space-y-0.5">
+                                {members.list.slice(0, showAll ? undefined : 12).map((p) => (
+                                    <li key={p.id} className="flex items-center gap-3 rounded-md px-2 py-1.5">
+                                        <ContactAvatar c={{ id: p.id, name: p.name.replace(/^~/, ""), phone: null, push_name: null, custom_name: null, avatar_url: null }} size={36} />
+                                        <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
+                                        {p.admin && <span className="rounded bg-[#D9FDD3] px-1.5 py-px text-[10px] font-medium text-[#0A6B3A] dark:bg-[#103529] dark:text-[#25D366]">Group admin</span>}
+                                    </li>
+                                ))}
+                                {!showAll && members.list.length > 12 && (
+                                    <li><button type="button" onClick={() => setShowAll(true)} className="w-full rounded-md px-2 py-2 text-left text-sm text-[#128C7E] hover:bg-muted/60 dark:text-[#25D366]">View all ({members.list.length - 12} more)</button></li>
+                                )}
+                            </ul>
+                        )}
+                    </section>
+                ) : (
                 <section className="bg-card px-5 py-4">
                     <p className="mb-2 flex items-center gap-2 text-sm"><Users className="h-4 w-4 text-muted-foreground" />Groups in common<span className="ml-auto text-xs text-muted-foreground">{groups?.length ?? ""}</span></p>
                     {groups === null ? <Empty>Loading…</Empty> : groups.length ? (
@@ -204,13 +236,15 @@ export function ContactInfo({ supabase, conversation }: { supabase: SupabaseClie
                     ) : <Empty>No groups in common</Empty>}
                 </section>
 
+                )}
+
                 {/* danger */}
                 <section className="bg-card py-1">
-                    {conversation.blocked
+                    {!conversation.is_group && (conversation.blocked
                         ? <Row icon={ShieldCheck} label={`Unblock ${name}`} onClick={opts.unblock} />
-                        : <Row icon={Ban} label={`Block ${name}`} danger onClick={opts.askBlock} />}
+                        : <Row icon={Ban} label={`Block ${name}`} danger onClick={opts.askBlock} />)}
                     <Row icon={XCircle} label="Clear chat" danger onClick={opts.askClear} />
-                    <Row icon={Trash2} label="Delete chat" danger onClick={opts.askDelete} />
+                    {!conversation.is_group && <Row icon={Trash2} label="Delete chat" danger onClick={opts.askDelete} />}
                 </section>
             </div>
 
@@ -240,7 +274,7 @@ function InfoLine({ icon: Icon, children }: { icon: typeof MapPin; children: Rea
     return <p className="flex items-start gap-2 text-xs"><Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0">{children}</span></p>
 }
 
-function Row({ icon: Icon, label, hint, danger, onClick }: { icon: typeof Info; label: string; hint?: string; danger?: boolean; onClick?: () => void }) {
+function Row({ icon: Icon, label, hint, danger, onClick }: { icon: React.ComponentType<{ className?: string }>; label: string; hint?: string; danger?: boolean; onClick?: () => void }) {
     const inner = (
         <>
             <Icon className={`h-4 w-4 shrink-0 ${danger ? "text-red-600" : "text-muted-foreground"}`} />

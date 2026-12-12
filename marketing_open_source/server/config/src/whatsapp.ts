@@ -349,6 +349,8 @@ export const initializeWhatsAppClient = (): Client => {
             // Run automation engine only for new messages in personal chats (not groups)
             const isGroup = from.endsWith("@g.us");
             // Inbox (chat UI): DMs only, media goes to Storage
+            // groups go to the inbox too
+            if (isGroup) recordWebMessage(msg, downloaded, null).catch((e) => log.error(`[Inbox] record group: ${e instanceof Error ? e.message : e}`));
             if (!isGroup) {
                 const phone = await phoneForChat(client, from);
                 recordWebMessage(msg, downloaded, phone)

@@ -441,6 +441,17 @@ create table public.wa_conversations (
     archived               boolean not null default false,
     -- muted until this time; 'infinity' for "always"
     muted_until            timestamptz,
+    -- a group chat (@g.us): name is the group's subject, participants_count and group_description from WhatsApp
+    is_group               boolean not null default false,
+    participants_count     integer,
+    group_description      text,
+    -- your own number ("Message yourself")
+    is_self                boolean not null default false,
+    -- in the Favorites filter
+    favorite               boolean not null default false,
+    -- tick state of the last message when it is ours, and who sent the last message in a group
+    last_message_status    text,
+    last_message_sender    text,
     created_at             timestamptz not null default now(),
     updated_at             timestamptz not null default now(),
     constraint wa_conversations_channel_chat_id_key unique (channel, chat_id)
@@ -450,6 +461,7 @@ comment on table public.wa_conversations is
     'blocked) so the list never scans messages.';
 create index wa_conversations_last_idx on public.wa_conversations (last_message_at desc nulls last);
 -- profile photo refresh picks the chats checked longest ago
+create index wa_conversations_group_idx on public.wa_conversations (last_message_at desc) where is_group;
 create index wa_conversations_avatar_checked_idx on public.wa_conversations (avatar_checked_at nulls first);
 
 create table public.wa_messages (
@@ -469,6 +481,8 @@ create table public.wa_messages (
     -- set by the dashboard on send so the optimistic bubble can be matched to the row
     client_ref      text,
     sender_name     text,
+    -- in a group: who sent it (their WhatsApp id)
+    sender_id       text,
     error           text,
     -- file name and size of an attachment (documents show them)
     media_name      text,
@@ -520,6 +534,8 @@ begin
         end) end,
         last_message_at = new.created_at,
         last_message_direction = new.direction,
+        last_message_status = new.status,
+        last_message_sender = case when new.direction = 'in' then new.sender_name end,
         unread_count = case when new.direction = 'in' then unread_count + 1 else unread_count end,
         status = 'open',
         updated_at = now()
@@ -532,6 +548,24 @@ $$;
 create trigger trg_wa_messages_after_insert
     after insert on public.wa_messages
     for each row execute function public.wa_messages_after_insert();
+
+-- Ticks in the chat list follow the delivery status of the chat's latest message.
+create function public.wa_messages_after_status() returns trigger
+    language plpgsql
+    set search_path = ''
+as $$
+begin
+    update public.wa_conversations
+    set last_message_status = new.status
+    where id = new.conversation_id and last_message_at = new.created_at;
+    return new;
+end;
+$$;
+
+create trigger trg_wa_messages_after_status
+    after update of status on public.wa_messages
+    for each row when (old.status is distinct from new.status)
+    execute function public.wa_messages_after_status();
 
 create table public.whatsapp_conversation_summaries (
     id                 uuid primary key default gen_random_uuid(),

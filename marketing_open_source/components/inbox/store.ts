@@ -3,7 +3,7 @@
 import { create } from "zustand"
 import type { Conversation, Message } from "@/lib/inbox/types"
 
-type Filter = "all" | "unread" | "archived"
+export type Filter = "all" | "unread" | "favorites" | "groups" | "archived" | `list:${string}`
 
 interface InboxState {
     conversations: Record<string, Conversation>
@@ -16,6 +16,9 @@ interface InboxState {
     query: string
     /** Contact info panel open beside the chat */
     infoOpen: boolean
+    /** chat wallpaper colour key, kept in this browser */
+    chatTheme: string
+    setChatTheme: (t: string) => void
     /** a message another panel asked the chat to scroll to */
     jump: { id: string; created_at: string } | null
 
@@ -59,6 +62,8 @@ export const useInbox = create<InboxState>((set) => ({
     filter: "all",
     query: "",
     infoOpen: false,
+    chatTheme: typeof window === "undefined" ? "default" : localStorage.getItem("inbox-chat-theme") ?? "default",
+    setChatTheme: (chatTheme) => { try { localStorage.setItem("inbox-chat-theme", chatTheme) } catch { /* private mode */ } set({ chatTheme }) },
     jump: null,
 
     setConversations: (rows) => set({ conversations: Object.fromEntries(rows.map((r) => [r.id, r])) }),
@@ -104,8 +109,12 @@ export const selectVisible = (s: InboxState): Conversation[] => {
     return Object.values(s.conversations)
         // archived chats live under their own filter, as on the phone
         .filter((c) => (s.filter === "archived" ? c.archived : !c.archived || !!q))
-        .filter((c) => (s.filter === "unread" ? c.unread_count > 0 : true))
+        .filter((c) => (s.filter === "unread" ? c.unread_count > 0 : s.filter === "favorites" ? c.favorite : s.filter === "groups" ? c.is_group : s.filter.startsWith("list:") ? c.labels.includes(s.filter.slice(5)) : true))
         .filter((c) => !q || [c.custom_name, c.name, c.push_name].some((n) => (n ?? "").toLowerCase().includes(q)) || (!!c.phone && !!q.replace(/\D/g, "") && c.phone.includes(q.replace(/\D/g, ""))) || (c.last_message_text ?? "").toLowerCase().includes(q))
         // pinned chats first, then newest
         .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.last_message_at ?? "").localeCompare(a.last_message_at ?? ""))
 }
+
+/** Every list name in use, A to Z. */
+export const selectLists = (s: { conversations: Record<string, Conversation> }) =>
+    [...new Set(Object.values(s.conversations).flatMap((c) => c.labels ?? []))].sort((a, b) => a.localeCompare(b))

@@ -156,8 +156,11 @@ function Reactions({ m, onReact }: { m: Message; onReact: (m: Message, emoji: st
 
 // ─── bubble ──────────────────────────────────────────────────────────────────
 
-export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, highlight, flash }: {
-    m: Message; grouped: boolean; actions: BubbleActions; highlight?: string; flash?: boolean
+const SENDER_COLORS = ["#e542a3", "#1f7aec", "#d4762c", "#02a698", "#9c27b0", "#c0392b", "#5e8d00", "#7f66ff", "#b8860b", "#00838f"]
+const senderColor = (key: string) => { let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) | 0; return SENDER_COLORS[Math.abs(h) % SENDER_COLORS.length] }
+
+export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, highlight, flash, inGroup }: {
+    m: Message; grouped: boolean; actions: BubbleActions; highlight?: string; flash?: boolean; inGroup?: boolean
 }) {
     const out = m.direction === "out"
     const [reactOpen, setReactOpen] = useState(false)

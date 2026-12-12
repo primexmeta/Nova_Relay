@@ -33,6 +33,13 @@ export interface ConversationRow {
     pinned: boolean;
     archived: boolean;
     muted_until: string | null;
+    is_group: boolean;
+    participants_count: number | null;
+    group_description: string | null;
+    is_self: boolean;
+    favorite: boolean;
+    last_message_status: string | null;
+    last_message_sender: string | null;
 }
 
 export interface MessageRow {
@@ -49,6 +56,7 @@ export interface MessageRow {
     wa_message_id: string | null;
     client_ref: string | null;
     sender_name: string | null;
+    sender_id: string | null;
     error: string | null;
     media_name: string | null;
     media_size: number | null;
@@ -76,6 +84,8 @@ export interface NewMessage {
     waMessageId?: string | null;
     clientRef?: string | null;
     senderName?: string | null;
+    /** in a group: the sender's WhatsApp id */
+    senderId?: string | null;
     /** unix seconds; defaults to now */
     timestamp?: number;
     /** contact display name, used to fill the conversation name when we don't have one */
@@ -99,8 +109,8 @@ export interface Quote {
     fromMe: boolean | null;
 }
 
-const CONV_COLS = "id, channel, chat_id, phone, name, push_name, custom_name, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked, avatar_url, avatar_source, avatar_checked_at, about, about_set_at, is_business, business_profile, pinned, archived, muted_until";
-const MSG_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, error, media_name, media_size, is_voice, quoted_wa_id, quoted_body, quoted_type, quoted_from_me, reactions, edited_at, starred, deleted_at, created_at";
+const CONV_COLS = "id, channel, chat_id, phone, name, push_name, custom_name, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked, avatar_url, avatar_source, avatar_checked_at, about, about_set_at, is_business, business_profile, pinned, archived, muted_until, is_group, participants_count, group_description, is_self, favorite, last_message_status, last_message_sender";
+const MSG_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, sender_id, error, media_name, media_size, is_voice, quoted_wa_id, quoted_body, quoted_type, quoted_from_me, reactions, edited_at, starred, deleted_at, created_at";
 
 /** The conversation for a contact on a channel, created on first contact. */
 const chatExists = async (channel: Channel, chatId: string) => {
@@ -126,7 +136,8 @@ export const realName = (n: string | null | undefined): string | null => {
 export const ensureConversation = async (channel: Channel, chatId: string, who: ContactNames = {}, phone?: string | null): Promise<ConversationRow | null> => {
     // An @lid chat id is WhatsApp's private id, not a phone number: only store a number we actually know, and never
     // overwrite a known number with nothing.
-    const knownPhone = phone ? digitsOf(phone) : chatId.endsWith("@c.us") ? digitsOf(chatId) : null;
+    const isGroup = chatId.endsWith("@g.us");
+    const knownPhone = isGroup ? null : phone ? digitsOf(phone) : chatId.endsWith("@c.us") ? digitsOf(chatId) : null;
     // One person, one chat: WhatsApp may address the same contact by number (@c.us) or by private id (@lid). When we
     // already have a chat for this number under the other id, use it (the private-id one first, as WhatsApp does).
     if (knownPhone) {
@@ -149,6 +160,7 @@ export const ensureConversation = async (channel: Channel, chatId: string, who: 
         .upsert(
             {
                 channel, chat_id: chatId,
+                ...(isGroup ? { is_group: true } : {}),
                 ...(knownPhone ? { phone: knownPhone } : {}),
                 ...(realName(who.name) ? { name: realName(who.name) } : {}),
                 ...(realName(who.pushName) ? { push_name: realName(who.pushName) } : {}),
@@ -170,7 +182,7 @@ export const ensureConversation = async (channel: Channel, chatId: string, who: 
  * reports our own sends twice: once from the send call, once as a message_create event).
  */
 export const insertMessage = async (m: NewMessage, opts: { merge?: boolean } = {}): Promise<MessageRow | null> => {
-    const conv = await ensureConversation(m.channel, m.chatId, { pushName: m.contactName ?? null }, m.phone ?? null);
+    const conv = await ensureConversation(m.channel, m.chatId, m.chatId.endsWith("@g.us") ? {} : { pushName: m.contactName ?? null }, m.phone ?? null);
     if (!conv) return null;
     const row = {
         conversation_id: conv.id,
@@ -185,6 +197,7 @@ export const insertMessage = async (m: NewMessage, opts: { merge?: boolean } = {
         wa_message_id: m.waMessageId ?? null,
         client_ref: m.clientRef ?? null,
         sender_name: m.senderName ?? null,
+        ...(m.senderId ? { sender_id: m.senderId } : {}),
         ...(m.mediaName ? { media_name: m.mediaName } : {}),
         ...(m.mediaSize ? { media_size: m.mediaSize } : {}),
         ...(m.isVoice ? { is_voice: true } : {}),
@@ -251,7 +264,8 @@ export const lastIncomingMessageId = async (conversationId: string): Promise<str
 
 /** Dashboard edits on a conversation (name, blocked flag, open/closed). */
 export type ConversationPatch = Partial<Pick<ConversationRow,
-    "custom_name" | "name" | "push_name" | "blocked" | "status" | "unread_count" | "about" | "about_set_at" | "is_business" | "business_profile" | "pinned" | "archived" | "muted_until">>;
+    "custom_name" | "name" | "push_name" | "blocked" | "status" | "unread_count" | "about" | "about_set_at" | "is_business" | "business_profile" | "pinned" | "archived" | "muted_until"
+    | "is_group" | "participants_count" | "group_description" | "is_self" | "favorite" | "labels">>;
 
 export const patchConversation = async (id: string, patch: ConversationPatch): Promise<ConversationRow | null> => {
     const { data, error } = await supabase.from("wa_conversations").update(patch).eq("id", id).select(CONV_COLS).maybeSingle();

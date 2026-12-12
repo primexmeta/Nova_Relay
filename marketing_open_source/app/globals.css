@@ -667,3 +667,7 @@
   background-color: #0b141a;
   background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
 }
+/* a chosen chat theme (inline --chat-bg / --chat-bg-dark) */
+.dark .wa-chat-bg[style*="--chat-bg"] {
+  background-color: var(--chat-bg-dark) !important;
+}

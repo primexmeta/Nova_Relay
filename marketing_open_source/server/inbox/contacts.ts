@@ -90,8 +90,19 @@ export const refreshContact = async (client: Client, conv: ConversationRow, minA
     if (inFlight.has(conv.id)) return;
     inFlight.add(conv.id);
     try {
+        if (conv.is_group || conv.chat_id.endsWith("@g.us")) {
+            // a group: its subject, description and member count
+            const chat = await withTimeout(client.getChatById(conv.chat_id), 10_000);
+            const meta = (chat as unknown as { groupMetadata?: { desc?: string; participants?: unknown[] } } | null)?.groupMetadata;
+            const patch: ConversationPatch = { is_group: true };
+            if (chat?.name && chat.name !== conv.name) patch.name = chat.name;
+            if ((meta?.desc ?? null) !== conv.group_description) patch.group_description = meta?.desc ?? null;
+            if (meta?.participants && meta.participants.length !== conv.participants_count) patch.participants_count = meta.participants.length;
+            Object.assign(patch, await chatFlags(client, conv));
+            await patchConversation(conv.id, patch);
+        }
         // names: saved contact name or business name, and their own profile name
-        const contact = await withTimeout(client.getContactById(conv.chat_id), 10_000);
+        const contact = conv.is_group || conv.chat_id.endsWith("@g.us") ? null : await withTimeout(client.getContactById(conv.chat_id), 10_000);
         if (contact) {
             const c = contact as unknown as { name?: string; pushname?: string; verifiedName?: string; isMyContact?: boolean };
             const name = realName(c.isMyContact ? c.name : null) ?? realName(c.verifiedName);
@@ -99,6 +110,8 @@ export const refreshContact = async (client: Client, conv: ConversationRow, minA
             const patch: ConversationPatch = {};
             if (name !== conv.name && (name || c.isMyContact === false)) patch.name = name;
             if (pushName && pushName !== conv.push_name) patch.push_name = pushName;
+            const isMe = !!(contact as unknown as { isMe?: boolean }).isMe;
+            if (isMe !== conv.is_self) patch.is_self = isMe;
             // About line and business profile
             const about = await fetchAbout(client, conv.chat_id);
             if (about && about.text !== conv.about) { patch.about = about.text; patch.about_set_at = about.setAt; }
@@ -168,4 +181,49 @@ export const startContactRefresh = (getClient: () => Client | null) => {
     };
     timer = setInterval(run, 15 * 60_000);
     setTimeout(run, 60_000);
+};
+
+// ─── group senders ───────────────────────────────────────────────────────────
+
+const senderNames = new Map<string, string | null>();
+
+/**
+ * The name to show above a group message: your name for them, their saved or profile name, else their number.
+ * WhatsApp's private @lid ids are never shown (they look like phone numbers but are not).
+ */
+export const groupSenderName = async (client: Client | null, authorId: string, notifyName?: string | null): Promise<string | null> => {
+    if (senderNames.has(authorId)) return senderNames.get(authorId) ?? notifyName ?? null;
+    let name: string | null = null;
+    const { data } = await supabase.from("wa_conversations").select("custom_name, name, push_name, phone").eq("chat_id", authorId).maybeSingle();
+    if (data) name = data.custom_name || data.name || (data.push_name ? `~${data.push_name}` : null) || (data.phone ? `+${data.phone}` : null);
+    if (!name && client) {
+        const c = await withTimeout(client.getContactById(authorId), 5_000);
+        const number = (c as unknown as { number?: string } | null)?.number;
+        name = c?.name || (c?.pushname ? `~${c.pushname}` : null) || (number && !authorId.endsWith("@lid") ? `+${number}` : null);
+        if (!name && authorId.endsWith("@lid")) {
+            const pairs = await withTimeout(client.getContactLidAndPhone([authorId]), 5_000);
+            const pn = (pairs?.[0] as { pn?: string } | undefined)?.pn;
+            if (pn) name = `+${pn.split("@")[0]}`;
+        }
+    }
+    if (!name && notifyName) name = `~${notifyName}`;
+    if (!name && authorId.endsWith("@c.us")) name = `+${authorId.split("@")[0]}`;
+    senderNames.set(authorId, name);
+    return name;
+};
+
+/** Fixes group messages stored with a private id as the sender name (older syncs). */
+export const backfillGroupSenders = async (client: Client): Promise<number> => {
+    const { data } = await supabase.from("wa_messages").select("sender_id").like("sender_id", "%@lid").like("sender_name", "+%").limit(5000);
+    const ids = [...new Set((data ?? []).map((r: { sender_id: string }) => r.sender_id))];
+    let fixed = 0;
+    for (const id of ids) {
+        const name = await groupSenderName(client, id);
+        const { error } = await supabase.from("wa_messages").update({ sender_name: name }).eq("sender_id", id).like("sender_name", "+%");
+        // the chat list preview ("Name: message") follows
+        await supabase.from("wa_conversations").update({ last_message_sender: name }).eq("is_group", true).eq("last_message_sender", `+${id.split("@")[0]}`);
+        if (!error) fixed++;
+    }
+    if (ids.length) log.info(`[Inbox] group sender names fixed for ${fixed} people`);
+    return fixed;
 };
