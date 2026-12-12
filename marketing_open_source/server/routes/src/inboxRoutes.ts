@@ -221,22 +221,29 @@ router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
         return;
     }
     try {
-        const chats = await client.getChats();
+        const chats = (await client.getChats())
+            .filter((c) => !c.isGroup && (c.id._serialized.endsWith("@c.us") || c.id._serialized.endsWith("@lid")))
+            .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0)); // newest first
         let synced = 0;
-        for (const chat of chats.filter((c) => !c.isGroup && (c.id._serialized.endsWith("@c.us") || c.id._serialized.endsWith("@lid"))).slice(0, 300)) {
-            const conv = await ensureConversation("web", chat.id._serialized, chat.name || null);
-            if (!conv) continue;
-            synced++;
-            const last = chat.lastMessage;
-            if (last && (last.body || last.hasMedia)) {
-                await insertMessage({
-                    channel: "web", chatId: chat.id._serialized, direction: last.fromMe ? "out" : "in",
-                    type: last.type === "chat" ? "text" : "other", body: last.body || null,
-                    status: last.fromMe ? "sent" : "received", waMessageId: last.id._serialized, timestamp: last.timestamp,
-                });
-            }
+        // every one-to-one chat, ten at a time: quick, without opening hundreds of database requests at once
+        const BATCH = 10;
+        for (let i = 0; i < chats.length; i += BATCH) {
+            const results = await Promise.all(chats.slice(i, i + BATCH).map(async (chat) => {
+                const conv = await ensureConversation("web", chat.id._serialized, chat.name || null);
+                if (!conv) return false;
+                const last = chat.lastMessage;
+                if (last && (last.body || last.hasMedia)) {
+                    await insertMessage({
+                        channel: "web", chatId: chat.id._serialized, direction: last.fromMe ? "out" : "in",
+                        type: last.type === "chat" ? "text" : "other", body: last.body || null,
+                        status: last.fromMe ? "sent" : "received", waMessageId: last.id._serialized, timestamp: last.timestamp,
+                    });
+                }
+                return true;
+            }));
+            synced += results.filter(Boolean).length;
         }
-        res.json({ synced });
+        res.json({ synced, total: chats.length });
     } catch (error) {
         fail(res, error);
     }

@@ -138,6 +138,8 @@ class WhatsAppSession {
     starting = false;
     /** true from the moment the phone scans the QR until the session is ready (WhatsApp is pairing and syncing) */
     linking = false;
+    /** set on the first "authenticated" of a link; whatsapp-web.js repeats the event while the first history sync runs */
+    authenticated = false;
 }
 
 const session = new WhatsAppSession();
@@ -184,6 +186,7 @@ export const initializeWhatsAppClient = (): Client => {
         log.whatsapp("QR Code generated - Waiting for scan");
         session.currentQR = qr;
         session.linking = false;
+        session.authenticated = false;
         broadcastQR(qr);
         broadcastStatus("waiting", "Waiting for QR code scan");
         void recordStatus("qr", "Waiting for QR code scan");
@@ -237,6 +240,9 @@ export const initializeWhatsAppClient = (): Client => {
 
     // Authentication success
     client.on("authenticated", () => {
+        if (session.authenticated) return; // repeat from the history sync: already handled
+        session.authenticated = true;
+        session.linking = !session.isReady;
         log.success("WhatsApp authenticated successfully!");
         broadcastStatus("authenticated", "WhatsApp authenticated successfully");
         void recordStatus("authenticated");
@@ -245,6 +251,7 @@ export const initializeWhatsAppClient = (): Client => {
     // Authentication failure
     client.on("auth_failure", async (msg: unknown) => {
         session.linking = false;
+        session.authenticated = false;
         try {
             log.error("WhatsApp authentication failed");
             log.info("Session expired. Deleting session and restarting...");
@@ -260,6 +267,7 @@ export const initializeWhatsAppClient = (): Client => {
         try {
             log.warning(`WhatsApp client disconnected: ${reason}`);
             session.linking = false;
+            session.authenticated = false;
             log.info("Deleting session and restarting...");
             broadcastStatus("disconnected", `Disconnected: ${reason}. Restarting...`);
 
@@ -530,6 +538,9 @@ const stopSession = async (opts: { deleteLogin: boolean; restart: boolean }) => 
             }
             session.client = null;
             session.isReady = false;
+            session.linking = false;
+            session.authenticated = false;
+            session.currentQR = null;
         }
 
         // Wait for resources to be released
