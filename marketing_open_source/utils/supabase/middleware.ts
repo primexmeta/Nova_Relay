@@ -5,7 +5,6 @@ import { isOwnerEmail } from '@/lib/owner'
 /** Paths anyone may open. Everything else needs the signed-in owner. */
 const PUBLIC_PREFIXES = [
   '/login',
-  '/auth/',
   '/api/whatsapp/incoming', // webhook: checks its own key
   '/api/system-settings', // branding only (colours, name, logo) for the login page; secrets are stripped
   '/v1',

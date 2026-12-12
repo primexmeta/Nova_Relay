@@ -17,7 +17,7 @@ npm run db:push              # applies supabase/migrations
 npm run dev                  # http://localhost:3000
 ```
 
-Turn on the Google and/or GitHub provider in Supabase Auth and add `http://localhost:3000/auth/callback` as a redirect URL.
+Open http://localhost:3000. On first run the login page asks one of the `OWNER_EMAILS` addresses to set a password; after that it is a normal email + password sign-in.
 
 One Node process (`server.ts`) serves everything on `PORT`: the dashboard (Next.js), the REST API under `/v1`, the MCP
 servers under `/mcp` and `/health`. The WhatsApp session, the campaign scheduler and the automations run in the same process.
