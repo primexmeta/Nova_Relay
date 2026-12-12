@@ -106,8 +106,14 @@ export function WhatsAppQRConnector() {
         setStatus(data.type);
         setDetail(data.message ?? '');
         setUpdatedAt(Date.now());
-        if (data.type === 'qr' || data.type === 'waiting') setQr(data.qr ?? data.code ?? null);
-        else setQr(null);
+        // The server sends the QR, then a "waiting" status without it: keep the code on screen until a new one
+        // arrives or the state moves on.
+        const code = data.qr ?? data.code;
+        if (data.type === 'qr' || data.type === 'waiting') {
+          if (code) setQr(code);
+        } else {
+          setQr(null);
+        }
         if (data.type === 'loading' && typeof data.progress === 'number') setProgress(data.progress);
       } catch {
         /* ignore a malformed event */
