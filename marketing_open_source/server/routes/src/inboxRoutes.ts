@@ -4,8 +4,8 @@ import multer from "multer";
 import type { Message } from "whatsapp-web.js";
 import { authenticateJWT, getIsClientReady, getWhatsAppClient, log } from "../../config";
 import { channelUnavailableMessage, senderForChannel } from "../../channels";
-import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, removeMessage, setMessageDeleted, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
-import type { Quote } from "../../inbox";
+import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
+import type { ConversationPatch, Quote } from "../../inbox";
 import type { MessageType } from "../../inbox";
 
 // Worker side of the inbox (all under /v1/inbox). The dashboard reads wa_conversations /
@@ -365,7 +365,7 @@ router.post("/typing", authenticateJWT, async (req: Request, res: Response) => {
     res.json({ ok: true });
 });
 
-/** POST /inbox/contact  Body: { conversation_id }  re-reads the contact's names and photo (at most every 10 minutes) */
+/** POST /inbox/contact  Body: { conversation_id }  re-reads the contact's names and photo (at most every 2 minutes; force: now) */
 router.post("/contact", authenticateJWT, async (req: Request, res: Response) => {
     const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     const client = getIsClientReady() ? getWhatsAppClient() : null;
@@ -373,8 +373,122 @@ router.post("/contact", authenticateJWT, async (req: Request, res: Response) => 
         res.status(404).json({ error: "Conversation not found" });
         return;
     }
-    if (client) await refreshContact(client, conv, req.body?.force === true ? 0 : 10 * 60_000);
+    if (client) await refreshContact(client, conv, req.body?.force === true ? 0 : 2 * 60_000);
     res.json({ conversation: await getConversation(conv.id) });
+});
+
+/**
+ * POST /inbox/chat  Body: { conversation_id, action, hours? }
+ * Chat options, done on WhatsApp and mirrored here:
+ *   pin | unpin | archive | unarchive | mute (hours: 8, 168, or 0 for always) | unmute | mark_unread | clear | delete
+ */
+router.post("/chat", authenticateJWT, async (req: Request, res: Response) => {
+    const action = str(req.body?.action);
+    const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
+    if (!conv) {
+        res.status(404).json({ error: "Conversation not found" });
+        return;
+    }
+    const client = getIsClientReady() ? getWhatsAppClient() : null;
+    if (!client) {
+        res.status(503).json({ error: "WhatsApp is not connected" });
+        return;
+    }
+    try {
+        const chat = await client.getChatById(conv.chat_id);
+        // WhatsApp applies the change at once but reports the old state for a moment, so store what we just set
+        let patch: ConversationPatch = {};
+        switch (action) {
+            case "pin": await chat.pin(); patch = { pinned: true }; break;
+            case "unpin": await chat.unpin(); patch = { pinned: false }; break;
+            case "archive": await chat.archive(); patch = { archived: true }; break;
+            case "unarchive": await chat.unarchive(); patch = { archived: false }; break;
+            case "mute": {
+                const hours = Number(req.body?.hours ?? 0);
+                const until = hours > 0 ? new Date(Date.now() + hours * 3600_000) : null;
+                await chat.mute(until ?? undefined);
+                patch = { muted_until: until ? until.toISOString() : "infinity" };
+                break;
+            }
+            case "unmute": await chat.unmute(); patch = { muted_until: null }; break;
+            case "mark_unread": {
+                await chat.markUnread();
+                patch = { unread_count: Math.max(1, conv.unread_count) };
+                break;
+            }
+            case "clear": {
+                await chat.clearMessages();
+                await clearConversationMessages(conv.id);
+                res.json({ conversation: await getConversation(conv.id), cleared: true });
+                return;
+            }
+            case "delete": {
+                await chat.delete();
+                await deleteConversation(conv.id);
+                res.json({ deleted: conv.id });
+                return;
+            }
+            default:
+                res.status(400).json({ error: "Unknown action" });
+                return;
+        }
+        res.json({ conversation: await patchConversation(conv.id, patch) });
+    } catch (error) {
+        fail(res, error, 502);
+    }
+});
+
+/** POST /inbox/star  Body: { message_id, starred } */
+router.post("/star", authenticateJWT, async (req: Request, res: Response) => {
+    const starred = req.body?.starred === true;
+    const live = await liveMessage(res, req.body?.message_id);
+    if (!live) return;
+    try {
+        if (starred) await live.msg.star();
+        else await live.msg.unstar();
+        res.json({ message: await setMessageStarred(live.row.id, starred) });
+    } catch (error) {
+        fail(res, error, 502);
+    }
+});
+
+/** POST /inbox/info  Body: { message_id }  delivered / read times of one of our messages */
+router.post("/info", authenticateJWT, async (req: Request, res: Response) => {
+    const live = await liveMessage(res, req.body?.message_id);
+    if (!live) return;
+    try {
+        const info = (await live.msg.getInfo()) as unknown as { delivery?: { t?: number }[]; read?: { t?: number }[]; played?: { t?: number }[] } | null;
+        const first = (list?: { t?: number }[]) => (list?.[0]?.t ? new Date(list[0].t * 1000).toISOString() : null);
+        res.json({ sent_at: live.row.created_at, delivered_at: first(info?.delivery), read_at: first(info?.read), played_at: first(info?.played) });
+    } catch (error) {
+        fail(res, error, 502);
+    }
+});
+
+/** POST /inbox/profile  Body: { conversation_id }  live extras for Contact info: groups you share with them */
+router.post("/profile", authenticateJWT, async (req: Request, res: Response) => {
+    const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
+    const client = getIsClientReady() ? getWhatsAppClient() : null;
+    if (!conv) {
+        res.status(404).json({ error: "Conversation not found" });
+        return;
+    }
+    if (!client) {
+        res.json({ common_groups: [] });
+        return;
+    }
+    try {
+        const contact = await client.getContactById(conv.chat_id);
+        const ids = await Promise.race([contact.getCommonGroups(), new Promise<[]>((r) => setTimeout(() => r([]), 8000))]).catch(() => []);
+        const groups = await Promise.all((ids as { _serialized: string }[]).slice(0, 30).map(async (id) => {
+            const chat = await client.getChatById(id._serialized).catch(() => null);
+            const participants = (chat as unknown as { participants?: unknown[] } | null)?.participants?.length ?? null;
+            return { id: id._serialized, name: chat?.name ?? "Group", participants };
+        }));
+        res.json({ common_groups: groups });
+    } catch (error) {
+        fail(res, error, 502);
+    }
 });
 
 /**
@@ -426,7 +540,13 @@ router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
                     if (last.hasMedia) needMedia.push(last);
                 }
                 // unread as WhatsApp counts it, not "one new message" for every chat we just copied in
-                await patchConversation(conv.id, { unread_count: chat.unreadCount ?? 0 }).catch(() => undefined);
+                const c = chat as unknown as { pinned?: boolean; archived?: boolean; isMuted?: boolean; muteExpiration?: number };
+                await patchConversation(conv.id, {
+                    unread_count: chat.unreadCount ?? 0,
+                    pinned: !!c.pinned,
+                    archived: !!c.archived,
+                    muted_until: c.isMuted ? (c.muteExpiration && c.muteExpiration > 0 ? new Date(c.muteExpiration * 1000).toISOString() : "infinity") : null,
+                }).catch(() => undefined);
                 return true;
             }));
             synced += results.filter(Boolean).length;

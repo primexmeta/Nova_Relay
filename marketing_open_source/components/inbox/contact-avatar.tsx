@@ -1,17 +1,31 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { refreshInboxContact } from "@/app/inbox-actions"
 import { initialsOf, type Conversation } from "@/lib/inbox/types"
+import { useInbox } from "./store"
 
-/** The contact's WhatsApp photo; their initials (or the number's last digits) when there is none or it fails to load. */
-export function ContactAvatar({ c, size = 40 }: { c: Pick<Conversation, "name" | "phone" | "push_name" | "custom_name" | "avatar_url">; size?: number }) {
+// photos already re-fetched after failing to load, so a dead link is retried once per page view
+const retried = new Set<string>()
+
+/** The contact's WhatsApp photo; their initials (or the number's last digits) when there is none or it fails to load, and then a fresh copy is fetched. */
+export function ContactAvatar({ c, size = 40 }: { c: Pick<Conversation, "id" | "name" | "phone" | "push_name" | "custom_name" | "avatar_url">; size?: number }) {
     const [broken, setBroken] = useState(false)
+    const upsertConversation = useInbox((s) => s.upsertConversation)
+    const onError = () => {
+        setBroken(true)
+        // the stored copy is gone or changed: fetch the current photo from WhatsApp (the new URL arrives live)
+        if (c.id && !retried.has(c.id)) {
+            retried.add(c.id)
+            refreshInboxContact(c.id, true).then((r) => { if (r.ok && r.conversation) upsertConversation(r.conversation) })
+        }
+    }
     useEffect(() => { setBroken(false) }, [c.avatar_url])
     const style = { width: size, height: size, fontSize: Math.round(size * 0.36) }
     if (c.avatar_url && !broken) {
         return (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={c.avatar_url} alt="" style={style} loading="lazy" onError={() => setBroken(true)}
+            <img src={c.avatar_url} alt="" style={style} loading="lazy" onError={onError}
                 className="shrink-0 rounded-full bg-muted object-cover" />
         )
     }

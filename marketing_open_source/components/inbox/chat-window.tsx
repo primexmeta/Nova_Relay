@@ -5,8 +5,8 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { toast } from "sonner"
 import {
-    Archive, ArchiveRestore, ArrowDown, ArrowLeft, Ban, Copy, FileText, Loader2, Mic, MoreVertical, Paperclip, Pencil, RefreshCw, Search,
-    SendHorizontal, ShieldCheck, Smile, Trash2, Upload, X,
+    Archive, ArchiveRestore, ArrowDown, ArrowLeft, BadgeCheck, Ban, Bell, BellOff, CheckCircle2, Copy, FileText, Info, Loader2, MessageCircle, Mic,
+    MinusCircle, MoreVertical, Paperclip, Pencil, Pin, PinOff, Search, SendHorizontal, ShieldCheck, Smile, Trash2, Upload, X, XCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,17 +17,18 @@ import {
 } from "@/components/ui/alert-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
-    deleteInboxMessage, editInboxMessage, forwardInboxMessage, markInboxRead, reactToInboxMessage, refreshInboxContact, sendInboxMedia,
-    sendInboxMessage, sendInboxTyping, setInboxBlocked, updateInboxConversation,
+    deleteInboxMessage, editInboxMessage, forwardInboxMessage, inboxMessageInfo, markInboxRead, reactToInboxMessage, refreshInboxContact, sendInboxMedia,
+    sendInboxMessage, sendInboxTyping, setInboxBlocked, starInboxMessage,
 } from "@/app/inbox-actions"
 import {
-    MEDIA_LIMITS, MESSAGE_COLS, MESSAGE_PAGE, dayLabel, displayName, formatBytes, mediaKindOfMime, previewOf, profileNameHint, timeLabel,
+    MEDIA_LIMITS, MESSAGE_COLS, MESSAGE_PAGE, dayLabel, displayName, formatBytes, isMuted, mediaKindOfMime, previewOf, profileNameHint, timeLabel,
     type Conversation, type Message,
 } from "@/lib/inbox/types"
 import { selectVisible, useInbox } from "./store"
 import { MessageBubble, type BubbleActions } from "./message-bubble"
 import { ContactAvatar } from "./contact-avatar"
 import { EmojiPicker } from "./emoji-picker"
+import { useChatOptions } from "./chat-options"
 
 // Virtuoso needs a stable, large "first index" so older pages can be prepended.
 const START_INDEX = 1_000_000
@@ -53,6 +54,9 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
     const [deleting, setDeleting] = useState<Message | null>(null)
     const [forwarding, setForwarding] = useState<Message | null>(null)
     const [lightbox, setLightbox] = useState<string | null>(null)
+    const [infoFor, setInfoFor] = useState<Message | null>(null)
+    const jump = useInbox((s) => s.jump)
+    const requestJump = useInbox((s) => s.requestJump)
     const [searchOpen, setSearchOpen] = useState(false)
     const [highlight, setHighlight] = useState("")
     const [flashId, setFlashId] = useState<string | null>(null)
@@ -125,6 +129,12 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
         }, 50)
     }, [selectedId, loadPage])
 
+    useEffect(() => {
+        if (!jump) return
+        requestJump(null)
+        void jumpTo((x) => x.id === jump.id, jump.created_at)
+    }, [jump, requestJump, jumpTo])
+
     const actions: BubbleActions = useMemo(() => ({
         onReply: (m) => { setEditing(null); setReplyTo(m) },
         onReact: async (m, emoji) => {
@@ -141,6 +151,13 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
         onEdit: (m) => { setReplyTo(null); setEditing(m) },
         onDelete: (m) => setDeleting(m),
         onOpenImage: (url) => setLightbox(url),
+        onStar: async (m) => {
+            upsertMessage({ ...m, starred: !m.starred })
+            const r = await starInboxMessage(m.id, !m.starred)
+            if (!r.ok) { upsertMessage(m); toast.error(r.error) }
+            else toast.success(m.starred ? "Unstarred" : "Starred")
+        },
+        onInfo: (m) => setInfoFor(m),
         onJumpTo: (waId) => { void jumpTo((x) => x.wa_message_id === waId) },
     }), [upsertMessage, jumpTo])
 
@@ -232,6 +249,7 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
             )}
 
             <DeleteDialog m={deleting} onClose={() => setDeleting(null)} />
+            <MessageInfoDialog m={infoFor} onClose={() => setInfoFor(null)} />
             <ForwardDialog m={forwarding} fromId={conversation.id} onClose={() => setForwarding(null)} />
             <Dialog open={!!lightbox} onOpenChange={(v) => !v && setLightbox(null)}>
                 <DialogContent className="max-w-4xl border-0 bg-black/95 p-2 sm:p-4">
@@ -295,140 +313,68 @@ function ChatSearch({ supabase, conversationId, onQuery, onClose, onPick }: {
 // ─── header + contact actions ────────────────────────────────────────────────
 
 function ChatHeader({ conversation, onBack, onSearch }: { conversation: Conversation; onBack: () => void; onSearch: () => void }) {
-    const upsertConversation = useInbox((s) => s.upsertConversation)
-    const [rename, setRename] = useState(false)
-    const [confirmBlock, setConfirmBlock] = useState(false)
-    const [name, setName] = useState(conversation.custom_name ?? "")
-    const [busy, setBusy] = useState(false)
-    const [refreshing, setRefreshing] = useState(false)
-
-    useEffect(() => { setName(conversation.custom_name ?? "") }, [conversation.id, conversation.custom_name])
-
-    const saveName = async () => {
-        setBusy(true)
-        const r = await updateInboxConversation(conversation.id, { name: name.trim() })
-        setBusy(false)
-        if (!r.ok) { toast.error(r.error); return }
-        upsertConversation(r.conversation)
-        setRename(false)
-        toast.success(name.trim() ? "Name saved" : "Your name removed; WhatsApp's name shows again")
-    }
-
-    const toggleStatus = async () => {
-        const status = conversation.status === "closed" ? "open" : "closed"
-        const r = await updateInboxConversation(conversation.id, { status })
-        if (!r.ok) { toast.error(r.error); return }
-        upsertConversation(r.conversation)
-        toast.success(status === "closed" ? "Chat closed" : "Chat reopened")
-    }
-
-    const block = async () => {
-        setBusy(true)
-        const r = await setInboxBlocked(conversation.id, true)
-        setBusy(false)
-        setConfirmBlock(false)
-        if (!r.ok) { toast.error(r.error); return }
-        upsertConversation(r.conversation)
-        toast.success(`${displayName(conversation)} blocked`)
-    }
+    const setInfoOpen = useInbox((s) => s.setInfoOpen)
+    const infoOpen = useInbox((s) => s.infoOpen)
+    const opts = useChatOptions(conversation)
+    const muted = isMuted(conversation)
 
     const hint = profileNameHint(conversation)
     const shown = displayName(conversation)
     const phone = conversation.phone ? `+${conversation.phone}` : null
-    const sub = [shown !== phone ? phone : null, hint].filter(Boolean).join(" · ") || (phone ? "WhatsApp" : "Number hidden by WhatsApp")
+    const sub = [shown !== phone ? phone : null, hint].filter(Boolean).join(" · ") || (phone ? "Tap for contact info" : "Number hidden by WhatsApp")
 
     return (
-        <header className="flex items-center gap-3 border-b border-border/60 bg-card px-3 py-2">
+        <header className="flex items-center gap-2 border-b border-border/60 bg-card px-3 py-2">
             <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden" onClick={onBack} aria-label="Back to conversations">
                 <ArrowLeft className="h-4 w-4" />
             </Button>
-            <ContactAvatar c={conversation} size={40} />
-            <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold leading-tight">
-                    {shown}
-                    {conversation.blocked && <span className="ml-2 rounded bg-red-50 px-1.5 py-px text-[10px] font-medium text-red-600 dark:bg-red-950/50">blocked</span>}
-                    {conversation.status === "closed" && <span className="ml-2 rounded bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">closed</span>}
-                </p>
-                <p className="truncate text-[11px] text-muted-foreground">{sub}</p>
-            </div>
+            <button type="button" onClick={() => setInfoOpen(!infoOpen)} className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left" title="Contact info">
+                <ContactAvatar c={conversation} size={40} />
+                <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 truncate text-sm font-semibold leading-tight">
+                        <span className="truncate">{shown}</span>
+                        {conversation.is_business && <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#25D366]" aria-label="Business account" />}
+                        {muted && <BellOff className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="Muted" />}
+                        {conversation.blocked && <span className="rounded bg-red-50 px-1.5 py-px text-[10px] font-medium text-red-600 dark:bg-red-950/50">blocked</span>}
+                        {conversation.status === "closed" && <span className="rounded bg-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">closed</span>}
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">{sub}</span>
+                </span>
+            </button>
 
             <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onSearch} aria-label="Search this chat" title="Search this chat">
                 <Search className="h-4 w-4" />
             </Button>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Contact actions">
+                    <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Chat options">
                         <MoreVertical className="h-4 w-4" />
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuItem onClick={() => setRename(true)}><Pencil className="h-4 w-4" />{conversation.custom_name ? "Change your name for them" : "Rename contact"}</DropdownMenuItem>
-                    {conversation.phone && <DropdownMenuItem onClick={() => navigator.clipboard.writeText(`+${conversation.phone}`).then(() => toast.success("Number copied"))}><Copy className="h-4 w-4" />Copy number</DropdownMenuItem>}
-                    <DropdownMenuItem disabled={refreshing} onClick={async () => {
-                        setRefreshing(true)
-                        const r = await updateAndRefresh(conversation.id)
-                        setRefreshing(false)
-                        if (r) { upsertConversation(r); toast.success("Name and photo updated from WhatsApp") } else toast.error("Could not reach WhatsApp")
-                    }}><RefreshCw className="h-4 w-4" />Refresh name and photo</DropdownMenuItem>
-                    <DropdownMenuItem onClick={toggleStatus}>
-                        {conversation.status === "closed" ? <><ArchiveRestore className="h-4 w-4" />Reopen chat</> : <><Archive className="h-4 w-4" />Close chat</>}
-                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setInfoOpen(true)}><Info className="h-4 w-4" />Contact info</DropdownMenuItem>
+                    <DropdownMenuItem onClick={onSearch}><Search className="h-4 w-4" />Search</DropdownMenuItem>
+                    <DropdownMenuItem onClick={opts.askRename}><Pencil className="h-4 w-4" />{conversation.custom_name ? "Change your name for them" : "Rename contact"}</DropdownMenuItem>
+                    {phone && <DropdownMenuItem onClick={() => navigator.clipboard.writeText(phone).then(() => toast.success("Number copied"))}><Copy className="h-4 w-4" />Copy number</DropdownMenuItem>}
                     <DropdownMenuSeparator />
-                    {conversation.blocked ? (
-                        <DropdownMenuItem onClick={async () => {
-                            const r = await setInboxBlocked(conversation.id, false)
-                            if (!r.ok) { toast.error(r.error); return }
-                            upsertConversation(r.conversation); toast.success("Contact unblocked")
-                        }}><ShieldCheck className="h-4 w-4" />Unblock contact</DropdownMenuItem>
-                    ) : (
-                        <DropdownMenuItem onClick={() => setConfirmBlock(true)} className="text-red-600 focus:text-red-600"><Ban className="h-4 w-4" />Block contact</DropdownMenuItem>
-                    )}
+                    {muted
+                        ? <DropdownMenuItem onClick={() => opts.run("unmute")}><Bell className="h-4 w-4" />Unmute notifications</DropdownMenuItem>
+                        : <DropdownMenuItem onClick={opts.askMute}><BellOff className="h-4 w-4" />Mute notifications</DropdownMenuItem>}
+                    <DropdownMenuItem onClick={() => opts.run(conversation.pinned ? "unpin" : "pin")}>{conversation.pinned ? <><PinOff className="h-4 w-4" />Unpin chat</> : <><Pin className="h-4 w-4" />Pin chat</>}</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => opts.run(conversation.archived ? "unarchive" : "archive")}>{conversation.archived ? <><ArchiveRestore className="h-4 w-4" />Unarchive chat</> : <><Archive className="h-4 w-4" />Archive chat</>}</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => opts.run("mark_unread")}><MessageCircle className="h-4 w-4" />Mark as unread</DropdownMenuItem>
+                    <DropdownMenuItem onClick={opts.toggleStatus}>{conversation.status === "closed" ? <><CheckCircle2 className="h-4 w-4" />Reopen chat</> : <><XCircle className="h-4 w-4" />Close chat</>}</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    {conversation.blocked
+                        ? <DropdownMenuItem onClick={opts.unblock}><ShieldCheck className="h-4 w-4" />Unblock contact</DropdownMenuItem>
+                        : <DropdownMenuItem onClick={opts.askBlock} className="text-red-600 focus:text-red-600"><Ban className="h-4 w-4" />Block contact</DropdownMenuItem>}
+                    <DropdownMenuItem onClick={opts.askClear} className="text-red-600 focus:text-red-600"><MinusCircle className="h-4 w-4" />Clear chat</DropdownMenuItem>
+                    <DropdownMenuItem onClick={opts.askDelete} className="text-red-600 focus:text-red-600"><Trash2 className="h-4 w-4" />Delete chat</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
-
-            <Dialog open={rename} onOpenChange={setRename}>
-                <DialogContent className="sm:max-w-sm">
-                    <DialogHeader>
-                        <DialogTitle>Rename contact</DialogTitle>
-                        <DialogDescription>
-                            Only you see this name, and WhatsApp never overwrites it. Leave it empty to show {conversation.name ? `“${conversation.name}” from your phone` : conversation.push_name ? `their WhatsApp name “${conversation.push_name}”` : "their number"} again.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-1">
-                        <Label className="text-xs">Name</Label>
-                        <Input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveName() }} maxLength={120} autoFocus className="h-9 text-sm" placeholder={conversation.name ?? conversation.push_name ?? ""} />
-                    </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setRename(false)}>Cancel</Button>
-                        <Button onClick={saveName} disabled={busy}>{busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Save</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
-            <AlertDialog open={confirmBlock} onOpenChange={setConfirmBlock}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Block {displayName(conversation)}?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            They won&apos;t be able to message your WhatsApp number and you can&apos;t send to them until you unblock. This is done on WhatsApp itself, not only in this inbox.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={(e) => { e.preventDefault(); block() }} disabled={busy} className="bg-red-600 hover:bg-red-700">
-                            {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}Block
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            {opts.dialogs}
         </header>
     )
-}
-
-/** Fresh look-up now (opening a chat only re-checks when the last check is over 10 minutes old). */
-async function updateAndRefresh(conversationId: string): Promise<Conversation | null> {
-    const r = await refreshInboxContact(conversationId, true)
-    return r.ok ? r.conversation : null
 }
 
 function UnblockButton({ conversation }: { conversation: Conversation }) {
@@ -447,7 +393,45 @@ function UnblockButton({ conversation }: { conversation: Conversation }) {
     )
 }
 
-// ─── delete + forward ────────────────────────────────────────────────────────
+// ─── message info, delete, forward ───────────────────────────────────────────
+
+function MessageInfoDialog({ m, onClose }: { m: Message | null; onClose: () => void }) {
+    const [info, setInfo] = useState<{ sent_at: string; delivered_at: string | null; read_at: string | null; played_at: string | null } | null>(null)
+    const [error, setError] = useState<string | null>(null)
+    useEffect(() => {
+        setInfo(null); setError(null)
+        if (m) inboxMessageInfo(m.id).then((r) => (r.ok ? setInfo(r) : setError(r.error)))
+    }, [m])
+    if (!m) return null
+    const when = (iso: string | null) => (iso ? `${dayLabel(iso)}, ${timeLabel(iso)}` : "Not yet")
+    return (
+        <Dialog open onOpenChange={(v) => !v && onClose()}>
+            <DialogContent className="sm:max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>Message info</DialogTitle>
+                    <DialogDescription className="line-clamp-3">{previewOf(m)}</DialogDescription>
+                </DialogHeader>
+                {error ? <p className="text-sm text-red-600">{error}</p> : !info ? <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" /> : (
+                    <dl className="space-y-3 text-sm">
+                        <InfoTime label="Sent" value={when(info.sent_at)} />
+                        <InfoTime label="Delivered" value={when(info.delivered_at)} />
+                        <InfoTime label={m.is_voice ? "Played" : "Read"} value={when(m.is_voice ? info.played_at ?? info.read_at : info.read_at)} blue={!!(info.read_at || info.played_at)} />
+                    </dl>
+                )}
+            </DialogContent>
+        </Dialog>
+    )
+}
+
+function InfoTime({ label, value, blue }: { label: string; value: string; blue?: boolean }) {
+    return (
+        <div className="flex items-center justify-between gap-4">
+            <dt className={`font-medium ${blue ? "text-sky-600 dark:text-sky-400" : ""}`}>{label}</dt>
+            <dd className="text-muted-foreground">{value}</dd>
+        </div>
+    )
+}
+
 
 function DeleteDialog({ m, onClose }: { m: Message | null; onClose: () => void }) {
     const upsertMessage = useInbox((s) => s.upsertMessage)
@@ -589,7 +573,7 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
         direction: "out", type: "text", body: null, media_url: null, media_mime: null, status: "pending", wa_message_id: null,
         client_ref: clientRef, sender_name: null, error: null, media_name: null, media_size: null, is_voice: false,
         quoted_wa_id: replyTo?.wa_message_id ?? null, quoted_body: replyTo?.body ?? null, quoted_type: replyTo?.type ?? null,
-        quoted_from_me: replyTo ? replyTo.direction === "out" : null, reactions: {}, edited_at: null, deleted_at: null,
+        quoted_from_me: replyTo ? replyTo.direction === "out" : null, reactions: {}, edited_at: null, starred: false, deleted_at: null,
         created_at: new Date().toISOString(),
     })
 

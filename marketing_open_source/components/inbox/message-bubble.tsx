@@ -2,7 +2,7 @@
 
 import { memo, useState, type ReactNode } from "react"
 import {
-    AlertCircle, Ban, Check, CheckCheck, ChevronDown, Clock, Copy, Download, FileText, Forward, Mic, Pencil, Reply, SmilePlus, Trash2,
+    AlertCircle, Ban, Check, CheckCheck, ChevronDown, Clock, Copy, Download, FileText, Forward, Info, Mic, Pencil, Reply, SmilePlus, Star, StarOff, Trash2,
 } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { formatBytes, previewOf, timeLabel, type Message } from "@/lib/inbox/types"
@@ -18,6 +18,8 @@ export type BubbleActions = {
     onEdit: (m: Message) => void
     onDelete: (m: Message) => void
     onOpenImage: (url: string) => void
+    onStar: (m: Message) => void
+    onInfo: (m: Message) => void
     onJumpTo: (waId: string) => void
 }
 
@@ -189,6 +191,8 @@ export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, 
                                 <DropdownMenuItem onClick={() => actions.onReply(m)}><Reply className="h-4 w-4" />Reply</DropdownMenuItem>
                                 {m.body && <DropdownMenuItem onClick={() => actions.onCopy(m)}><Copy className="h-4 w-4" />Copy</DropdownMenuItem>}
                                 <DropdownMenuItem onClick={() => actions.onForward(m)}><Forward className="h-4 w-4" />Forward</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => actions.onStar(m)}>{m.starred ? <><StarOff className="h-4 w-4" />Unstar</> : <><Star className="h-4 w-4" />Star</>}</DropdownMenuItem>
+                                {out && <DropdownMenuItem onClick={() => actions.onInfo(m)}><Info className="h-4 w-4" />Message info</DropdownMenuItem>}
                                 {canEdit && <DropdownMenuItem onClick={() => actions.onEdit(m)}><Pencil className="h-4 w-4" />Edit</DropdownMenuItem>}
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={() => actions.onDelete(m)} className="text-red-600 focus:text-red-600"><Trash2 className="h-4 w-4" />Delete</DropdownMenuItem>
@@ -206,12 +210,13 @@ export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, 
                                 <p className="whitespace-pre-wrap break-words pr-1 leading-snug">
                                     <FormattedText text={m.body} highlight={highlight} />
                                     {/* room for the time so it never overlaps the last line */}
-                                    <span className={`inline-block ${m.edited_at ? "w-[6.5rem]" : out ? "w-[4.5rem]" : "w-14"}`} aria-hidden />
+                                    <span className={`inline-block ${m.edited_at ? "w-[6.5rem]" : out ? "w-[4.5rem]" : "w-14"} ${m.starred ? "pl-4" : ""}`} aria-hidden />
                                 </p>
                             )}
                         </>
                     )}
                     <div className={`flex items-center justify-end gap-1 text-[10px] text-gray-500 dark:text-[#8696a0] ${m.body || deleted ? "absolute bottom-1 right-2" : "mt-0.5"} ${sticker ? "rounded bg-black/40 px-1 text-white" : ""}`}>
+                        {m.starred && !deleted && <Star className="h-3 w-3 fill-current" aria-label="Starred" />}
                         {m.edited_at && !deleted && <span>Edited</span>}
                         <span>{timeLabel(m.created_at)}</span>
                         {out && !deleted && <Ticks status={m.status} />}

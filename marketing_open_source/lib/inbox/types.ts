@@ -19,6 +19,14 @@ export type Conversation = {
     /** typed by the owner in the dashboard; wins over the others */
     custom_name: string | null
     avatar_url: string | null
+    about: string | null
+    about_set_at: string | null
+    is_business: boolean
+    business_profile: { description?: string | null; categories?: string[]; email?: string | null; websites?: string[]; address?: string | null } | null
+    pinned: boolean
+    archived: boolean
+    /** ISO time, "infinity" for always, or null when not muted */
+    muted_until: string | null
     last_message_text: string | null
     last_message_at: string | null
     last_message_direction: Direction | null
@@ -52,11 +60,12 @@ export type Message = {
     quoted_from_me: boolean | null
     reactions: Record<string, string>
     edited_at: string | null
+    starred: boolean
     deleted_at: string | null
     created_at: string
 }
 
-export const CONVERSATION_COLS = "id, channel, chat_id, phone, name, push_name, custom_name, avatar_url, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked"
+export const CONVERSATION_COLS = "id, channel, chat_id, phone, name, push_name, custom_name, avatar_url, about, about_set_at, is_business, business_profile, pinned, archived, muted_until, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked"
 
 /** WhatsApp's per-type media limits; the composer checks these before uploading. */
 export const MEDIA_LIMITS: Record<string, number> = { image: 5 * 1024 * 1024, sticker: 500 * 1024, video: 16 * 1024 * 1024, audio: 16 * 1024 * 1024, document: 100 * 1024 * 1024 }
@@ -69,9 +78,10 @@ export const mediaKindOfMime = (mime: string): "image" | "sticker" | "video" | "
     return "document"
 }
 export const formatBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
-export const MESSAGE_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, error, media_name, media_size, is_voice, quoted_wa_id, quoted_body, quoted_type, quoted_from_me, reactions, edited_at, deleted_at, created_at"
+export const MESSAGE_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, error, media_name, media_size, is_voice, quoted_wa_id, quoted_body, quoted_type, quoted_from_me, reactions, edited_at, starred, deleted_at, created_at"
 
-export const CONVERSATION_PAGE = 60
+/** every chat loads at once (rows are small); pinned and archived chats need the whole list */
+export const CONVERSATION_PAGE = 5000
 export const MESSAGE_PAGE = 40
 
 export const formatPhone = (phone: string | null | undefined) => (phone ? `+${phone}` : null)
@@ -124,3 +134,7 @@ export const previewOf = (m: Pick<Message, "type" | "body"> & Partial<Pick<Messa
     const label: Record<MessageType, string> = { text: "", image: "📷 Photo", video: "🎥 Video", audio: "🎤 Audio", document: "📄 Document", sticker: "Sticker", location: "📍 Location", other: "Message" }
     return label[m.type] || "Message"
 }
+
+/** Muted right now? */
+export const isMuted = (c: Pick<Conversation, "muted_until">) =>
+    !!c.muted_until && (c.muted_until === "infinity" || new Date(c.muted_until).getTime() > Date.now())

@@ -26,6 +26,13 @@ export interface ConversationRow {
     avatar_url: string | null;
     avatar_source: string | null;
     avatar_checked_at: string | null;
+    about: string | null;
+    about_set_at: string | null;
+    is_business: boolean;
+    business_profile: Record<string, unknown> | null;
+    pinned: boolean;
+    archived: boolean;
+    muted_until: string | null;
 }
 
 export interface MessageRow {
@@ -52,6 +59,7 @@ export interface MessageRow {
     quoted_from_me: boolean | null;
     reactions: Record<string, string>;
     edited_at: string | null;
+    starred: boolean;
     deleted_at: string | null;
     created_at: string;
 }
@@ -80,6 +88,7 @@ export interface NewMessage {
     quote?: Quote | null;
     /** already deleted for everyone when we first see it */
     deleted?: boolean;
+    starred?: boolean;
 }
 
 /** What a reply quotes: the original's WhatsApp id and a copy of what it said. */
@@ -90,8 +99,8 @@ export interface Quote {
     fromMe: boolean | null;
 }
 
-const CONV_COLS = "id, channel, chat_id, phone, name, push_name, custom_name, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked, avatar_url, avatar_source, avatar_checked_at";
-const MSG_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, error, media_name, media_size, is_voice, quoted_wa_id, quoted_body, quoted_type, quoted_from_me, reactions, edited_at, deleted_at, created_at";
+const CONV_COLS = "id, channel, chat_id, phone, name, push_name, custom_name, last_message_text, last_message_at, last_message_direction, unread_count, status, labels, blocked, avatar_url, avatar_source, avatar_checked_at, about, about_set_at, is_business, business_profile, pinned, archived, muted_until";
+const MSG_COLS = "id, conversation_id, channel, chat_id, direction, type, body, media_url, media_mime, status, wa_message_id, client_ref, sender_name, error, media_name, media_size, is_voice, quoted_wa_id, quoted_body, quoted_type, quoted_from_me, reactions, edited_at, starred, deleted_at, created_at";
 
 /** The conversation for a contact on a channel, created on first contact. */
 const chatExists = async (channel: Channel, chatId: string) => {
@@ -180,6 +189,7 @@ export const insertMessage = async (m: NewMessage, opts: { merge?: boolean } = {
         ...(m.mediaSize ? { media_size: m.mediaSize } : {}),
         ...(m.isVoice ? { is_voice: true } : {}),
         ...(m.deleted ? { deleted_at: new Date().toISOString() } : {}),
+        ...(m.starred ? { starred: true } : {}),
         ...(m.quote ? { quoted_wa_id: m.quote.waId, quoted_body: m.quote.body, quoted_type: m.quote.type, quoted_from_me: m.quote.fromMe } : {}),
         created_at: new Date((m.timestamp ?? Math.floor(Date.now() / 1000)) * 1000).toISOString(),
     };
@@ -240,7 +250,10 @@ export const lastIncomingMessageId = async (conversationId: string): Promise<str
 };
 
 /** Dashboard edits on a conversation (name, blocked flag, open/closed). */
-export const patchConversation = async (id: string, patch: { custom_name?: string | null; name?: string | null; push_name?: string | null; blocked?: boolean; status?: "open" | "closed"; unread_count?: number }): Promise<ConversationRow | null> => {
+export type ConversationPatch = Partial<Pick<ConversationRow,
+    "custom_name" | "name" | "push_name" | "blocked" | "status" | "unread_count" | "about" | "about_set_at" | "is_business" | "business_profile" | "pinned" | "archived" | "muted_until">>;
+
+export const patchConversation = async (id: string, patch: ConversationPatch): Promise<ConversationRow | null> => {
     const { data, error } = await supabase.from("wa_conversations").update(patch).eq("id", id).select(CONV_COLS).maybeSingle();
     if (error) log.error(`[Inbox] patchConversation ${id}: ${error.message}`);
     return (data as ConversationRow | null) ?? null;
@@ -328,4 +341,28 @@ export const conversationsDueForAvatar = async (olderThan: Date, limit: number):
         .order("avatar_checked_at", { ascending: true, nullsFirst: true })
         .limit(limit);
     return (data as ConversationRow[] | null) ?? [];
+};
+
+export const setMessageStarred = async (id: string, starred: boolean): Promise<MessageRow | null> => {
+    const { data, error } = await supabase.from("wa_messages").update({ starred }).eq("id", id).select(MSG_COLS).maybeSingle();
+    if (error) log.error(`[Inbox] setMessageStarred ${id}: ${error.message}`);
+    return (data as MessageRow | null) ?? null;
+};
+
+/** Empties a chat here (Clear chat); the conversation stays. */
+export const clearConversationMessages = async (conversationId: string): Promise<void> => {
+    const { error } = await supabase.from("wa_messages").delete().eq("conversation_id", conversationId);
+    if (error) log.error(`[Inbox] clearConversationMessages ${conversationId}: ${error.message}`);
+    await supabase.from("wa_conversations").update({ last_message_text: null, unread_count: 0 }).eq("id", conversationId);
+};
+
+/** Removes a chat and its messages here (Delete chat). */
+export const deleteConversation = async (conversationId: string): Promise<void> => {
+    const { error } = await supabase.from("wa_conversations").delete().eq("id", conversationId);
+    if (error) log.error(`[Inbox] deleteConversation ${conversationId}: ${error.message}`);
+};
+
+export const conversationByChatId = async (chatId: string): Promise<ConversationRow | null> => {
+    const { data } = await supabase.from("wa_conversations").select(CONV_COLS).eq("chat_id", chatId).maybeSingle();
+    return (data as ConversationRow | null) ?? null;
 };

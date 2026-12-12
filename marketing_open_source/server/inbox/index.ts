@@ -121,6 +121,7 @@ export const recordWebMessage = async (
         mediaSize,
         isVoice: String(msg.type) === "ptt",
         deleted: String(msg.type) === "revoked",
+        starred: !!msg.isStarred,
         quote: await quoteOf(msg),
         status: msg.fromMe ? "sent" : "received",
         waMessageId: msg.id._serialized,

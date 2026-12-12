@@ -4,22 +4,25 @@ import { useState, useTransition } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { Virtuoso } from "react-virtuoso"
 import { toast } from "sonner"
-import { Loader2, MessageSquarePlus, RefreshCw, Search } from "lucide-react"
+import { Archive, ArchiveRestore, BellOff, ChevronDown, Bell, Loader2, MessageCircle, MessageSquarePlus, Pin, PinOff, RefreshCw, Search, Trash2 } from "lucide-react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { useChatOptions } from "./chat-options"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { startInboxConversation, syncInboxChats } from "@/app/inbox-actions"
-import { displayName, whenLabel, type Channel, type Conversation } from "@/lib/inbox/types"
+import { displayName, isMuted, whenLabel, type Channel, type Conversation } from "@/lib/inbox/types"
 import { selectVisible, useInbox } from "./store"
 import { ContactAvatar } from "./contact-avatar"
 
-const FILTERS: Array<{ key: "all" | "unread"; label: string }> = [
-    { key: "all", label: "All" }, { key: "unread", label: "Unread" },
+const FILTERS: Array<{ key: "all" | "unread" | "archived"; label: string }> = [
+    { key: "all", label: "All" }, { key: "unread", label: "Unread" }, { key: "archived", label: "Archived" },
 ]
 
 export function ConversationList({ webReady }: { webReady: boolean }) {
     const visible = useInbox(useShallow(selectVisible))
+    const archivedCount = useInbox((s) => Object.values(s.conversations).filter((c) => c.archived).length)
     const selectedId = useInbox((s) => s.selectedId)
     const select = useInbox((s) => s.select)
     const filter = useInbox((s) => s.filter)
@@ -60,7 +63,7 @@ export function ConversationList({ webReady }: { webReady: boolean }) {
                     {FILTERS.map((f) => (
                         <button key={f.key} type="button" onClick={() => setFilter(f.key)}
                             className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${filter === f.key ? "border-foreground bg-foreground text-background" : "border-border/60 text-muted-foreground hover:text-foreground"}`}>
-                            {f.label}
+                            {f.label}{f.key === "archived" && archivedCount ? ` ${archivedCount}` : ""}
                         </button>
                     ))}
                 </div>
@@ -68,7 +71,7 @@ export function ConversationList({ webReady }: { webReady: boolean }) {
 
             {visible.length === 0 ? (
                 <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
-                    <p className="text-sm font-medium">No conversations{query ? " match" : " yet"}</p>
+                    <p className="text-sm font-medium">{filter === "archived" && !query ? "No archived chats" : `No conversations${query ? " match" : " yet"}`}</p>
                     <p className="text-xs text-muted-foreground">{query ? "Try another name or number." : "They appear here as soon as someone messages your number, or start one with the + button."}</p>
                 </div>
             ) : (
@@ -88,28 +91,55 @@ export function ConversationList({ webReady }: { webReady: boolean }) {
 
 function ConversationRow({ c, active, onClick }: { c: Conversation; active: boolean; onClick: () => void }) {
     const unread = c.unread_count > 0
+    const muted = isMuted(c)
+    const opts = useChatOptions(c)
     return (
-        <button type="button" onClick={onClick}
-            className={`flex w-full items-center gap-3 border-b border-border/40 px-3 py-2.5 text-left transition-colors ${active ? "bg-muted" : "hover:bg-muted/60"}`}>
-            <ContactAvatar c={c} size={44} />
-            <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-2">
-                    <span className={`truncate text-sm ${unread ? "font-semibold" : "font-medium"}`}>
-                        {displayName(c)}
-                        {c.blocked && <span className="ml-1.5 rounded bg-red-50 px-1 py-px text-[10px] font-medium text-red-600">blocked</span>}
-                        {c.status === "closed" && !c.blocked && <span className="ml-1.5 rounded bg-muted px-1 py-px text-[10px] font-medium text-muted-foreground">closed</span>}
+        <div className={`group relative flex w-full items-center border-b border-border/40 transition-colors ${active ? "bg-muted" : "hover:bg-muted/60"}`}>
+            <button type="button" onClick={onClick} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left">
+                <ContactAvatar c={c} size={44} />
+                <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                        <span className={`truncate text-sm ${unread ? "font-semibold" : "font-medium"}`}>
+                            {displayName(c)}
+                            {c.blocked && <span className="ml-1.5 rounded bg-red-50 px-1 py-px text-[10px] font-medium text-red-600 dark:bg-red-950/50">blocked</span>}
+                            {c.status === "closed" && !c.blocked && <span className="ml-1.5 rounded bg-muted px-1 py-px text-[10px] font-medium text-muted-foreground">closed</span>}
+                        </span>
+                        <span className={`shrink-0 text-[11px] ${unread && !muted ? "font-semibold text-[#128C7E] dark:text-[#25D366]" : "text-muted-foreground"}`}>{whenLabel(c.last_message_at)}</span>
                     </span>
-                    <span className={`shrink-0 text-[11px] ${unread ? "font-semibold text-[#128C7E]" : "text-muted-foreground"}`}>{whenLabel(c.last_message_at)}</span>
-                </span>
-                <span className="flex items-center justify-between gap-2">
-                    <span className={`truncate text-xs ${unread ? "text-foreground" : "text-muted-foreground"}`}>
-                        {c.last_message_direction === "out" && <span className="text-muted-foreground">You: </span>}
-                        {c.last_message_text || "No messages yet"}
+                    <span className="flex items-center justify-between gap-2">
+                        <span className={`truncate text-xs ${unread ? "text-foreground" : "text-muted-foreground"}`}>
+                            {c.last_message_direction === "out" && <span className="text-muted-foreground">You: </span>}
+                            {c.last_message_text || "No messages yet"}
+                        </span>
+                        {/* room for the hover menu so the icons never sit under it */}
+                        <span className="flex shrink-0 items-center gap-1 text-muted-foreground transition-[margin] group-hover:mr-5">
+                            {muted && <BellOff className="h-3.5 w-3.5" aria-label="Muted" />}
+                            {c.pinned && <Pin className="h-3.5 w-3.5 rotate-45" aria-label="Pinned" />}
+                            {unread && <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none text-white ${muted ? "bg-muted-foreground/60" : "bg-[#25D366]"}`}>{c.unread_count > 99 ? "99+" : c.unread_count}</span>}
+                        </span>
                     </span>
-                    {unread && <span className="shrink-0 rounded-full bg-[#25D366] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{c.unread_count > 99 ? "99+" : c.unread_count}</span>}
                 </span>
-            </span>
-        </button>
+            </button>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <button type="button" aria-label="Chat options"
+                        className="absolute bottom-2.5 right-2 flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:hidden">
+                        <ChevronDown className="h-4 w-4" />
+                    </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                    <DropdownMenuItem onClick={() => opts.run(c.archived ? "unarchive" : "archive")}>{c.archived ? <><ArchiveRestore className="h-4 w-4" />Unarchive chat</> : <><Archive className="h-4 w-4" />Archive chat</>}</DropdownMenuItem>
+                    {muted
+                        ? <DropdownMenuItem onClick={() => opts.run("unmute")}><Bell className="h-4 w-4" />Unmute notifications</DropdownMenuItem>
+                        : <DropdownMenuItem onClick={opts.askMute}><BellOff className="h-4 w-4" />Mute notifications</DropdownMenuItem>}
+                    <DropdownMenuItem onClick={() => opts.run(c.pinned ? "unpin" : "pin")}>{c.pinned ? <><PinOff className="h-4 w-4" />Unpin chat</> : <><Pin className="h-4 w-4" />Pin chat</>}</DropdownMenuItem>
+                    {!unread && <DropdownMenuItem onClick={() => opts.run("mark_unread")}><MessageCircle className="h-4 w-4" />Mark as unread</DropdownMenuItem>}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={opts.askDelete} className="text-red-600 focus:text-red-600"><Trash2 className="h-4 w-4" />Delete chat</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {opts.dialogs}
+        </div>
     )
 }
 

@@ -6,7 +6,7 @@ import * as path from "path";
 import { log } from "./logger";
 import { resolveChromePath } from "./chrome";
 import { processWhatsAppAutomation, processWhatsAppPollVote, processWhatsAppGroupMessage, processWhatsAppGroupMembership, processWhatsAppReaction } from "../../helpers";
-import { downloadWithTimeout, ensureConversation, isSystemMessage, recordWebAck, recordWebMessage, refreshContact, setMessageDeleted, setMessageEdited, setMessageReaction } from "../../inbox";
+import { downloadWithTimeout, ensureConversation, isSystemMessage, recordWebAck, recordWebMessage, refreshContact, setMessageDeleted, setMessageEdited, setMessageReaction, conversationByChatId, patchConversation as patchInboxConversation } from "../../inbox";
 import { insertInboxMessage, updateSendingLogByMessageId, getConnection, updateConnection } from "../../supabase";
 
 /**
@@ -388,6 +388,13 @@ export const initializeWhatsAppClient = (): Client => {
     client.on("message_edit", (message: Message, newBody: unknown) => {
         const id = message?.id?._serialized;
         if (id && typeof newBody === "string") setMessageEdited(id, newBody).catch(() => undefined);
+    });
+
+    // Archived / unarchived on the phone
+    client.on("chat_archived", (chat: { id?: { _serialized?: string } }, archived: boolean) => {
+        const chatId = chat?.id?._serialized;
+        if (!chatId) return;
+        void conversationByChatId(chatId).then((c) => (c ? patchInboxConversation(c.id, { archived: !!archived }) : null)).catch(() => undefined);
     });
 
     // Group membership — Invite Tracker

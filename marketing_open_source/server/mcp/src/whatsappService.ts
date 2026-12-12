@@ -1,3 +1,4 @@
+import { fetchAbout } from "../../inbox/contacts";
 import { Location, Poll } from "whatsapp-web.js";
 import type { Client, Chat, GroupChat, Contact, Message, Label } from "whatsapp-web.js";
 
@@ -152,8 +153,8 @@ export const getFormattedNumber = async (client: Client, number: string) => ({
 });
 
 export const getContactAbout = async (client: Client, contactId: string) => {
-    const contact = await client.getContactById(contactId);
-    return { contactId, about: await contact.getAbout() };
+    const about = await fetchAbout(client, contactId);
+    return { contactId, about: about?.text ?? null, set_at: about?.setAt ?? null };
 };
 
 export const getContactDeviceCount = async (client: Client, userId: string) => ({

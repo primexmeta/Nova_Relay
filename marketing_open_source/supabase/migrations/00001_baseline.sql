@@ -430,6 +430,17 @@ create table public.wa_conversations (
     avatar_url             text,
     avatar_source          text,
     avatar_checked_at      timestamptz,
+    -- the contact's "About" line and when they set it
+    about                  text,
+    about_set_at           timestamptz,
+    -- WhatsApp Business account, with its public profile (description, category, email, websites, address, hours)
+    is_business            boolean not null default false,
+    business_profile       jsonb,
+    -- the same chat flags as on the phone, kept in step both ways
+    pinned                 boolean not null default false,
+    archived               boolean not null default false,
+    -- muted until this time; 'infinity' for "always"
+    muted_until            timestamptz,
     created_at             timestamptz not null default now(),
     updated_at             timestamptz not null default now(),
     constraint wa_conversations_channel_chat_id_key unique (channel, chat_id)
@@ -473,6 +484,8 @@ create table public.wa_messages (
     -- emoji reactions: { "<sender id or 'me'>": "👍" }
     reactions       jsonb not null default '{}'::jsonb,
     edited_at       timestamptz,
+    -- starred on the phone or in the dashboard
+    starred         boolean not null default false,
     -- deleted for everyone; body and file are cleared
     deleted_at      timestamptz,
     created_at      timestamptz not null default now(),
@@ -484,6 +497,9 @@ comment on table public.wa_messages is
     'only its URL.';
 create index wa_messages_conv_created_idx on public.wa_messages (conversation_id, created_at desc);
 create index wa_messages_client_ref_idx on public.wa_messages (client_ref) where client_ref is not null;
+-- starred messages of a chat (Contact info) and media/links/docs galleries
+create index wa_messages_starred_idx on public.wa_messages (conversation_id, created_at desc) where starred;
+create index wa_messages_media_idx on public.wa_messages (conversation_id, type, created_at desc) where media_url is not null;
 
 -- Keep the conversation summary in step with its messages, so the chat list is one indexed read.
 create function public.wa_messages_after_insert() returns trigger

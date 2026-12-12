@@ -128,3 +128,29 @@ export async function refreshInboxContact(conversationId: string, force = false)
     await requireOwner()
     return wrap(() => callWorker<{ conversation: Conversation | null }>("/inbox/contact", { conversation_id: conversationId, force }))
 }
+
+export type ChatAction = "pin" | "unpin" | "archive" | "unarchive" | "mute" | "unmute" | "mark_unread" | "clear" | "delete"
+
+/** Chat options (pin, archive, mute, mark unread, clear, delete), done on WhatsApp too. */
+export async function inboxChatAction(conversationId: string, action: ChatAction, hours?: number) {
+    await requireOwner()
+    return wrap(() => callWorker<{ conversation?: Conversation | null; deleted?: string; cleared?: boolean }>("/inbox/chat", { conversation_id: conversationId, action, hours }))
+}
+
+/** Star or unstar a message. */
+export async function starInboxMessage(messageId: string, starred: boolean) {
+    await requireOwner()
+    return wrap(() => callWorker<{ message: Message | null }>("/inbox/star", { message_id: messageId, starred }))
+}
+
+/** Delivered and read times of one of your messages. */
+export async function inboxMessageInfo(messageId: string) {
+    await requireOwner()
+    return wrap(() => callWorker<{ sent_at: string; delivered_at: string | null; read_at: string | null; played_at: string | null }>("/inbox/info", { message_id: messageId }))
+}
+
+/** Groups you share with the contact. */
+export async function inboxContactProfile(conversationId: string) {
+    await requireOwner()
+    return wrap(() => callWorker<{ common_groups: { id: string; name: string; participants: number | null }[] }>("/inbox/profile", { conversation_id: conversationId }))
+}

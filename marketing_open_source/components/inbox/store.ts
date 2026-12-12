@@ -3,7 +3,7 @@
 import { create } from "zustand"
 import type { Conversation, Message } from "@/lib/inbox/types"
 
-type Filter = "all" | "unread"
+type Filter = "all" | "unread" | "archived"
 
 interface InboxState {
     conversations: Record<string, Conversation>
@@ -14,6 +14,10 @@ interface InboxState {
     loading: Record<string, boolean>
     filter: Filter
     query: string
+    /** Contact info panel open beside the chat */
+    infoOpen: boolean
+    /** a message another panel asked the chat to scroll to */
+    jump: { id: string; created_at: string } | null
 
     setConversations: (rows: Conversation[]) => void
     upsertConversation: (row: Conversation) => void
@@ -24,6 +28,10 @@ interface InboxState {
     upsertMessage: (row: Message) => void
     removeMessage: (conversationId: string, id: string) => void
     setLoading: (conversationId: string, v: boolean) => void
+    setInfoOpen: (v: boolean) => void
+    requestJump: (m: { id: string; created_at: string } | null) => void
+    removeConversation: (id: string) => void
+    clearMessages: (conversationId: string) => void
     clearUnread: (conversationId: string) => void
 }
 
@@ -50,6 +58,8 @@ export const useInbox = create<InboxState>((set) => ({
     loading: {},
     filter: "all",
     query: "",
+    infoOpen: false,
+    jump: null,
 
     setConversations: (rows) => set({ conversations: Object.fromEntries(rows.map((r) => [r.id, r])) }),
     upsertConversation: (row) =>
@@ -58,7 +68,16 @@ export const useInbox = create<InboxState>((set) => ({
             const unread = row.id === s.selectedId && typeof document !== "undefined" && document.visibilityState === "visible" ? 0 : row.unread_count
             return { conversations: { ...s.conversations, [row.id]: { ...s.conversations[row.id], ...row, unread_count: unread } } }
         }),
-    select: (id) => set({ selectedId: id }),
+    select: (id) => set((s) => ({ selectedId: id, infoOpen: id ? s.infoOpen : false })),
+    setInfoOpen: (infoOpen) => set({ infoOpen }),
+    requestJump: (jump) => set({ jump }),
+    removeConversation: (id) =>
+        set((s) => {
+            const conversations = { ...s.conversations }
+            delete conversations[id]
+            return { conversations, selectedId: s.selectedId === id ? null : s.selectedId, infoOpen: s.selectedId === id ? false : s.infoOpen }
+        }),
+    clearMessages: (conversationId) => set((s) => ({ messages: { ...s.messages, [conversationId]: [] }, hasMore: { ...s.hasMore, [conversationId]: false } })),
     setFilter: (filter) => set({ filter }),
     setQuery: (query) => set({ query }),
     prependMessages: (conversationId, rows, hasMore) =>
@@ -83,7 +102,10 @@ export const useInbox = create<InboxState>((set) => ({
 export const selectVisible = (s: InboxState): Conversation[] => {
     const q = s.query.trim().toLowerCase()
     return Object.values(s.conversations)
-        .filter((c) => (s.filter === "all" ? true : c.unread_count > 0))
+        // archived chats live under their own filter, as on the phone
+        .filter((c) => (s.filter === "archived" ? c.archived : !c.archived || !!q))
+        .filter((c) => (s.filter === "unread" ? c.unread_count > 0 : true))
         .filter((c) => !q || [c.custom_name, c.name, c.push_name].some((n) => (n ?? "").toLowerCase().includes(q)) || (!!c.phone && !!q.replace(/\D/g, "") && c.phone.includes(q.replace(/\D/g, ""))) || (c.last_message_text ?? "").toLowerCase().includes(q))
-        .sort((a, b) => (b.last_message_at ?? "").localeCompare(a.last_message_at ?? ""))
+        // pinned chats first, then newest
+        .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.last_message_at ?? "").localeCompare(a.last_message_at ?? ""))
 }

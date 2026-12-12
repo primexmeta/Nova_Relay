@@ -1,16 +1,16 @@
 // Contact details for the inbox: names and profile photos, kept in step with WhatsApp.
 //
 // WhatsApp sends no event when someone changes their photo or name, so a chat is re-checked
-//   - when it is opened in the dashboard (at most every 10 minutes),
+//   - when it is opened in the dashboard (at most every 2 minutes), or its photo fails to load there,
 //   - when a message arrives from it (at most hourly),
-//   - by a background round every 30 minutes for chats not checked in the last 12 hours.
+//   - by a background round every 15 minutes for chats not checked in the last 6 hours.
 // A photo is copied to Storage (WhatsApp's own links expire); avatar_source keeps WhatsApp's file path,
 // which changes when the photo does, so an unchanged photo is not downloaded again.
 
 import type { Client } from "whatsapp-web.js";
 import { log, supabaseAdmin as supabase } from "../config";
 import { uploadMedia } from "./media";
-import { conversationsDueForAvatar, patchConversation, realName, setConversationAvatar, type ConversationRow } from "./store";
+import { conversationsDueForAvatar, patchConversation, realName, setConversationAvatar, type ConversationPatch, type ConversationRow } from "./store";
 
 const BUCKET = "whatsapp-media";
 const inFlight = new Set<string>();
@@ -33,6 +33,55 @@ const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
     Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), ms))]);
 
 /**
+ * The contact's "About". WhatsApp Web now serves it as a text status keyed by the private @lid id (the library's
+ * getAbout calls a function WhatsApp removed), so a phone-number chat is first mapped to its @lid.
+ */
+export const fetchAbout = async (client: Client, chatId: string): Promise<{ text: string | null; setAt: string | null } | null> => {
+    let lid = chatId.endsWith("@lid") ? chatId : null;
+    if (!lid) {
+        const pairs = await withTimeout(client.getContactLidAndPhone([chatId]), 6_000);
+        lid = (pairs?.[0] as { lid?: string } | undefined)?.lid ?? null;
+    }
+    if (!lid || !client.pupPage) return null;
+    const res = await withTimeout(client.pupPage.evaluate(async (id: string) => {
+        const w = window as unknown as { require: (m: string) => any };
+        const wid = w.require("WAWebWidFactory").createWid(id);
+        const r = await w.require("WAWebContactTextStatusBridge").getTextStatus(wid);
+        return r ? { text: typeof r.text === "string" ? r.text : null, t: Number(r.lastUpdateTime) || 0 } : null;
+    }, lid), 8_000);
+    if (!res) return null;
+    const text = res.text?.trim() || null;
+    return { text, setAt: text && res.t > 0 ? new Date(res.t * 1000).toISOString() : null };
+};
+
+/** The parts of a business profile worth showing, as plain JSON. */
+const businessProfileOf = (bp: Record<string, unknown>) => {
+    const categories = Array.isArray(bp.categories) ? (bp.categories as { localized_display_name?: string }[]).map((c) => c?.localized_display_name).filter(Boolean) : [];
+    const websites = Array.isArray(bp.website) ? (bp.website as unknown[]).map((w) => (typeof w === "string" ? w : (w as { url?: string })?.url)).filter(Boolean) : [];
+    return {
+        description: typeof bp.description === "string" ? bp.description : null,
+        categories,
+        email: typeof bp.email === "string" ? bp.email : null,
+        websites,
+        address: typeof bp.address === "string" ? bp.address : null,
+    };
+};
+
+/** Pinned / archived / muted, read from the phone's copy of the chat. */
+export const chatFlags = async (client: Client, conv: Pick<ConversationRow, "chat_id" | "pinned" | "archived" | "muted_until">): Promise<ConversationPatch> => {
+    const chat = await withTimeout(client.getChatById(conv.chat_id), 8_000);
+    if (!chat) return {};
+    const c = chat as unknown as { pinned?: boolean; archived?: boolean; isMuted?: boolean; muteExpiration?: number };
+    const patch: ConversationPatch = {};
+    if (!!c.pinned !== conv.pinned) patch.pinned = !!c.pinned;
+    if (!!c.archived !== conv.archived) patch.archived = !!c.archived;
+    const mutedUntil = c.isMuted ? (c.muteExpiration && c.muteExpiration > 0 ? new Date(c.muteExpiration * 1000).toISOString() : "infinity") : null;
+    const same = mutedUntil === conv.muted_until || (mutedUntil && conv.muted_until && Math.abs(new Date(mutedUntil).getTime() - new Date(conv.muted_until).getTime()) < 2000);
+    if (!same) patch.muted_until = mutedUntil;
+    return patch;
+};
+
+/**
  * Re-reads one chat's names and photo from WhatsApp and stores what changed.
  * `minAgeMs`: skip when the chat was checked more recently than this.
  */
@@ -47,9 +96,18 @@ export const refreshContact = async (client: Client, conv: ConversationRow, minA
             const c = contact as unknown as { name?: string; pushname?: string; verifiedName?: string; isMyContact?: boolean };
             const name = realName(c.isMyContact ? c.name : null) ?? realName(c.verifiedName);
             const pushName = realName(c.pushname);
-            const patch: { name?: string | null; push_name?: string | null } = {};
+            const patch: ConversationPatch = {};
             if (name !== conv.name && (name || c.isMyContact === false)) patch.name = name;
             if (pushName && pushName !== conv.push_name) patch.push_name = pushName;
+            // About line and business profile
+            const about = await fetchAbout(client, conv.chat_id);
+            if (about && about.text !== conv.about) { patch.about = about.text; patch.about_set_at = about.setAt; }
+            const isBusiness = !!(contact as unknown as { isBusiness?: boolean }).isBusiness;
+            if (isBusiness !== conv.is_business) patch.is_business = isBusiness;
+            const bp = (contact as unknown as { businessProfile?: Record<string, unknown> }).businessProfile;
+            if (isBusiness && bp) patch.business_profile = businessProfileOf(bp);
+            // chat flags as they are on the phone
+            Object.assign(patch, await chatFlags(client, conv));
             if (Object.keys(patch).length) await patchConversation(conv.id, patch);
         }
 
@@ -99,15 +157,15 @@ export const refreshDueContacts = async (client: Client, maxAgeMs: number, limit
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
-/** Starts the 30-minute background round (once). */
+/** Starts the 15-minute background round (once). */
 export const startContactRefresh = (getClient: () => Client | null) => {
     if (timer) return;
     const run = async () => {
         const client = getClient();
         if (!client) return;
-        const n = await refreshDueContacts(client, 12 * 3600_000, 60).catch(() => 0);
+        const n = await refreshDueContacts(client, 6 * 3600_000, 80).catch(() => 0);
         if (n) log.info(`[Inbox] refreshed names and photos of ${n} chats`);
     };
-    timer = setInterval(run, 30 * 60_000);
+    timer = setInterval(run, 15 * 60_000);
     setTimeout(run, 60_000);
 };
