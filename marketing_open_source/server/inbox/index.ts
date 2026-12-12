@@ -47,6 +47,14 @@ export const webTypeOf = (type: string): MessageType => {
     }
 };
 
+/** WhatsApp can hang for minutes on media it no longer has; give up after 25 seconds. */
+const DOWNLOAD_TIMEOUT_MS = 25_000;
+export const downloadWithTimeout = (msg: Message): Promise<MessageMedia | null> =>
+    Promise.race([
+        msg.downloadMedia().catch(() => null),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), DOWNLOAD_TIMEOUT_MS)),
+    ]).then((m) => m ?? null);
+
 const webName = (msg: Message) => ((msg as unknown as { _data?: { notifyName?: string } })._data?.notifyName) || null;
 
 /**
@@ -72,7 +80,7 @@ export const recordWebMessage = async (
     let mediaUrl: string | null = null;
     let mediaMime: string | null = null;
     try {
-        const media = downloaded ?? (msg.hasMedia && type !== "other" && !opts.skipDownload ? await msg.downloadMedia().catch(() => null) : null);
+        const media = downloaded ?? (msg.hasMedia && type !== "other" && !opts.skipDownload ? await downloadWithTimeout(msg) : null);
         if (media?.data) {
             mediaMime = media.mimetype;
             mediaUrl = await uploadBase64(media.data, media.mimetype, msg.id._serialized, media.filename);
@@ -108,7 +116,7 @@ export const recordWebAck = (waMessageId: string, status: "sent" | "delivered" |
  */
 export const attachWebMedia = async (msg: Message): Promise<boolean> => {
     if (!msg.hasMedia) return false;
-    const media = await msg.downloadMedia().catch(() => null);
+    const media = await downloadWithTimeout(msg);
     if (!media?.data) return false;
     const url = await uploadBase64(media.data, media.mimetype, msg.id._serialized, media.filename);
     if (!url) return false;

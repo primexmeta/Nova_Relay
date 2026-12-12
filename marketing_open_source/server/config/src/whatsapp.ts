@@ -6,7 +6,7 @@ import * as path from "path";
 import { log } from "./logger";
 import { resolveChromePath } from "./chrome";
 import { processWhatsAppAutomation, processWhatsAppPollVote, processWhatsAppGroupMessage, processWhatsAppGroupMembership, processWhatsAppReaction } from "../../helpers";
-import { isSystemMessage, recordWebAck, recordWebMessage } from "../../inbox";
+import { downloadWithTimeout, isSystemMessage, recordWebAck, recordWebMessage } from "../../inbox";
 import { insertInboxMessage, updateSendingLogByMessageId, getConnection, updateConnection } from "../../supabase";
 
 /**
@@ -326,7 +326,7 @@ export const initializeWhatsAppClient = (): Client => {
                 log.info(`Skipping automation for pre-restart message from ${from} (msg ts=${msg.timestamp}, ready ts=${session.readyAt})`);
             }
 
-            const downloaded = msg.hasMedia ? await msg.downloadMedia() : null;
+            const downloaded = msg.hasMedia ? await downloadWithTimeout(msg) : null;
             // Store as proper data URL so task2.ts can distinguish base64 from HTTP URL
             const mediaUrl = downloaded ? `data:${downloaded.mimetype};base64,${downloaded.data}` : null;
 
