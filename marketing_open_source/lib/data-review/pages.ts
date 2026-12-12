@@ -24,7 +24,16 @@ export const REVIEW_PAGES: ReviewPage[] = [
   { route: "/whatsapp/campaigns", title: "Campaigns", tables: ["whatsapp_campaigns", "whatsapp_sending_log", "whatsapp_group_sending_log", "updates_stats"] },
   { route: "/whatsapp/campaigns/[id]", title: "Campaign detail", tables: ["whatsapp_campaigns", "whatsapp_sending_log", "whatsapp_group_sending_log"] },
   { route: "/whatsapp/groups", title: "Groups", tables: ["whatsapp_groups", "whatsapp_settings"], live: ["whatsapp_status"] },
-  { route: "/whatsapp/inbox", title: "Inbox", tables: ["wa_conversations", "wa_messages", "wa_conversation_tags", "wa_leads", "whatsapp_conversation_summaries"], live: ["whatsapp_status"] },
+  {
+    route: "/whatsapp/inbox",
+    title: "Inbox",
+    tables: [
+      "wa_conversations", "wa_messages", "wa_conversation_tags", "wa_leads", "whatsapp_conversation_summaries",
+      "wa_support_tickets", "wa_booking_requests", "wa_feedback_requests", "wa_drip_enrollments", "auto_reply_log",
+      "opted_out_contacts", "whatsapp_audience_contacts",
+    ],
+    live: ["whatsapp_status"],
+  },
   { route: "/whatsapp/automation", title: "Automations", tables: ["automations", "auto_reply_log", "automation_settings"] },
   { route: "/whatsapp/automation/[slug]", title: "Automation", tables: ["automations", "auto_reply_log", "automation_state", "automation_submissions", "ai_interaction_log"] },
   { route: "/whatsapp/webhook-automation", title: "Webhook automation", tables: ["webhook_contact", "system_settings"] },
