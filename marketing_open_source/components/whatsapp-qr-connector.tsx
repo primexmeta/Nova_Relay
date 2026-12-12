@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCodeSVG from 'react-qr-code';
-import { AlertTriangle, Check, Loader2, Smartphone } from 'lucide-react';
+import {
+  Activity, AlertTriangle, CalendarDays, Check, CheckCircle2, Clock, Link2, Loader2, QrCode, Radio,
+  ScanLine, Settings, Smartphone,
+} from 'lucide-react';
 import {
   getWhatsAppConnectionRecord,
   getWhatsAppStreamAuth,
@@ -11,9 +14,9 @@ import {
 } from '@/app/whatsapp-auth-actions';
 import { cn } from '@/lib/utils';
 
-// The Connect page: one live view of the WhatsApp link, from "waiting for a scan" to "connected".
-// Live state comes from the server's event stream (/v1/qr/stream); the saved record (number, last connected,
-// first linked) is re-read whenever the state changes.
+// The Connect page: one live view of the WhatsApp link, from "waiting for a scan" through "linking your phone" to
+// "connected". Live state comes from the server's event stream (/v1/qr/stream); the saved record (number, last
+// connected, first linked) is re-read whenever the state changes.
 
 type LiveStatus =
   | 'initializing' | 'loading' | 'waiting' | 'qr' | 'authenticated' | 'ready'
@@ -34,8 +37,8 @@ const LABEL: Record<LiveStatus, string> = {
   restarting: 'Restarting',
   waiting: 'Waiting for scan',
   qr: 'Waiting for scan',
-  authenticated: 'Linking device',
-  loading: 'Loading chats',
+  authenticated: 'Linking your phone',
+  loading: 'Linking your phone',
   ready: 'Connected',
   disconnected: 'Disconnected',
   auth_failure: 'Link failed',
@@ -61,11 +64,20 @@ function relative(iso: string | null | undefined, now: number): string | null {
   return `${n} ${unit}${n === 1 ? '' : 's'} ago`;
 }
 
-function absolute(iso: string | null | undefined): string | undefined {
-  return iso ? new Date(iso).toLocaleString() : undefined;
-}
+const absolute = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString() : undefined);
 
-const STEPS = ['Scan the QR code', 'Linking your phone', 'Connected'];
+const STEPS = [
+  { label: 'Scan the QR code', hint: 'Open WhatsApp on your phone', icon: QrCode },
+  { label: 'Linking your phone', hint: 'WhatsApp pairs and syncs', icon: Smartphone },
+  { label: 'Connected', hint: 'Ready to send and receive', icon: CheckCircle2 },
+];
+
+const HOW_TO = [
+  { icon: Smartphone, text: 'Open WhatsApp on your phone' },
+  { icon: Settings, text: 'Go to Settings → Linked devices' },
+  { icon: Link2, text: 'Tap “Link a device”' },
+  { icon: ScanLine, text: 'Point your phone at this code' },
+];
 
 export function WhatsAppQRConnector() {
   const [status, setStatus] = useState<LiveStatus>('initializing');
@@ -81,8 +93,7 @@ export function WhatsAppQRConnector() {
 
   const refreshRecord = useCallback(async () => {
     try {
-      const r = await getWhatsAppConnectionRecord();
-      setRecord(r);
+      setRecord(await getWhatsAppConnectionRecord());
       setUpdatedAt(Date.now());
     } catch { /* keep the last one */ }
   }, []);
@@ -106,15 +117,15 @@ export function WhatsAppQRConnector() {
         setStatus(data.type);
         setDetail(data.message ?? '');
         setUpdatedAt(Date.now());
-        // The server sends the QR, then a "waiting" status without it: keep the code on screen until a new one
-        // arrives or the state moves on.
+        // The server sends the QR, then a "waiting" status without it: keep the code until a new one arrives or the
+        // state moves on.
         const code = data.qr ?? data.code;
         if (data.type === 'qr' || data.type === 'waiting') {
           if (code) setQr(code);
         } else {
           setQr(null);
         }
-        if (data.type === 'loading' && typeof data.progress === 'number') setProgress(data.progress);
+        if (typeof data.progress === 'number') setProgress(data.progress);
       } catch {
         /* ignore a malformed event */
       }
@@ -137,141 +148,213 @@ export function WhatsAppQRConnector() {
     };
   }, [connect, refreshRecord]);
 
-  // the saved record changes when the state does (number appears on connect, last connected moves)
   useEffect(() => {
     void refreshRecord();
   }, [status, refreshRecord]);
 
   const stage = stageOf(status);
   const problem = isProblem(status);
-  const phone = formatPhone(record?.phone_number);
   const connected = status === 'ready';
+  const linking = stage === 1;
+  const phone = formatPhone(record?.phone_number);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      {/* Left: what to do right now */}
-      <section className="rounded-xl border border-border bg-card" aria-live="polite">
-        <div className="flex min-h-[22rem] flex-col items-center justify-center gap-4 p-6 text-center">
-          {connected ? (
-            <>
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/15">
-                <Check className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
-              </div>
-              <div>
-                <p className="text-lg font-semibold">Connected</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums">{phone ?? 'Number not reported yet'}</p>
-                <p className="mt-2 text-sm text-muted-foreground">Campaigns, the inbox and automations use this number.</p>
-              </div>
-            </>
-          ) : qr ? (
-            <>
-              <div className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-black/5">
-                <QRCodeSVG value={qr} size={208} />
-              </div>
-              <div>
-                <p className="font-semibold">Scan with WhatsApp on your phone</p>
-                <p className="mt-1 text-sm text-muted-foreground">Settings → Linked devices → Link a device</p>
-                <p className="mt-1 text-xs text-muted-foreground">The code refreshes by itself every 20 seconds.</p>
-              </div>
-            </>
-          ) : problem ? (
-            <>
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-destructive/15">
-                <AlertTriangle className="h-8 w-8 text-destructive" />
-              </div>
-              <div>
-                <p className="text-lg font-semibold">{LABEL[status]}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{detail || record?.status_detail || 'Trying again shortly.'}</p>
-              </div>
-            </>
-          ) : (
-            <>
-              <Loader2 className="h-10 w-10 animate-spin text-muted-foreground" />
-              <div>
-                <p className="text-lg font-semibold">{LABEL[status]}{status === 'loading' ? ` ${progress}%` : ''}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{detail || 'One moment…'}</p>
-              </div>
-              {status === 'loading' && (
-                <div className="h-1.5 w-48 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${progress}%` }} />
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </section>
-
-      {/* Right: status, steps and the saved record */}
-      <section className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-semibold">Connection status</h2>
-          <span
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
-              connected && 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-              problem && 'bg-destructive/15 text-destructive',
-              !connected && !problem && 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-            )}
-          >
-            <span className={cn('h-1.5 w-1.5 rounded-full', connected ? 'bg-emerald-500' : problem ? 'bg-destructive' : 'bg-amber-500 animate-pulse')} />
+    <div className="space-y-5">
+      {/* Header */}
+      <header className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#25D366] to-[#128C7E] p-5 text-white shadow-sm">
+        <div className="pointer-events-none absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute -bottom-16 right-24 h-36 w-36 rounded-full bg-white/10" />
+        <div className="relative flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
+              <Link2 className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Connect WhatsApp</h1>
+              <p className="text-sm text-white/85">Link the phone number this app sends and receives messages from.</p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1.5 text-sm font-medium backdrop-blur-sm">
+            <span className="relative flex h-2 w-2">
+              {!connected && !problem && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />}
+              <span className={cn('relative inline-flex h-2 w-2 rounded-full', problem ? 'bg-red-200' : 'bg-white')} />
+            </span>
             {LABEL[status]}
           </span>
         </div>
+      </header>
 
-        <ol className="space-y-3">
-          {STEPS.map((label, i) => {
-            const done = connected ? true : i < stage;
-            const current = !connected && i === stage;
-            return (
-              <li key={label} className="flex items-center gap-3">
-                <span
-                  className={cn(
-                    'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
-                    done && 'border-emerald-500 bg-emerald-500 text-white',
-                    current && !problem && 'border-amber-500 text-amber-600 dark:text-amber-400',
-                    current && problem && 'border-destructive text-destructive',
-                    !done && !current && 'border-border text-muted-foreground',
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {/* Left: what to do right now */}
+        <section className="rounded-2xl border border-border bg-card shadow-sm" aria-live="polite">
+          <div className="flex min-h-[26rem] flex-col items-center justify-center gap-5 p-6 text-center">
+            {connected ? (
+              <>
+                <div className="relative">
+                  <div className="absolute inset-0 rounded-full bg-[#25D366]/20 blur-xl" />
+                  <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white shadow-lg">
+                    <Check className="h-10 w-10" strokeWidth={3} />
+                  </div>
+                </div>
+                <div>
+                  <p className="text-sm font-medium uppercase tracking-wide text-[#128C7E] dark:text-[#25D366]">Connected</p>
+                  <p className="mt-1 text-3xl font-bold tabular-nums">{phone ?? 'Number not reported yet'}</p>
+                  <p className="mt-2 text-sm text-muted-foreground">Campaigns, the inbox and automations use this number.</p>
+                </div>
+              </>
+            ) : qr ? (
+              <>
+                <div className="relative rounded-2xl bg-white p-4 shadow-md ring-1 ring-black/5">
+                  <QRCodeSVG value={qr} size={216} />
+                  <span className="absolute -right-3 -top-3 flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white shadow">
+                    <QrCode className="h-4 w-4" />
+                  </span>
+                </div>
+                <div>
+                  <p className="font-semibold">Scan with WhatsApp on your phone</p>
+                  <p className="mt-1 text-xs text-muted-foreground">The code refreshes by itself every 20 seconds.</p>
+                </div>
+                <ol className="grid w-full max-w-sm gap-2 text-left">
+                  {HOW_TO.map(({ icon: Icon, text }, i) => (
+                    <li key={text} className="flex items-center gap-3 rounded-lg border border-border bg-secondary/60 px-3 py-2">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#25D366]/15 text-[#128C7E] dark:text-[#25D366]">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="text-sm"><span className="mr-1 font-semibold text-muted-foreground">{i + 1}.</span>{text}</span>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            ) : linking ? (
+              <>
+                <div className="relative flex h-24 w-24 items-center justify-center">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#25D366]/25" />
+                  <span className="absolute inline-flex h-16 w-16 rounded-full bg-[#25D366]/20" />
+                  <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white shadow-lg">
+                    <Smartphone className="h-7 w-7" />
+                  </span>
+                </div>
+                <div>
+                  <p className="text-lg font-semibold">Linking your phone…</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Keep WhatsApp open on your phone until this finishes.</p>
+                </div>
+                <div className="w-full max-w-xs">
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={cn('h-full rounded-full bg-gradient-to-r from-[#25D366] to-[#128C7E] transition-all duration-500', progress <= 0 && 'w-1/3 animate-pulse')}
+                      style={progress > 0 ? { width: `${Math.min(progress, 100)}%` } : undefined}
+                    />
+                  </div>
+                  {progress > 0 && <p className="mt-1.5 text-xs text-muted-foreground tabular-nums">{progress}%</p>}
+                </div>
+              </>
+            ) : problem ? (
+              <>
+                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-destructive/15">
+                  <AlertTriangle className="h-10 w-10 text-destructive" />
+                </div>
+                <div>
+                  <p className="text-lg font-semibold">{LABEL[status]}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{detail || record?.status_detail || 'Trying again shortly.'}</p>
+                </div>
+              </>
+            ) : (
+              <>
+                <Loader2 className="h-10 w-10 animate-spin text-[#25D366]" />
+                <div>
+                  <p className="text-lg font-semibold">{LABEL[status]}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{detail || 'Preparing the QR code…'}</p>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* Right: steps and the saved record */}
+        <section className="flex flex-col gap-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#25D366]/15 text-[#128C7E] dark:text-[#25D366]">
+              <Activity className="h-5 w-5" />
+            </span>
+            <h2 className="text-base font-semibold">Connection status</h2>
+          </div>
+
+          <ol className="relative">
+            {STEPS.map(({ label, hint, icon: Icon }, i) => {
+              const done = connected || i < stage;
+              const current = !connected && i === stage;
+              const last = i === STEPS.length - 1;
+              return (
+                <li key={label} className="relative flex gap-4 pb-6 last:pb-0">
+                  {!last && (
+                    <span
+                      aria-hidden="true"
+                      className={cn('absolute left-5 top-11 h-[calc(100%-2.75rem)] w-0.5 -translate-x-1/2 rounded', done ? 'bg-[#25D366]' : 'bg-border')}
+                    />
                   )}
-                  aria-hidden="true"
-                >
-                  {done ? <Check className="h-4 w-4" /> : i + 1}
-                </span>
-                <span className={cn('text-sm', done || current ? 'font-medium' : 'text-muted-foreground')}>
-                  {label}
-                  {current && <span className="sr-only"> (current step)</span>}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+                  <span
+                    className={cn(
+                      'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+                      done && 'border-transparent bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white shadow',
+                      current && !problem && 'border-[#25D366] bg-[#25D366]/10 text-[#128C7E] dark:text-[#25D366]',
+                      current && problem && 'border-destructive bg-destructive/10 text-destructive',
+                      !done && !current && 'border-border bg-muted text-muted-foreground',
+                    )}
+                    aria-hidden="true"
+                  >
+                    {current && !problem && <span className="absolute inset-0 animate-ping rounded-full border-2 border-[#25D366]/40" />}
+                    {done ? <Check className="h-5 w-5" strokeWidth={3} /> : <Icon className="h-5 w-5" />}
+                  </span>
+                  <div className="pt-1.5">
+                    <p className={cn('text-sm font-semibold', !done && !current && 'text-muted-foreground')}>
+                      {label}
+                      {current && <span className="sr-only"> (current step)</span>}
+                    </p>
+                    <p className="text-xs text-muted-foreground">{current && detail ? detail : hint}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
 
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 border-t border-border pt-4 text-sm">
-          <dt className="text-muted-foreground">Phone number</dt>
-          <dd className="flex items-center gap-1.5 font-medium tabular-nums">
-            <Smartphone className="h-3.5 w-3.5 text-muted-foreground" />
-            {phone ?? <span className="font-normal text-muted-foreground">Not linked yet</span>}
-          </dd>
+          <dl className="grid gap-3 border-t border-border pt-5 sm:grid-cols-2">
+            <DetailTile icon={Smartphone} label="Phone number" value={phone} empty="Not linked yet" mono />
+            <DetailTile icon={Activity} label="Status" value={detail || record?.status_detail || LABEL[status]} />
+            <DetailTile icon={Clock} label="Last connected" value={relative(record?.last_ready_at, now)} empty="Never" title={absolute(record?.last_ready_at)} />
+            <DetailTile
+              icon={CalendarDays}
+              label="First set up"
+              value={record?.created_at ? new Date(record.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null}
+              empty="—"
+              title={absolute(record?.created_at)}
+            />
+          </dl>
 
-          <dt className="text-muted-foreground">Status</dt>
-          <dd>{detail || record?.status_detail || LABEL[status]}</dd>
+          <p className="mt-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Radio className={cn('h-3.5 w-3.5', streamUp ? 'text-[#25D366]' : 'animate-pulse')} />
+            {streamUp ? 'Live' : 'Reconnecting to the server…'}
+            {updatedAt ? ` · updated ${relative(new Date(updatedAt).toISOString(), now)}` : ''}
+          </p>
+        </section>
+      </div>
+    </div>
+  );
+}
 
-          <dt className="text-muted-foreground">Last connected</dt>
-          <dd title={absolute(record?.last_ready_at)}>
-            {relative(record?.last_ready_at, now) ?? <span className="text-muted-foreground">Never</span>}
-          </dd>
-
-          <dt className="text-muted-foreground">First set up</dt>
-          <dd title={absolute(record?.created_at)}>
-            {record?.created_at ? new Date(record.created_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
-          </dd>
-        </dl>
-
-        <p className="mt-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className={cn('h-1.5 w-1.5 rounded-full', streamUp ? 'bg-emerald-500' : 'bg-muted-foreground animate-pulse')} />
-          {streamUp ? 'Live' : 'Reconnecting to the server…'}
-          {updatedAt ? ` · updated ${relative(new Date(updatedAt).toISOString(), now)}` : ''}
-        </p>
-      </section>
+function DetailTile({
+  icon: Icon, label, value, empty, title, mono,
+}: { icon: typeof Clock; label: string; value: string | null | undefined; empty?: string; title?: string; mono?: boolean }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-border bg-secondary/50 p-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-card text-[#128C7E] ring-1 ring-border dark:text-[#25D366]">
+        <Icon className="h-4 w-4" />
+      </span>
+      <div className="min-w-0">
+        <dt className="text-xs text-muted-foreground">{label}</dt>
+        <dd className={cn('truncate text-sm font-medium', mono && 'tabular-nums', !value && 'font-normal text-muted-foreground')} title={title}>
+          {value || empty || '—'}
+        </dd>
+      </div>
     </div>
   );
 }

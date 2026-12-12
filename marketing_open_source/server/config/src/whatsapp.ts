@@ -136,6 +136,8 @@ class WhatsAppSession {
     readyAt = 0;
     /** set while a start/restart is in flight so two callers do not launch two browsers */
     starting = false;
+    /** true from the moment the phone scans the QR until the session is ready (WhatsApp is pairing and syncing) */
+    linking = false;
 }
 
 const session = new WhatsAppSession();
@@ -181,6 +183,7 @@ export const initializeWhatsAppClient = (): Client => {
     client.on("qr", (qr: string) => {
         log.whatsapp("QR Code generated - Waiting for scan");
         session.currentQR = qr;
+        session.linking = false;
         broadcastQR(qr);
         broadcastStatus("waiting", "Waiting for QR code scan");
         void recordStatus("qr", "Waiting for QR code scan");
@@ -202,6 +205,7 @@ export const initializeWhatsAppClient = (): Client => {
                 console.log("");
 
                 session.currentQR = null;
+                session.linking = false;
                 session.isReady = true;
                 session.readyAt = Math.floor(Date.now() / 1000);
                 broadcastReady();
@@ -222,6 +226,7 @@ export const initializeWhatsAppClient = (): Client => {
         } catch (error) {
             log.warning("Error fetching account info (non-critical)");
             session.currentQR = null;
+            session.linking = false;
             session.isReady = true;
             session.readyAt = Math.floor(Date.now() / 1000);
             broadcastReady();
@@ -239,6 +244,7 @@ export const initializeWhatsAppClient = (): Client => {
 
     // Authentication failure
     client.on("auth_failure", async (msg: unknown) => {
+        session.linking = false;
         try {
             log.error("WhatsApp authentication failed");
             log.info("Session expired. Deleting session and restarting...");
@@ -253,6 +259,7 @@ export const initializeWhatsAppClient = (): Client => {
     client.on("disconnected", async (reason: string) => {
         try {
             log.warning(`WhatsApp client disconnected: ${reason}`);
+            session.linking = false;
             log.info("Deleting session and restarting...");
             broadcastStatus("disconnected", `Disconnected: ${reason}. Restarting...`);
 
@@ -264,11 +271,16 @@ export const initializeWhatsAppClient = (): Client => {
     });
 
     // Loading screen event
+    // Fires as soon as the phone scans the QR code (WhatsApp starts pairing and syncing), well before
+    // "authenticated". Tell the dashboard straight away so it moves to "Linking your phone".
     client.on("loading_screen", (percent: string, message: string) => {
         log.info(`Loading WhatsApp: ${percent}% - ${message}`);
-        if (Number(percent) < 100) {
-            broadcastStatus("loading", `Loading WhatsApp: ${percent}%`);
-        }
+        if (session.isReady) return;
+        const firstSignal = !session.linking;
+        session.linking = true;
+        session.currentQR = null;
+        broadcastLoading(Number(percent) || 0);
+        if (firstSignal) void recordStatus("authenticated", "Linking your phone");
     });
 
     // Incoming message event — save to whatsapp_inbox_messages + run automation
@@ -414,6 +426,7 @@ export const getCurrentQR = (): string | null => session.currentQR;
 
 export const getSessionStatus = (): SessionStatus => {
     if (session.isReady) return "ready";
+    if (session.linking) return "authenticated";
     if (session.currentQR) return "qr";
     return session.client ? "initializing" : "off";
 };
@@ -480,6 +493,17 @@ const broadcastReady = () => {
     });
     // Clear all clients after broadcasting ready
     session.sseClients = [];
+};
+
+const broadcastLoading = (progress: number) => {
+    const data = JSON.stringify({ type: "loading", progress, message: "Linking your phone" });
+    session.sseClients.forEach((client) => {
+        try {
+            client.write(`data: ${data}\n\n`);
+        } catch {
+            /* a closed stream is removed on its close event */
+        }
+    });
 };
 
 const broadcastStatus = (type: string, message: string) => {

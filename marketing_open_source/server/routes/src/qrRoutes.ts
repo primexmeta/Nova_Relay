@@ -26,6 +26,7 @@ router.get("/stream", authenticateJWTOrQuery, (req: Request, res: Response) => {
     const qr = getCurrentQR();
     const initial =
         status === "ready" ? { type: "ready", message: "WhatsApp is connected" }
+        : status === "authenticated" ? { type: "authenticated", message: "Linking your phone" }
         : qr ? { type: "qr", qr, message: "Waiting for QR code scan" }
         : status === "initializing" ? { type: "initializing", message: "Starting WhatsApp" }
         : { type: "disconnected", message: "WhatsApp is not running" };
