@@ -1,0 +1,86 @@
+"use client"
+
+import { create } from "zustand"
+import type { Conversation, Message } from "@/lib/inbox/types"
+
+type Filter = "all" | "web" | "meta" | "unread"
+
+interface InboxState {
+    conversations: Record<string, Conversation>
+    selectedId: string | null
+    /** messages per conversation, oldest → newest */
+    messages: Record<string, Message[]>
+    hasMore: Record<string, boolean>
+    loading: Record<string, boolean>
+    filter: Filter
+    query: string
+
+    setConversations: (rows: Conversation[]) => void
+    upsertConversation: (row: Conversation) => void
+    select: (id: string | null) => void
+    setFilter: (f: Filter) => void
+    setQuery: (q: string) => void
+    prependMessages: (conversationId: string, rows: Message[], hasMore: boolean) => void
+    upsertMessage: (row: Message) => void
+    setLoading: (conversationId: string, v: boolean) => void
+    clearUnread: (conversationId: string) => void
+}
+
+const byTime = (a: Message, b: Message) => a.created_at.localeCompare(b.created_at)
+
+/** Merges one row into a list: same id, or same client_ref (optimistic bubble), or same wa id. */
+const mergeInto = (list: Message[], row: Message): Message[] => {
+    const i = list.findIndex((m) =>
+        m.id === row.id ||
+        (row.client_ref && m.client_ref === row.client_ref) ||
+        (row.wa_message_id && m.wa_message_id === row.wa_message_id)
+    )
+    if (i === -1) return [...list, row].sort(byTime)
+    const next = list.slice()
+    next[i] = { ...next[i], ...row }
+    return next
+}
+
+export const useInbox = create<InboxState>((set) => ({
+    conversations: {},
+    selectedId: null,
+    messages: {},
+    hasMore: {},
+    loading: {},
+    filter: "all",
+    query: "",
+
+    setConversations: (rows) => set({ conversations: Object.fromEntries(rows.map((r) => [r.id, r])) }),
+    upsertConversation: (row) =>
+        set((s) => {
+            // the open chat is being read right now; a stale unread from Realtime must not flash a badge
+            const unread = row.id === s.selectedId && typeof document !== "undefined" && document.visibilityState === "visible" ? 0 : row.unread_count
+            return { conversations: { ...s.conversations, [row.id]: { ...s.conversations[row.id], ...row, unread_count: unread } } }
+        }),
+    select: (id) => set({ selectedId: id }),
+    setFilter: (filter) => set({ filter }),
+    setQuery: (query) => set({ query }),
+    prependMessages: (conversationId, rows, hasMore) =>
+        set((s) => {
+            let list = s.messages[conversationId] ?? []
+            for (const r of rows) list = mergeInto(list, r)
+            return { messages: { ...s.messages, [conversationId]: list }, hasMore: { ...s.hasMore, [conversationId]: hasMore } }
+        }),
+    upsertMessage: (row) =>
+        set((s) => ({ messages: { ...s.messages, [row.conversation_id]: mergeInto(s.messages[row.conversation_id] ?? [], row) } })),
+    setLoading: (conversationId, v) => set((s) => ({ loading: { ...s.loading, [conversationId]: v } })),
+    clearUnread: (conversationId) =>
+        set((s) => {
+            const c = s.conversations[conversationId]
+            return c ? { conversations: { ...s.conversations, [conversationId]: { ...c, unread_count: 0 } } } : {}
+        }),
+}))
+
+/** Conversation list in display order, filtered. */
+export const selectVisible = (s: InboxState): Conversation[] => {
+    const q = s.query.trim().toLowerCase()
+    return Object.values(s.conversations)
+        .filter((c) => (s.filter === "all" ? true : s.filter === "unread" ? c.unread_count > 0 : c.channel === s.filter))
+        .filter((c) => !q || (c.name ?? "").toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, "")) || (c.last_message_text ?? "").toLowerCase().includes(q))
+        .sort((a, b) => (b.last_message_at ?? "").localeCompare(a.last_message_at ?? ""))
+}

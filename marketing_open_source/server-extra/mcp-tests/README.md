@@ -1,0 +1,42 @@
+# MCP end-to-end tests
+
+End-to-end tests for the MCP suite, kept **separate from `src/`** so they never
+ship with the server build.
+
+## What they do
+
+`mcp.e2e.test.ts` is a true end-to-end test:
+
+1. Boots a real Express app and mounts the MCP suite with `mountMcpServers()`
+   (the same code path `app.ts` uses) over the real Streamable-HTTP transport.
+2. Connects a real **MCP SDK client** over HTTP to `/mcp/whatsapp` — performing
+   the `initialize` handshake, `tools/list`, and `tools/call`.
+3. Asserts on the structured tool results across every tool group, plus:
+   - input-validation errors (missing required args), and
+   - the "WhatsApp client not ready" path (returns a clean error, no crash).
+
+The live WhatsApp/Puppeteer session is replaced by `fakeClient.ts`, an in-memory
+fake shaped like `whatsapp-web.js` objects — so the tests need **no browser,
+phone, or real session** and run in ~2s.
+
+## Run
+
+```bash
+bun run test:mcp        # or: bun test mcp-tests/
+```
+
+## Files
+
+| File | Role |
+|---|---|
+| `mcp.e2e.test.ts` | The end-to-end suite (boots server, drives MCP client, asserts). |
+| `fakeClient.ts` | In-memory fake `whatsapp-web.js` Client returning canned data. |
+
+## Notes
+
+- Required env vars (Supabase/JWT/etc., read by `src/config/src/env.ts`) are
+  defaulted to dummy values at the top of the test before the backend module is
+  dynamically imported, so the suite is self-contained. Real values from `.env`
+  are kept if present.
+- Auth uses a test `MCP_API_KEY` sent as the `x-api-key` header.
+- To extend coverage, add canned methods to `fakeClient.ts` and new assertions.
