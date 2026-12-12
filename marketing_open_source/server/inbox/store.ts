@@ -175,7 +175,10 @@ export const setConversationName = async (channel: Channel, chatId: string, name
 
 
 /** Attach a downloaded file to a stored message (by its WhatsApp id). */
-export const setMessageMedia = async (waMessageId: string, mediaUrl: string, mediaMime: string | null): Promise<void> => {
-    const { error } = await supabase.from("wa_messages").update({ media_url: mediaUrl, media_mime: mediaMime }).eq("wa_message_id", waMessageId);
+export const setMessageMedia = async (waMessageId: string, mediaUrl: string, mediaMime: string | null, kind: MessageType): Promise<void> => {
+    const db = supabase.from("wa_messages");
+    const { error } = await db.update({ media_url: mediaUrl, media_mime: mediaMime }).eq("wa_message_id", waMessageId);
     if (error) log.error(`[Inbox] setMessageMedia ${waMessageId}: ${error.message}`);
+    // A business message with a picture under its text was stored as text: now that the file is here, show it as one
+    await supabase.from("wa_messages").update({ type: kind }).eq("wa_message_id", waMessageId).in("type", ["text", "other"]);
 };

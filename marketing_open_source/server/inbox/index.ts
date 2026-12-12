@@ -4,7 +4,7 @@
 import type { Message, MessageMedia } from "whatsapp-web.js";
 import { log } from "../config";
 import { isGroupChat } from "../channels/types";
-import { uploadBase64 } from "./media";
+import { mediaKindOfMime, uploadBase64 } from "./media";
 import { insertMessage, setMessageMedia, updateMessageStatus, type MessageType } from "./store";
 
 export * from "./store";
@@ -92,7 +92,7 @@ export const recordWebMessage = async (
         channel: "web",
         chatId,
         direction: msg.fromMe ? "out" : "in",
-        type,
+        type: mediaUrl && mediaMime && (type === "text" || type === "other") ? mediaKindOfMime(mediaMime) : type,
         body,
         mediaUrl,
         mediaMime,
@@ -120,6 +120,6 @@ export const attachWebMedia = async (msg: Message): Promise<boolean> => {
     if (!media?.data) return false;
     const url = await uploadBase64(media.data, media.mimetype, msg.id._serialized, media.filename);
     if (!url) return false;
-    await setMessageMedia(msg.id._serialized, url, media.mimetype);
+    await setMessageMedia(msg.id._serialized, url, media.mimetype, mediaKindOfMime(media.mimetype));
     return true;
 };
