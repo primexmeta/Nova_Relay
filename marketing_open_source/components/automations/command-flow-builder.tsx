@@ -9,7 +9,7 @@ import { MAX_STEPS, STEP_LABEL, newStep, slug, type CondOp, type FlowStep, type 
 
 const STEP_ICON = { message: MessageSquare, question: HelpCircle, condition: GitBranch, action: Save, end: Flag }
 const STEP_TINT = {
-    message: "border-l-sky-300", question: "border-l-violet-300", condition: "border-l-amber-300", action: "border-l-emerald-300", end: "border-l-slate-300",
+    message: "border-l-sky-300", question: "border-l-teal-300", condition: "border-l-amber-300", action: "border-l-emerald-300", end: "border-l-slate-300",
 }
 const INPUTS: Array<{ v: InputType; label: string }> = [
     { v: "text", label: "Any text" }, { v: "options", label: "Choose from options" }, { v: "number", label: "Number" },
@@ -89,7 +89,7 @@ export function CommandFlowBuilder({ steps, onChange }: { steps: FlowStep[]; onC
                                                 </div>
                                             ))}
                                             {s.options.length < 12 && (
-                                                <button type="button" onClick={() => update(i, { options: [...s.options, ""] })} className="text-[11px] text-violet-600 inline-flex items-center gap-1"><Plus className="h-3 w-3" />Add option</button>
+                                                <button type="button" onClick={() => update(i, { options: [...s.options, ""] })} className="text-[11px] text-teal-600 inline-flex items-center gap-1"><Plus className="h-3 w-3" />Add option</button>
                                             )}
                                         </div>
                                     )}
@@ -173,7 +173,7 @@ export function CommandFlowBuilder({ steps, onChange }: { steps: FlowStep[]; onC
                     const Icon = STEP_ICON[t]
                     return (
                         <button key={t} type="button" onClick={() => add(t)} disabled={steps.length >= MAX_STEPS}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1.5 rounded-md border border-dashed border-border text-muted-foreground hover:text-violet-700 hover:border-violet-300 disabled:opacity-50">
+                            className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1.5 rounded-md border border-dashed border-border text-muted-foreground hover:text-teal-700 hover:border-teal-300 disabled:opacity-50">
                             <Plus className="h-3 w-3" /><Icon className="h-3 w-3" />{STEP_LABEL[t]}
                         </button>
                     )

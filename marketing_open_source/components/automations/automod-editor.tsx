@@ -73,7 +73,7 @@ export function AutomodEditor({ initialConfig, initialEnabled, status, recentRep
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
                 <div className="space-y-4 min-w-0">
-                    <Section icon={Users} tint="bg-indigo-500/10 text-indigo-600" title="Groups" subtitle="Leave empty to protect every group this number is in">
+                    <Section icon={Users} tint="bg-emerald-500/10 text-emerald-600" title="Groups" subtitle="Leave empty to protect every group this number is in">
                         <GroupPicker value={config.groups} onChange={g => set("groups", g)} emptyLabel="All groups" />
                         <ToggleRow label="Don't moderate group admins" checked={config.exempt_admins} onChange={v => set("exempt_admins", v)} />
                         <Field label="Trusted members (never moderated) — phone numbers">
@@ -92,7 +92,7 @@ export function AutomodEditor({ initialConfig, initialEnabled, status, recentRep
                                     { v: "invites", title: "Only group invites", hint: "WhatsApp, Telegram, Discord invites" },
                                 ] as const).map(o => (
                                     <button key={o.v} type="button" onClick={() => rule("links", { mode: o.v })}
-                                        className={`text-left rounded-lg border px-3 py-2 ${r.links.mode === o.v ? "border-violet-400 bg-violet-50" : "border-border/60"}`}>
+                                        className={`text-left rounded-lg border px-3 py-2 ${r.links.mode === o.v ? "border-teal-400 bg-teal-50" : "border-border/60"}`}>
                                         <span className="block text-xs font-semibold">{o.title}</span>
                                         <span className="block text-[11px] text-muted-foreground">{o.hint}</span>
                                     </button>
@@ -229,7 +229,7 @@ function RuleCard({ title, hint, on, action, onToggle, onAction, children }: {
     children?: React.ReactNode
 }) {
     return (
-        <div className={`rounded-lg border px-3 py-2.5 space-y-2.5 ${on ? "border-violet-200 bg-violet-50/30" : "border-border/60"}`}>
+        <div className={`rounded-lg border px-3 py-2.5 space-y-2.5 ${on ? "border-teal-200 bg-teal-50/30" : "border-border/60"}`}>
             <div className="flex flex-wrap items-center gap-3">
                 <div className="flex-1 min-w-[160px]">
                     <span className="block text-xs font-semibold">{title}</span>
@@ -239,7 +239,7 @@ function RuleCard({ title, hint, on, action, onToggle, onAction, children }: {
                     <div className="inline-flex rounded-md border border-border/60 overflow-hidden" role="group" aria-label={`${title} action`}>
                         {ACTIONS.map(a => (
                             <button key={a.v} type="button" onClick={() => onAction(a.v)}
-                                className={`text-[11px] px-2 py-1 ${action === a.v ? "bg-violet-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
+                                className={`text-[11px] px-2 py-1 ${action === a.v ? "bg-teal-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>
                                 {a.label}
                             </button>
                         ))}
@@ -288,7 +288,7 @@ function TestPanel({ config }: { config: AutomodConfig }) {
     const v = result?.violation
     return (
         <div className="bg-card rounded-xl border border-border/60 p-4 space-y-3">
-            <p className="text-sm font-semibold inline-flex items-center gap-1.5"><FlaskConical className="h-4 w-4 text-violet-600" />Test a message</p>
+            <p className="text-sm font-semibold inline-flex items-center gap-1.5"><FlaskConical className="h-4 w-4 text-teal-600" />Test a message</p>
             <Textarea value={text} onChange={e => setText(e.target.value)} rows={3}
                 placeholder={type === "chat" ? "Type a message a member might send…" : "Caption (optional)"} className="text-sm rounded-lg" />
             <div className="grid grid-cols-2 gap-2">
@@ -309,7 +309,7 @@ function TestPanel({ config }: { config: AutomodConfig }) {
                 <Input type="number" min={1} max={50} value={times} onChange={e => setTimes(Math.min(50, Math.max(1, Number(e.target.value) || 1)))} className="h-8 text-xs w-20" />
             </Field>
             <button type="button" onClick={run} disabled={isPending || !canRun}
-                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-2 rounded-md bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50">
+                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-2 rounded-md bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50">
                 {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FlaskConical className="h-3.5 w-3.5" />}Check
             </button>
             {error && <p className="text-xs text-rose-600">{error}</p>}

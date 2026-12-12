@@ -75,11 +75,11 @@ export function InviteTrackerEditor({ initialConfig, initialEnabled, status }: P
                     </TabsList>
 
                     <TabsContent value="tracking" className="mt-4 space-y-4">
-                        <Section icon={Users} tint="bg-indigo-500/10 text-indigo-600" title="Groups" subtitle="Which groups to track. Leave empty to track every group this number is in.">
+                        <Section icon={Users} tint="bg-emerald-500/10 text-emerald-600" title="Groups" subtitle="Which groups to track. Leave empty to track every group this number is in.">
                             <GroupPicker value={config.groups} onChange={g => set("groups", g)} emptyLabel="All groups" />
                         </Section>
 
-                        <Section icon={Users} tint="bg-indigo-500/10 text-indigo-600" title="Counting rules">
+                        <Section icon={Users} tint="bg-emerald-500/10 text-emerald-600" title="Counting rules">
                             <ToggleRow label="Remove the point when an invited member leaves" hint="Keeps counts honest — leaving or being removed takes it back"
                                 checked={config.subtract_on_leave} onChange={v => set("subtract_on_leave", v)} />
                             <ToggleRow label="Count members added by this WhatsApp number" hint="Usually off — your own adds aren't a member's invite"

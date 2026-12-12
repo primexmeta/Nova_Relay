@@ -75,7 +75,7 @@ export default async function WhatsAppCampaignsPage() {
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <div className="group relative bg-card rounded-xl border border-border/60 p-4 hover:border-primary/20 transition-colors overflow-hidden">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-linear-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center">
+            <div className="h-9 w-9 rounded-lg bg-linear-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center">
               <MessageSquare className="h-4.5 w-4.5 text-primary" />
             </div>
             <div>
@@ -85,10 +85,10 @@ export default async function WhatsAppCampaignsPage() {
           </div>
         </div>
 
-        <div className="group relative bg-card rounded-xl border border-border/60 p-4 hover:border-[#5866D2]/20 transition-colors overflow-hidden">
+        <div className="group relative bg-card rounded-xl border border-border/60 p-4 hover:border-[#25D366]/20 transition-colors overflow-hidden">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-linear-to-br from-[#5866D2]/10 to-[#9534CF]/10 flex items-center justify-center">
-              <Send className="h-4.5 w-4.5 text-[#5866D2]" />
+            <div className="h-9 w-9 rounded-lg bg-linear-to-br from-[#25D366]/10 to-[#25D366]/10 flex items-center justify-center">
+              <Send className="h-4.5 w-4.5 text-[#25D366]" />
             </div>
             <div>
               <p className="text-xs font-medium text-muted-foreground">Sent</p>
@@ -115,10 +115,10 @@ export default async function WhatsAppCampaignsPage() {
           </div>
         </div>
 
-        <div className="group relative bg-card rounded-xl border border-border/60 p-4 hover:border-[#9534CF]/20 transition-colors overflow-hidden">
+        <div className="group relative bg-card rounded-xl border border-border/60 p-4 hover:border-[#25D366]/20 transition-colors overflow-hidden">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-linear-to-br from-[#9534CF]/10 to-[#D560C7]/10 flex items-center justify-center">
-              <Eye className="h-4.5 w-4.5 text-[#9534CF]" />
+            <div className="h-9 w-9 rounded-lg bg-linear-to-br from-[#25D366]/10 to-[#53BDEB]/10 flex items-center justify-center">
+              <Eye className="h-4.5 w-4.5 text-[#25D366]" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-medium text-muted-foreground">Read Rate</p>
@@ -129,7 +129,7 @@ export default async function WhatsAppCampaignsPage() {
             </div>
           </div>
           <div className="mt-2 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-            <div className="h-full bg-linear-to-r from-[#9534CF] to-[#D560C7] rounded-full" style={{ width: `${readRate}%` }}></div>
+            <div className="h-full bg-linear-to-r from-[#25D366] to-[#53BDEB] rounded-full" style={{ width: `${readRate}%` }}></div>
           </div>
         </div>
       </div>
@@ -147,7 +147,7 @@ export default async function WhatsAppCampaignsPage() {
 
         {campaigns.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 px-4">
-            <div className="h-14 w-14 rounded-full bg-linear-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center mb-4">
+            <div className="h-14 w-14 rounded-full bg-linear-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center mb-4">
               <MessageSquare className="h-7 w-7 text-primary" />
             </div>
             <h3 className="text-base font-semibold text-foreground mb-1">No campaigns yet</h3>
@@ -203,7 +203,7 @@ export default async function WhatsAppCampaignsPage() {
                       <TableCell className="text-right tabular-nums font-medium text-sm py-2.5 text-emerald-600">
                         {campaign.stats.delivered.toLocaleString()}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums font-medium text-sm py-2.5 text-[#9534CF]">
+                      <TableCell className="text-right tabular-nums font-medium text-sm py-2.5 text-[#25D366]">
                         {campaign.stats.read.toLocaleString()}
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground text-xs py-2.5">

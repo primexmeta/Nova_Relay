@@ -66,7 +66,7 @@ export function BusinessHoursEditor({ initialConfig, initialEnabled, initialChan
             />
 
             <div className="space-y-4">
-                <Section icon={Clock} tint="bg-indigo-500/10 text-indigo-600" title="Hours" subtitle="Per day of the week, in your timezone">
+                <Section icon={Clock} tint="bg-emerald-500/10 text-emerald-600" title="Hours" subtitle="Per day of the week, in your timezone">
                     <Field label="Timezone">
                         <Select value={config.timezone} onValueChange={v => set("timezone", v)}>
                             <SelectTrigger className="h-9 text-sm w-full sm:w-64"><SelectValue /></SelectTrigger>

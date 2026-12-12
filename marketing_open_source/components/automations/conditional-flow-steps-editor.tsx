@@ -92,7 +92,7 @@ export function ConditionalFlowStepsEditor({ platform, flow, open, onOpenChange,
                     {steps.map((step, i) => (
                         <div key={step.id} className="rounded-lg border border-border/60 p-3 space-y-2.5">
                             <div className="flex items-center gap-2">
-                                <span className="shrink-0 h-5 w-5 rounded-full bg-violet-100 text-violet-700 text-[11px] font-semibold flex items-center justify-center">{i + 1}</span>
+                                <span className="shrink-0 h-5 w-5 rounded-full bg-teal-100 text-teal-700 text-[11px] font-semibold flex items-center justify-center">{i + 1}</span>
                                 <p className="text-xs font-medium text-muted-foreground flex-1">{i === 0 ? "First step (sent on trigger)" : `Step ${i + 1}`}</p>
                                 <button type="button" onClick={() => moveStep(i, -1)} disabled={i === 0} className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-30" title="Move up">
                                     <ChevronUp className="h-4 w-4" />
@@ -127,7 +127,7 @@ export function ConditionalFlowStepsEditor({ platform, flow, open, onOpenChange,
                                     </div>
                                 ))}
                                 <button type="button" onClick={() => addBranch(step.id)}
-                                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-violet-700 px-2 py-1 rounded-md hover:bg-muted">
+                                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-teal-700 px-2 py-1 rounded-md hover:bg-muted">
                                     <Plus className="h-3.5 w-3.5" />Add branch
                                 </button>
                             </div>
@@ -144,7 +144,7 @@ export function ConditionalFlowStepsEditor({ platform, flow, open, onOpenChange,
                     ))}
 
                     <button type="button" onClick={addStep}
-                        className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-2.5 text-muted-foreground hover:text-violet-700 hover:border-violet-300">
+                        className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-2.5 text-muted-foreground hover:text-teal-700 hover:border-teal-300">
                         <Plus className="h-4 w-4" />Add step
                     </button>
                 </div>

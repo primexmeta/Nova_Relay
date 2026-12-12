@@ -107,10 +107,10 @@ export default async function WhatsAppDashboard() {
         <Link href="/whatsapp/audiences" className="group">
           <div className="bg-card rounded-xl border border-border p-6 hover-lift transition-all duration-200">
             <div className="flex items-center justify-between mb-3">
-              <div className="h-10 w-10 rounded-lg bg-[#5866D2]/10 flex items-center justify-center group-hover:bg-[#5866D2]/20 transition-colors">
-                <Users className="h-5 w-5 text-[#5866D2]" />
+              <div className="h-10 w-10 rounded-lg bg-[#25D366]/10 flex items-center justify-center group-hover:bg-[#25D366]/20 transition-colors">
+                <Users className="h-5 w-5 text-[#25D366]" />
               </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-[#5866D2] group-hover:translate-x-1 transition-all" />
+              <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-[#25D366] group-hover:translate-x-1 transition-all" />
             </div>
             <h3 className="font-semibold text-foreground mb-1">Audiences</h3>
             <p className="text-sm text-muted-foreground">
@@ -121,10 +121,10 @@ export default async function WhatsAppDashboard() {
         <Link href="/whatsapp/templates" className="group">
           <div className="bg-card rounded-xl border border-border p-6 hover-lift transition-all duration-200">
             <div className="flex items-center justify-between mb-3">
-              <div className="h-10 w-10 rounded-lg bg-[#9534CF]/10 flex items-center justify-center group-hover:bg-[#9534CF]/20 transition-colors">
-                <FileText className="h-5 w-5 text-[#9534CF]" />
+              <div className="h-10 w-10 rounded-lg bg-[#25D366]/10 flex items-center justify-center group-hover:bg-[#25D366]/20 transition-colors">
+                <FileText className="h-5 w-5 text-[#25D366]" />
               </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-[#9534CF] group-hover:translate-x-1 transition-all" />
+              <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-[#25D366] group-hover:translate-x-1 transition-all" />
             </div>
             <h3 className="font-semibold text-foreground mb-1">Templates</h3>
             <p className="text-sm text-muted-foreground">

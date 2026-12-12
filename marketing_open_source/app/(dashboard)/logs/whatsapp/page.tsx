@@ -64,9 +64,9 @@ export default async function WhatsAppLogsPage({
                         <span className="ml-1 text-[10px] font-semibold bg-[#25D366]/10 text-[#25D366] rounded-full px-2 py-0.5">{sending.total}</span>
                     </TabsTrigger>
                     <TabsTrigger value="automation" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground h-full gap-2 text-sm font-medium transition-all">
-                        <Bot className="h-3.5 w-3.5 text-violet-600" />
+                        <Bot className="h-3.5 w-3.5 text-teal-600" />
                         <span>Automation Log</span>
-                        <span className="ml-1 text-[10px] font-semibold bg-violet-100 text-violet-600 rounded-full px-2 py-0.5">{automation.total}</span>
+                        <span className="ml-1 text-[10px] font-semibold bg-teal-100 text-teal-600 rounded-full px-2 py-0.5">{automation.total}</span>
                     </TabsTrigger>
                 </TabsList>
 

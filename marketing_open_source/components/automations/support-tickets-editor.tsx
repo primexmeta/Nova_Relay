@@ -79,7 +79,7 @@ export function SupportTicketsEditor({ initialConfig, initialEnabled, initialCha
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
                 <div className="space-y-4 min-w-0">
-                    <Section icon={Filter} tint="bg-indigo-500/10 text-indigo-600" title="When to pay attention">
+                    <Section icon={Filter} tint="bg-emerald-500/10 text-emerald-600" title="When to pay attention">
                         <div className="grid gap-3 sm:grid-cols-2">
                             <Field label="Trigger">
                                 <Select value={config.trigger} onValueChange={v => set("trigger", v as SupportTicketsConfig["trigger"])}>
@@ -108,7 +108,7 @@ export function SupportTicketsEditor({ initialConfig, initialEnabled, initialCha
                         <p className="text-[11px] text-muted-foreground">{"{{name}}"} · {"{{ref}}"} the ticket reference</p>
                     </Section>
 
-                    <Section icon={MessageSquareText} tint="bg-violet-500/10 text-violet-600" title="Additional notes" subtitle="Optional — on top of your Prompt-based automation's business description above">
+                    <Section icon={MessageSquareText} tint="bg-teal-500/10 text-teal-600" title="Additional notes" subtitle="Optional — on top of your Prompt-based automation's business description above">
                         <Textarea value={config.business_context} onChange={e => set("business_context", e.target.value)} rows={2} className="text-sm rounded-lg" />
                     </Section>
 

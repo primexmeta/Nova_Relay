@@ -22,7 +22,7 @@ const STATUS: Record<GiveawayStatus, { label: string; cls: string }> = {
     scheduled: { label: "Scheduled", cls: "bg-sky-50 text-sky-700" },
     running: { label: "Live", cls: "bg-emerald-50 text-emerald-700" },
     drawing: { label: "Drawing…", cls: "bg-amber-50 text-amber-700" },
-    ended: { label: "Ended", cls: "bg-violet-50 text-violet-700" },
+    ended: { label: "Ended", cls: "bg-teal-50 text-teal-700" },
 }
 
 type Props = { initialConfig: GiveawayConfig; initialEnabled: boolean; status: WorkerStatus }
@@ -129,7 +129,7 @@ export function GiveawayEditor({ initialConfig, initialEnabled, status }: Props)
                 ))}
 
                 <button type="button" onClick={() => add()} disabled={config.items.length >= MAX_GIVEAWAYS}
-                    className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-3 text-muted-foreground hover:text-violet-700 hover:border-violet-300 bg-card disabled:opacity-50">
+                    className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-3 text-muted-foreground hover:text-teal-700 hover:border-teal-300 bg-card disabled:opacity-50">
                     <Plus className="h-4 w-4" />New giveaway
                 </button>
             </div>
@@ -167,7 +167,7 @@ function GiveawayCard({ g, config, preview, dirty, open, onToggleOpen, onChange,
     }
 
     return (
-        <div className={`bg-card rounded-xl border ${open ? "border-violet-300" : "border-border/60"}`}>
+        <div className={`bg-card rounded-xl border ${open ? "border-teal-300" : "border-border/60"}`}>
             <div className="flex items-center gap-2 p-3">
                 <button type="button" onClick={onToggleOpen} className="p-1 text-muted-foreground" aria-label={open ? "Collapse" : "Expand"}>
                     {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -244,7 +244,7 @@ function GiveawayCard({ g, config, preview, dirty, open, onToggleOpen, onChange,
                             <div className="flex flex-wrap gap-1.5">
                                 {([["react", "React ✅"], ["reply", "Reply in group"], ["none", "Nothing"]] as const).map(([v, label]) => (
                                     <button key={v} type="button" onClick={() => onChange({ ack: v })}
-                                        className={`text-xs px-3 py-1.5 rounded-md border ${g.ack === v ? "bg-violet-600 text-white border-violet-600" : "border-border/60 text-muted-foreground"}`}>
+                                        className={`text-xs px-3 py-1.5 rounded-md border ${g.ack === v ? "bg-teal-600 text-white border-teal-600" : "border-border/60 text-muted-foreground"}`}>
                                         {label}
                                     </button>
                                 ))}
@@ -326,7 +326,7 @@ function GiveawayCard({ g, config, preview, dirty, open, onToggleOpen, onChange,
                             <div className="flex flex-wrap gap-1.5 pt-1">
                                 {preview && preview.status !== "ended" && preview.status !== "draft" && (
                                     <button type="button" onClick={() => act("end")} disabled={busy || dirty}
-                                        className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-md border border-violet-300 text-violet-700 hover:bg-violet-50 disabled:opacity-50">
+                                        className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-md border border-teal-300 text-teal-700 hover:bg-teal-50 disabled:opacity-50">
                                         {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Flag className="h-3 w-3" />}End now & draw
                                     </button>
                                 )}

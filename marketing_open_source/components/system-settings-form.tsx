@@ -294,7 +294,7 @@ export function SystemSettingsForm({
       <div className="p-5 bg-gradient-to-br from-[#F8F9FC] to-white rounded-xl border-2 border-primary/20">
         <div className="space-y-4">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center">
               <Key className="h-5 w-5 text-primary" />
             </div>
             <div>

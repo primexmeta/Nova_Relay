@@ -107,11 +107,11 @@ export function CommandsEditor({ initialConfig, initialEnabled, initialChannel, 
 
                         <div className="grid gap-2 sm:grid-cols-2">
                             <button type="button" onClick={() => add(newCommand())} disabled={full}
-                                className="inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-3 bg-card text-muted-foreground hover:text-violet-700 hover:border-violet-300 disabled:opacity-50">
+                                className="inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-3 bg-card text-muted-foreground hover:text-teal-700 hover:border-teal-300 disabled:opacity-50">
                                 <Plus className="h-4 w-4" />New command
                             </button>
                             <button type="button" onClick={() => add(sampleOrderCommand())} disabled={full || hasOrder}
-                                className="inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-3 bg-card text-muted-foreground hover:text-violet-700 hover:border-violet-300 disabled:opacity-50">
+                                className="inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-3 bg-card text-muted-foreground hover:text-teal-700 hover:border-teal-300 disabled:opacity-50">
                                 <ShoppingCart className="h-4 w-4" />Add sample {config.prefix}order flow
                             </button>
                         </div>
@@ -142,7 +142,7 @@ export function CommandsEditor({ initialConfig, initialEnabled, initialChannel, 
                             </Field>
                         </Section>
 
-                        <Section icon={CommandIcon} tint="bg-violet-500/10 text-violet-600" title={`${config.prefix}help`} subtitle="Lists every command the customer can use, automatically">
+                        <Section icon={CommandIcon} tint="bg-teal-500/10 text-teal-600" title={`${config.prefix}help`} subtitle="Lists every command the customer can use, automatically">
                             <ToggleRow label={`Enable ${config.prefix}help`} checked={config.help.enabled} onChange={v => set("help", { ...config.help, enabled: v })} />
                             {config.help.enabled && (
                                 <Input value={config.help.title} onChange={e => set("help", { ...config.help, title: e.target.value })} className="h-9 text-sm" />
@@ -186,7 +186,7 @@ function CommandCard({ cmd, prefix, open, onToggleOpen, onChange, onDuplicate, o
 }) {
     const reserved = RESERVED.includes(slug(cmd.name))
     return (
-        <div className={`bg-card rounded-xl border ${open ? "border-violet-300" : "border-border/60"}`}>
+        <div className={`bg-card rounded-xl border ${open ? "border-teal-300" : "border-border/60"}`}>
             <div className="flex items-center gap-2 p-3">
                 <button type="button" onClick={onToggleOpen} className="p-1 text-muted-foreground" aria-label={open ? "Collapse" : "Expand"}>
                     {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -224,7 +224,7 @@ function CommandCard({ cmd, prefix, open, onToggleOpen, onChange, onDuplicate, o
                             <div className="flex flex-wrap gap-1.5">
                                 {([["dm", "Personal chats"], ["group", "Groups"], ["both", "Both"]] as const).map(([v, label]) => (
                                     <button key={v} type="button" onClick={() => onChange({ where: v })}
-                                        className={`text-xs px-3 py-1.5 rounded-md border ${cmd.where === v ? "bg-violet-600 text-white border-violet-600" : "border-border/60 text-muted-foreground"}`}>{label}</button>
+                                        className={`text-xs px-3 py-1.5 rounded-md border ${cmd.where === v ? "bg-teal-600 text-white border-teal-600" : "border-border/60 text-muted-foreground"}`}>{label}</button>
                                 ))}
                             </div>
                         </Field>
@@ -235,7 +235,7 @@ function CommandCard({ cmd, prefix, open, onToggleOpen, onChange, onDuplicate, o
                         <div className="grid gap-2 sm:grid-cols-4">
                             {(Object.keys(ACTION_LABEL) as CommandAction[]).map(a => (
                                 <button key={a} type="button" onClick={() => onChange({ action: a })}
-                                    className={`text-left rounded-lg border px-3 py-2 ${cmd.action === a ? "border-violet-400 bg-violet-50" : "border-border/60"}`}>
+                                    className={`text-left rounded-lg border px-3 py-2 ${cmd.action === a ? "border-teal-400 bg-teal-50" : "border-border/60"}`}>
                                     <span className="block text-xs font-semibold">{ACTION_LABEL[a]}</span>
                                     <span className="block text-[10px] text-muted-foreground">
                                         {a === "reply" ? "Send a message / image" : a === "flow" ? "Ask questions step by step" : a === "faq" ? "Show the FAQ menu" : "Prompt-based AI answers"}

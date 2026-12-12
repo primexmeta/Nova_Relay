@@ -99,7 +99,7 @@ export function PromptAutomationEditor({ initialConfig, initialEnabled, initialC
 
                     {/* ── Business ─────────────────────────────── */}
                     <TabsContent value="business" className="mt-4 space-y-4">
-                        <Section icon={Building2} tint="bg-violet-500/10 text-violet-600" title="Business profile" subtitle="Who the AI is replying for">
+                        <Section icon={Building2} tint="bg-teal-500/10 text-teal-600" title="Business profile" subtitle="Who the AI is replying for">
                             <div className="grid gap-3 sm:grid-cols-2">
                                 <Field label="Business name">
                                     <Input value={config.business_name} onChange={e => set("business_name", e.target.value)} placeholder="e.g. Sharma Sweets" className="h-9 text-sm" />
@@ -110,12 +110,12 @@ export function PromptAutomationEditor({ initialConfig, initialEnabled, initialC
                             </div>
                         </Section>
 
-                        <Section icon={Brain} tint="bg-violet-500/10 text-violet-600" title="Business prompt" subtitle="Tell the AI about your business, what to say and how to behave">
+                        <Section icon={Brain} tint="bg-teal-500/10 text-teal-600" title="Business prompt" subtitle="Tell the AI about your business, what to say and how to behave">
                             <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1"><Wand2 className="h-3 w-3" />Start from:</span>
                                 {PROMPT_TEMPLATES.map(t => (
                                     <button key={t.label} type="button" onClick={() => applyTemplate(t)}
-                                        className="text-[11px] px-2 py-0.5 rounded-full border border-border/60 hover:border-violet-300 hover:text-violet-700">
+                                        className="text-[11px] px-2 py-0.5 rounded-full border border-border/60 hover:border-teal-300 hover:text-teal-700">
                                         {t.label}
                                     </button>
                                 ))}
@@ -179,7 +179,7 @@ export function PromptAutomationEditor({ initialConfig, initialEnabled, initialC
                             <div className="flex gap-2">
                                 {(["reply", "silent"] as const).map(m => (
                                     <button key={m} type="button" onClick={() => set("fallback_mode", m)}
-                                        className={`flex-1 text-left rounded-lg border px-3 py-2 ${config.fallback_mode === m ? "border-violet-400 bg-violet-50" : "border-border/60"}`}>
+                                        className={`flex-1 text-left rounded-lg border px-3 py-2 ${config.fallback_mode === m ? "border-teal-400 bg-teal-50" : "border-border/60"}`}>
                                         <p className="text-xs font-semibold">{m === "reply" ? "Send fallback message" : "Stay silent"}</p>
                                         <p className="text-[11px] text-muted-foreground">{m === "reply" ? "Reply with the message below" : "Don't reply at all"}</p>
                                     </button>
@@ -189,7 +189,7 @@ export function PromptAutomationEditor({ initialConfig, initialEnabled, initialC
                                 <Textarea value={config.fallback_message} onChange={e => set("fallback_message", e.target.value)} rows={2} className="text-sm rounded-lg" />
                             )}
                         </Section>
-                        <Section icon={UserRound} tint="bg-indigo-500/10 text-indigo-600" title="Human handover" subtitle="Let customers ask for a real person — the AI pauses for that chat">
+                        <Section icon={UserRound} tint="bg-emerald-500/10 text-emerald-600" title="Human handover" subtitle="Let customers ask for a real person — the AI pauses for that chat">
                             <ToggleRow label="Enable handover" checked={config.handover.enabled} onChange={v => setHandover({ enabled: v })} />
                             {config.handover.enabled && (
                                 <div className="space-y-3">
@@ -228,7 +228,7 @@ export function PromptAutomationEditor({ initialConfig, initialEnabled, initialC
                                             return (
                                                 <button key={d} type="button"
                                                     onClick={() => setHours({ days: on ? config.active_hours.days.filter(x => x !== d) : [...config.active_hours.days, d] })}
-                                                    className={`text-xs capitalize w-11 py-1 rounded-md border ${on ? "bg-violet-600 text-white border-violet-600" : "border-border/60 text-muted-foreground"}`}>
+                                                    className={`text-xs capitalize w-11 py-1 rounded-md border ${on ? "bg-teal-600 text-white border-teal-600" : "border-border/60 text-muted-foreground"}`}>
                                                     {d}
                                                 </button>
                                             )
@@ -286,7 +286,7 @@ function ChoiceGrid<T extends string>({ options, value, onChange }: {
         <div className="grid gap-2 grid-cols-2 sm:grid-cols-4">
             {options.map(o => (
                 <button key={o.value} type="button" onClick={() => onChange(o.value)}
-                    className={`text-left rounded-lg border px-3 py-2 transition-colors ${value === o.value ? "border-violet-400 bg-violet-50" : "border-border/60 hover:border-violet-200"}`}>
+                    className={`text-left rounded-lg border px-3 py-2 transition-colors ${value === o.value ? "border-teal-400 bg-teal-50" : "border-border/60 hover:border-teal-200"}`}>
                     <p className="text-xs font-semibold">{o.label}</p>
                     <p className="text-[11px] text-muted-foreground">{o.hint}</p>
                 </button>

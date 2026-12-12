@@ -78,7 +78,7 @@ export function FlowAiBuilder({ flow, open, onOpenChange, onDone }: Props) {
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-2xl h-[80vh] max-h-[760px] p-0 gap-0 flex flex-col overflow-hidden">
                 <DialogHeader className="px-5 py-4 border-b border-border">
-                    <DialogTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-violet-600" />AI Builder{flow ? ` — ${flow.name}` : ""}</DialogTitle>
+                    <DialogTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-teal-600" />AI Builder{flow ? ` — ${flow.name}` : ""}</DialogTitle>
                     <DialogDescription>
                         {flow ? "Describe a change and the AI rewrites this flow. Nothing is saved until you accept." : "Describe the conversation you want. The AI builds the whole flow; nothing is saved until you accept."}
                     </DialogDescription>
@@ -90,7 +90,7 @@ export function FlowAiBuilder({ flow, open, onOpenChange, onDone }: Props) {
                             <p className="text-xs text-muted-foreground">Try:</p>
                             {EXAMPLES.map(ex => (
                                 <button key={ex} type="button" onClick={() => send(ex)}
-                                    className="block w-full text-left text-xs rounded-lg border border-border bg-card px-3 py-2 hover:border-violet-300 transition-colors">
+                                    className="block w-full text-left text-xs rounded-lg border border-border bg-card px-3 py-2 hover:border-teal-300 transition-colors">
                                     {ex}
                                 </button>
                             ))}
@@ -99,7 +99,7 @@ export function FlowAiBuilder({ flow, open, onOpenChange, onDone }: Props) {
 
                     {turns.map((t, i) => t.role === "user" ? (
                         <div key={i} className="flex justify-end">
-                            <p className="max-w-[85%] rounded-xl rounded-tr-sm bg-violet-600 text-white px-3 py-2 text-sm whitespace-pre-wrap">{t.text}</p>
+                            <p className="max-w-[85%] rounded-xl rounded-tr-sm bg-teal-600 text-white px-3 py-2 text-sm whitespace-pre-wrap">{t.text}</p>
                         </div>
                     ) : t.role === "error" ? (
                         <p key={i} className="text-xs text-rose-600 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2">{t.text}</p>
@@ -148,7 +148,7 @@ function ProposalCard({ proposal, usage, latest }: { proposal: BuilderProposal; 
         return i === -1 ? "end" : `step ${i + 1}`
     }
     return (
-        <div className={`rounded-xl border bg-card p-3 space-y-2.5 max-w-[95%] ${latest ? "border-violet-300" : "border-border opacity-80"}`}>
+        <div className={`rounded-xl border bg-card p-3 space-y-2.5 max-w-[95%] ${latest ? "border-teal-300" : "border-border opacity-80"}`}>
             <div>
                 <p className="text-sm font-semibold">{proposal.name}</p>
                 <p className="text-xs text-muted-foreground">{proposal.summary}</p>
@@ -160,7 +160,7 @@ function ProposalCard({ proposal, usage, latest }: { proposal: BuilderProposal; 
             <ol className="space-y-1.5">
                 {proposal.steps.map((s, i) => (
                     <li key={s.id} className="rounded-lg bg-muted/50 px-2.5 py-1.5 text-xs">
-                        <p className="whitespace-pre-wrap"><span className="font-semibold text-violet-700 dark:text-violet-400">{i + 1}.</span> {s.message}</p>
+                        <p className="whitespace-pre-wrap"><span className="font-semibold text-teal-700 dark:text-teal-400">{i + 1}.</span> {s.message}</p>
                         {s.options.map((o, oi) => (
                             <p key={oi} className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
                                 <CornerDownRight className="h-3 w-3 shrink-0" />“{o.match.join(", ")}” → {label(o.next_step)}

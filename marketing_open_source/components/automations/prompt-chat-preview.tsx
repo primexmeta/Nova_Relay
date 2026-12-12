@@ -157,7 +157,7 @@ export function PromptChatPreview({ config }: { config: PromptAutomationConfig }
                 {systemPrompt && (
                     <div>
                         <button type="button" onClick={() => setShowPrompt(s => !s)}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-violet-600">
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-teal-600">
                             {showPrompt ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                             {showPrompt ? "Hide" : "Show"} final prompt sent to AI
                         </button>

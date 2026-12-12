@@ -390,19 +390,19 @@ export function SidebarNav({
                 aria-label={compact ? link.label : undefined}
                 style={
                   active
-                    ? ({ "--link-accent": "#1BA4E5" } as React.CSSProperties)
+                    ? ({ "--link-accent": "#128C7E" } as React.CSSProperties)
                     : undefined
                 }
               >
                 {active && (
                   <span
                     className="sidebar-link-indicator"
-                    style={{ backgroundColor: "#1BA4E5" }}
+                    style={{ backgroundColor: "#128C7E" }}
                   />
                 )}
                 <link.icon
                   className="sidebar-link-icon"
-                  style={active ? { color: "#1BA4E5" } : undefined}
+                  style={active ? { color: "#128C7E" } : undefined}
                 />
                 <span className="sidebar-link-label">{link.label}</span>
               </Link>

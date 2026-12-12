@@ -51,7 +51,7 @@ export function GroupWelcomeEditor({ initialConfig, initialEnabled, status }: Pr
             />
 
             <div className="space-y-4">
-                <Section icon={Users} tint="bg-indigo-500/10 text-indigo-600" title="Groups" subtitle="Which groups to welcome new members in. Leave empty to welcome in every group this number is in.">
+                <Section icon={Users} tint="bg-emerald-500/10 text-emerald-600" title="Groups" subtitle="Which groups to welcome new members in. Leave empty to welcome in every group this number is in.">
                     <GroupPicker value={config.groups} onChange={g => set("groups", g)} emptyLabel="All groups" />
                 </Section>
 

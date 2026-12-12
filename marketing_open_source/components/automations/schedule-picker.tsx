@@ -24,7 +24,7 @@ export function SchedulePicker({ schedule: s, timezone, onChange }: {
             <div className="flex flex-wrap gap-1.5">
                 {REPEATS.map(r => (
                     <button key={r.v} type="button" onClick={() => set({ repeat: r.v })}
-                        className={`text-xs px-3 py-1.5 rounded-md border ${s.repeat === r.v ? "bg-violet-600 text-white border-violet-600" : "border-border/60 text-muted-foreground"}`}>
+                        className={`text-xs px-3 py-1.5 rounded-md border ${s.repeat === r.v ? "bg-teal-600 text-white border-teal-600" : "border-border/60 text-muted-foreground"}`}>
                         {r.label}
                     </button>
                 ))}
@@ -50,7 +50,7 @@ export function SchedulePicker({ schedule: s, timezone, onChange }: {
                         const on = s.days.includes(d)
                         return (
                             <button key={d} type="button" onClick={() => set({ days: on ? s.days.filter(x => x !== d) : [...s.days, d] })}
-                                className={`text-xs capitalize w-11 py-1 rounded-md border ${on ? "bg-violet-600 text-white border-violet-600" : "border-border/60 text-muted-foreground"}`}>
+                                className={`text-xs capitalize w-11 py-1 rounded-md border ${on ? "bg-teal-600 text-white border-teal-600" : "border-border/60 text-muted-foreground"}`}>
                                 {d}
                             </button>
                         )

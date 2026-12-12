@@ -56,7 +56,7 @@ export function AiCostPanel({ summary }: { summary: AiCostSummary }) {
                         <div className="flex items-end gap-1 h-20" role="img" aria-label="Daily AI cost">
                             {byDay.map(d => (
                                 <div key={d.day} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full group" title={`${d.day}: ${usd(d.cost)} · ${d.calls} calls`}>
-                                    <div className={`w-full rounded-t transition-colors ${d.calls === 0 ? "bg-muted" : "bg-violet-500/70 group-hover:bg-violet-500"}`} style={{ height: d.calls === 0 ? "3px" : `${Math.max(6, (d.cost / maxDay) * 100)}%` }} />
+                                    <div className={`w-full rounded-t transition-colors ${d.calls === 0 ? "bg-muted" : "bg-teal-500/70 group-hover:bg-teal-500"}`} style={{ height: d.calls === 0 ? "3px" : `${Math.max(6, (d.cost / maxDay) * 100)}%` }} />
                                 </div>
                             ))}
                         </div>
@@ -75,7 +75,7 @@ export function AiCostPanel({ summary }: { summary: AiCostSummary }) {
                                             <span className="truncate text-foreground">{label(f.feature)}</span>
                                             <span className="tabular-nums font-medium shrink-0">{money(f)} <span className="text-muted-foreground font-normal">· {f.calls.toLocaleString()}</span></span>
                                         </div>
-                                        <div className="h-1 mt-1 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-violet-500/70" style={{ width: `${Math.max(2, (f.cost / maxFeature) * 100)}%` }} /></div>
+                                        <div className="h-1 mt-1 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-teal-500/70" style={{ width: `${Math.max(2, (f.cost / maxFeature) * 100)}%` }} /></div>
                                     </li>
                                 ))}
                             </ul>

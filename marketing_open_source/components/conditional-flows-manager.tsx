@@ -75,7 +75,7 @@ export function ConditionalFlowsManager({ platform, flows: initialFlows }: Props
                 <div className="flex items-center gap-2">
                 {platform === "whatsapp" && (
                     <Button size="sm" variant="outline" className="gap-1.5 text-xs h-8" onClick={() => setAiNewOpen(true)}>
-                        <Sparkles className="h-3.5 w-3.5 text-violet-600" />AI Builder
+                        <Sparkles className="h-3.5 w-3.5 text-teal-600" />AI Builder
                     </Button>
                 )}
                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -153,7 +153,7 @@ export function ConditionalFlowsManager({ platform, flows: initialFlows }: Props
                             <div className="flex items-center gap-2 shrink-0">
                                 {platform === "whatsapp" && (
                                     <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setAiFlow(flow)}>
-                                        <Sparkles className="h-3.5 w-3.5 text-violet-600" />Ask AI
+                                        <Sparkles className="h-3.5 w-3.5 text-teal-600" />Ask AI
                                     </Button>
                                 )}
                                 <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setStepsFlow(flow)}>

@@ -83,7 +83,7 @@ export function DripCampaignsEditor({ initialConfig, initialEnabled, initialChan
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
                 <div className="space-y-4 min-w-0">
-                    <Section icon={Filter} tint="bg-indigo-500/10 text-indigo-600" title="Enrollment trigger" subtitle="A chat is enrolled the first time it matches — never re-enrolled after">
+                    <Section icon={Filter} tint="bg-emerald-500/10 text-emerald-600" title="Enrollment trigger" subtitle="A chat is enrolled the first time it matches — never re-enrolled after">
                         <Field label="Trigger">
                             <Select value={config.trigger} onValueChange={v => set("trigger", v as DripCampaignsConfig["trigger"])}>
                                 <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
@@ -100,7 +100,7 @@ export function DripCampaignsEditor({ initialConfig, initialEnabled, initialChan
                         )}
                     </Section>
 
-                    <Section icon={Workflow} tint="bg-violet-500/10 text-violet-600" title="Sequence" subtitle="Each step sends this many hours after the previous one (or after enrollment, for the first step)">
+                    <Section icon={Workflow} tint="bg-teal-500/10 text-teal-600" title="Sequence" subtitle="Each step sends this many hours after the previous one (or after enrollment, for the first step)">
                         {config.steps.length === 0 && (
                             <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">No steps yet — add the first message below.</div>
                         )}
@@ -108,7 +108,7 @@ export function DripCampaignsEditor({ initialConfig, initialEnabled, initialChan
                             {config.steps.map((step, i) => (
                                 <div key={step.id} className="rounded-lg border border-border/60 p-3 space-y-2">
                                     <div className="flex items-center gap-2">
-                                        <span className="shrink-0 h-5 w-5 rounded-full bg-violet-100 text-violet-700 text-[11px] font-semibold flex items-center justify-center">{i + 1}</span>
+                                        <span className="shrink-0 h-5 w-5 rounded-full bg-teal-100 text-teal-700 text-[11px] font-semibold flex items-center justify-center">{i + 1}</span>
                                         <Field label={i === 0 ? "Delay after enrollment (hours)" : "Delay after previous step (hours)"}>
                                             <Input type="number" min={0} max={8760} value={step.delay_hours}
                                                 onChange={e => updateStep(step.id, { delay_hours: Number(e.target.value) })} className="h-8 text-sm w-28" />
@@ -130,7 +130,7 @@ export function DripCampaignsEditor({ initialConfig, initialEnabled, initialChan
                             ))}
                         </div>
                         <button type="button" onClick={addStep}
-                            className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-2.5 text-muted-foreground hover:text-violet-700 hover:border-violet-300 bg-card">
+                            className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-2.5 text-muted-foreground hover:text-teal-700 hover:border-teal-300 bg-card">
                             <Plus className="h-4 w-4" />Add step
                         </button>
                     </Section>
@@ -172,7 +172,7 @@ function EnrollmentsPanel() {
     return (
         <div className="bg-card rounded-xl border border-border/60 p-4 space-y-3">
             <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold flex items-center gap-1.5"><Workflow className="h-3.5 w-3.5 text-violet-600" />Enrollments</p>
+                <p className="text-sm font-semibold flex items-center gap-1.5"><Workflow className="h-3.5 w-3.5 text-teal-600" />Enrollments</p>
                 <button type="button" onClick={load} disabled={isPending} className="p-1.5 text-muted-foreground hover:text-foreground" title="Refresh">
                     {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                 </button>

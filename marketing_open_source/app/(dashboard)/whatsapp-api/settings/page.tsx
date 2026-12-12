@@ -10,7 +10,7 @@ export default async function WhatsAppApiSettingsPage() {
     return (
         <div className="w-full space-y-5">
             {/* Compact Hero Header */}
-            <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#1BA4E5] via-[#5866D2] to-[#574EB6] p-4">
+            <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#128C7E] via-[#25D366] to-[#128C7E] p-4">
                 <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 15 L45 30 L30 45 L15 30 Z' stroke='rgba(255,255,255,0.1)' fill='none'/%3E%3C/svg%3E\")" }}></div>
                 <div className="relative flex items-center gap-3">
                     <div className="h-10 w-10 rounded-lg bg-white/20 backdrop-blur-sm flex items-center justify-center">
@@ -27,7 +27,7 @@ export default async function WhatsAppApiSettingsPage() {
             <div className="grid gap-3 md:grid-cols-3">
                 <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-primary/20 transition-colors">
                     <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center">
+                        <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center">
                             <Gauge className="h-4.5 w-4.5 text-primary" />
                         </div>
                         <div>
@@ -36,10 +36,10 @@ export default async function WhatsAppApiSettingsPage() {
                         </div>
                     </div>
                 </div>
-                <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-[#5866D2]/20 transition-colors">
+                <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-[#25D366]/20 transition-colors">
                     <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-[#5866D2]/10 to-[#9534CF]/10 flex items-center justify-center">
-                            <Timer className="h-4.5 w-4.5 text-[#5866D2]" />
+                        <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-[#25D366]/10 to-[#25D366]/10 flex items-center justify-center">
+                            <Timer className="h-4.5 w-4.5 text-[#25D366]" />
                         </div>
                         <div>
                             <h3 className="text-sm font-semibold text-foreground">Smart Cooldown</h3>
@@ -47,10 +47,10 @@ export default async function WhatsAppApiSettingsPage() {
                         </div>
                     </div>
                 </div>
-                <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-[#9534CF]/20 transition-colors">
+                <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-[#25D366]/20 transition-colors">
                     <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-[#9534CF]/10 to-[#D560C7]/10 flex items-center justify-center">
-                            <Shield className="h-4.5 w-4.5 text-[#9534CF]" />
+                        <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-[#25D366]/10 to-[#53BDEB]/10 flex items-center justify-center">
+                            <Shield className="h-4.5 w-4.5 text-[#25D366]" />
                         </div>
                         <div>
                             <h3 className="text-sm font-semibold text-foreground">API Protection</h3>
@@ -63,7 +63,7 @@ export default async function WhatsAppApiSettingsPage() {
             {/* Settings Form */}
             <div className="bg-card rounded-xl border border-border/60 overflow-hidden">
                 <div className="px-4 py-3 border-b border-border/60 flex items-center gap-2.5">
-                    <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center">
+                    <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center">
                         <Clock className="h-4 w-4 text-primary" />
                     </div>
                     <div>
@@ -79,7 +79,7 @@ export default async function WhatsAppApiSettingsPage() {
             {/* Compact Tips */}
             <div className="bg-gray-50/80 rounded-xl p-4 border border-border/60">
                 <div className="flex items-start gap-3">
-                    <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center shrink-0">
+                    <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center shrink-0">
                         <Sparkles className="h-4 w-4 text-primary" />
                     </div>
                     <div>
@@ -90,11 +90,11 @@ export default async function WhatsAppApiSettingsPage() {
                                 <span className="font-medium text-foreground">100 messages/60 min</span> for optimal delivery
                             </li>
                             <li className="flex items-center gap-2">
-                                <div className="h-1 w-1 rounded-full bg-[#5866D2]"></div>
+                                <div className="h-1 w-1 rounded-full bg-[#25D366]"></div>
                                 <span className="font-medium text-foreground">2-5 seconds cooldown</span> between messages
                             </li>
                             <li className="flex items-center gap-2">
-                                <div className="h-1 w-1 rounded-full bg-[#9534CF]"></div>
+                                <div className="h-1 w-1 rounded-full bg-[#25D366]"></div>
                                 <span className="font-medium text-foreground">30-60 min break</span> between batches
                             </li>
                         </ul>

@@ -89,7 +89,7 @@ function ConversationRow({ c, active, onClick }: { c: Conversation; active: bool
     const unread = c.unread_count > 0
     return (
         <button type="button" onClick={onClick}
-            className={`flex w-full items-center gap-3 border-b border-border/40 px-3 py-2.5 text-left transition-colors ${active ? "bg-violet-50" : "hover:bg-muted/60"}`}>
+            className={`flex w-full items-center gap-3 border-b border-border/40 px-3 py-2.5 text-left transition-colors ${active ? "bg-teal-50" : "hover:bg-muted/60"}`}>
             <span className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold bg-emerald-100 text-emerald-800`}>
                 {initialsOf(c)}
                 <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-[#25D366]" title="WhatsApp" />

@@ -72,7 +72,7 @@ function AutomationCard({ item, enabled }: { item: AutomationCatalogItem; enable
     return (
         <Link
             href={`/whatsapp/automation/${item.key}`}
-            className="group relative bg-card rounded-xl border border-border/60 p-4 flex flex-col gap-3 transition-all hover:border-violet-300 hover:shadow-sm"
+            className="group relative bg-card rounded-xl border border-border/60 p-4 flex flex-col gap-3 transition-all hover:border-teal-300 hover:shadow-sm"
         >
             <div className="flex items-start gap-3">
                 <AutomationIcon automationKey={item.key} />
@@ -107,7 +107,7 @@ function AutomationCard({ item, enabled }: { item: AutomationCatalogItem; enable
                         <Clock className="h-3 w-3" />Coming soon
                     </span>
                 )}
-                <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-violet-600 opacity-80 group-hover:opacity-100">
+                <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-teal-600 opacity-80 group-hover:opacity-100">
                     {ready ? "Configure" : "Preview features"}<ChevronRight className="h-3 w-3" />
                 </span>
             </div>

@@ -68,7 +68,7 @@ export function WeeklyDigestEditor({ initialConfig, initialEnabled, initialChann
                     </Field>
                 </Section>
 
-                <Section icon={CalendarClock} tint="bg-violet-500/10 text-violet-600" title="Schedule">
+                <Section icon={CalendarClock} tint="bg-teal-500/10 text-teal-600" title="Schedule">
                     <div className="grid gap-3 sm:grid-cols-2 mb-1">
                         <Field label="Timezone">
                             <Select value={config.timezone} onValueChange={v => set("timezone", v)}>

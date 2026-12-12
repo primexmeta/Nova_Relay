@@ -23,7 +23,7 @@ import { TagInput } from "./tag-input"
 
 const TIMEZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/London", "America/New_York", "America/Los_Angeles", "Australia/Sydney", "UTC"]
 const TYPE_ICON = { daily_challenge: Flame, quiz: Brain, poll: BarChart3 }
-const TYPE_TINT = { daily_challenge: "bg-orange-500/10 text-orange-600", quiz: "bg-violet-500/10 text-violet-600", poll: "bg-sky-500/10 text-sky-600" }
+const TYPE_TINT = { daily_challenge: "bg-orange-500/10 text-orange-600", quiz: "bg-teal-500/10 text-teal-600", poll: "bg-sky-500/10 text-sky-600" }
 const LETTERS = "ABCDEFGHIJKL"
 
 const fmt = (iso: string, tz: string) =>
@@ -134,7 +134,7 @@ export function EngagementEditor({ initialConfig, initialEnabled, initialChannel
                     const Icon = TYPE_ICON[t]
                     return (
                         <button key={t} type="button" onClick={() => add(t)} disabled={full}
-                            className="inline-flex items-center justify-center gap-2 text-sm font-medium rounded-xl border border-dashed border-border py-3 bg-card text-muted-foreground hover:text-violet-700 hover:border-violet-300 disabled:opacity-50">
+                            className="inline-flex items-center justify-center gap-2 text-sm font-medium rounded-xl border border-dashed border-border py-3 bg-card text-muted-foreground hover:text-teal-700 hover:border-teal-300 disabled:opacity-50">
                             <Plus className="h-4 w-4" /><Icon className="h-4 w-4" />{ACTIVITY_LABEL[t]}
                         </button>
                     )
@@ -171,7 +171,7 @@ function ActivityCard({ a, config, channel, preview, open, onToggleOpen, onChang
     }
 
     return (
-        <div className={`bg-card rounded-xl border ${open ? "border-violet-300" : "border-border/60"}`}>
+        <div className={`bg-card rounded-xl border ${open ? "border-teal-300" : "border-border/60"}`}>
             <div className="flex items-center gap-2 p-3">
                 <button type="button" onClick={onToggleOpen} className="p-1 text-muted-foreground" aria-label={open ? "Collapse" : "Expand"}>
                     {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -275,7 +275,7 @@ function ChallengeFields({ a, onChange }: { a: DailyChallenge; onChange: (a: Act
                     <div className="flex flex-wrap gap-1.5">
                         {([["react", "React 🔥"], ["reply", "Reply with streak"], ["none", "Nothing"]] as const).map(([v, label]) => (
                             <button key={v} type="button" onClick={() => onChange({ ...a, ack: v })}
-                                className={`text-xs px-3 py-1.5 rounded-md border ${a.ack === v ? "bg-violet-600 text-white border-violet-600" : "border-border/60 text-muted-foreground"}`}>
+                                className={`text-xs px-3 py-1.5 rounded-md border ${a.ack === v ? "bg-teal-600 text-white border-teal-600" : "border-border/60 text-muted-foreground"}`}>
                                 {label}
                             </button>
                         ))}
@@ -301,7 +301,7 @@ function QuizFields({ a, onChange }: { a: Quiz; onChange: (a: Activity) => void 
                     <div className="flex gap-1.5">
                         {([["poll", "Tap a poll"], ["text", "Type A / B / C"]] as const).map(([v, label]) => (
                             <button key={v} type="button" onClick={() => onChange({ ...a, format: v })}
-                                className={`text-xs px-3 py-1.5 rounded-md border ${a.format === v ? "bg-violet-600 text-white border-violet-600" : "border-border/60 text-muted-foreground"}`}>
+                                className={`text-xs px-3 py-1.5 rounded-md border ${a.format === v ? "bg-teal-600 text-white border-teal-600" : "border-border/60 text-muted-foreground"}`}>
                                 {label}
                             </button>
                         ))}
@@ -311,7 +311,7 @@ function QuizFields({ a, onChange }: { a: Quiz; onChange: (a: Activity) => void 
                     <div className="flex gap-1.5">
                         {([["sequence", "In order"], ["random", "Random"]] as const).map(([v, label]) => (
                             <button key={v} type="button" onClick={() => onChange({ ...a, order: v })}
-                                className={`text-xs px-3 py-1.5 rounded-md border ${a.order === v ? "bg-violet-600 text-white border-violet-600" : "border-border/60 text-muted-foreground"}`}>
+                                className={`text-xs px-3 py-1.5 rounded-md border ${a.order === v ? "bg-teal-600 text-white border-teal-600" : "border-border/60 text-muted-foreground"}`}>
                                 {label}
                             </button>
                         ))}
@@ -334,7 +334,7 @@ function QuizFields({ a, onChange }: { a: Quiz; onChange: (a: Activity) => void 
             <div className="space-y-3">
                 <p className="text-xs font-medium">Questions ({a.questions.length})</p>
                 {a.questions.map((q, i) => (
-                    <div key={q.id} className="rounded-lg border border-border/60 border-l-4 border-l-violet-300 p-3 space-y-2">
+                    <div key={q.id} className="rounded-lg border border-border/60 border-l-4 border-l-teal-300 p-3 space-y-2">
                         <div className="flex items-center gap-2">
                             <span className="text-[11px] font-semibold text-muted-foreground w-5">{i + 1}</span>
                             <Input value={q.question} maxLength={250} onChange={e => setQ(i, { question: e.target.value })} placeholder="Question" className="h-8 text-sm flex-1" />
@@ -359,7 +359,7 @@ function QuizFields({ a, onChange }: { a: Quiz; onChange: (a: Activity) => void 
                                 </div>
                             ))}
                             {q.options.length < MAX_OPTIONS && (
-                                <button type="button" onClick={() => setQ(i, { options: [...q.options, ""] })} className="text-[11px] text-violet-600 inline-flex items-center gap-1">
+                                <button type="button" onClick={() => setQ(i, { options: [...q.options, ""] })} className="text-[11px] text-teal-600 inline-flex items-center gap-1">
                                     <Plus className="h-3 w-3" />Add option
                                 </button>
                             )}
@@ -369,7 +369,7 @@ function QuizFields({ a, onChange }: { a: Quiz; onChange: (a: Activity) => void 
                     </div>
                 ))}
                 <button type="button" onClick={() => onChange({ ...a, questions: [...a.questions, newQuestion()] })}
-                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border border-dashed border-border py-2 text-muted-foreground hover:text-violet-700 hover:border-violet-300">
+                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border border-dashed border-border py-2 text-muted-foreground hover:text-teal-700 hover:border-teal-300">
                     <Plus className="h-3.5 w-3.5" />Add question
                 </button>
             </div>
@@ -397,7 +397,7 @@ function PollFields({ a, onChange }: { a: PollActivity; onChange: (a: Activity) 
                     </div>
                 ))}
                 {a.options.length < MAX_OPTIONS && (
-                    <button type="button" onClick={() => onChange({ ...a, options: [...a.options, ""] })} className="text-[11px] text-violet-600 inline-flex items-center gap-1">
+                    <button type="button" onClick={() => onChange({ ...a, options: [...a.options, ""] })} className="text-[11px] text-teal-600 inline-flex items-center gap-1">
                         <Plus className="h-3 w-3" />Add option
                     </button>
                 )}

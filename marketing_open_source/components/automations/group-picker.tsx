@@ -60,7 +60,7 @@ export function GroupPicker({ value, onChange, emptyLabel = "No groups selected"
                     {shown.map(g => (
                         <button key={g.id} type="button" onClick={() => toggle(g)}
                             className="w-full flex items-center gap-2 text-left text-sm px-2 py-1.5 rounded-md hover:bg-muted">
-                            <span className={`h-4 w-4 rounded border flex items-center justify-center ${selected.has(g.id) ? "bg-violet-600 border-violet-600 text-white" : "border-border"}`}>
+                            <span className={`h-4 w-4 rounded border flex items-center justify-center ${selected.has(g.id) ? "bg-teal-600 border-teal-600 text-white" : "border-border"}`}>
                                 {selected.has(g.id) && <Check className="h-3 w-3" />}
                             </span>
                             <span className="truncate">{g.name || g.id}</span>

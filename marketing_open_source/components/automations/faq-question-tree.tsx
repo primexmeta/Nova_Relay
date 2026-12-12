@@ -12,7 +12,7 @@ type ListProps = {
     onChange: (nodes: FaqNode[]) => void
 }
 
-const LEVEL_COLORS = ["border-violet-300", "border-sky-300", "border-emerald-300", "border-amber-300"]
+const LEVEL_COLORS = ["border-teal-300", "border-sky-300", "border-emerald-300", "border-amber-300"]
 
 /** Editable question tree. Each question's children are sent as the next menu after its answer. */
 export function FaqQuestionTree({ nodes, depth, onChange }: ListProps) {
@@ -51,7 +51,7 @@ export function FaqQuestionTree({ nodes, depth, onChange }: ListProps) {
                 type="button"
                 onClick={add}
                 disabled={full}
-                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border border-dashed border-border py-2 text-muted-foreground hover:text-violet-700 hover:border-violet-300 disabled:opacity-50 disabled:pointer-events-none"
+                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border border-dashed border-border py-2 text-muted-foreground hover:text-teal-700 hover:border-teal-300 disabled:opacity-50 disabled:pointer-events-none"
             >
                 <Plus className="h-3.5 w-3.5" />
                 {full ? `Max ${MAX_QUESTIONS_PER_MENU} questions per menu` : depth === 1 ? "Add question" : "Add follow-up question"}

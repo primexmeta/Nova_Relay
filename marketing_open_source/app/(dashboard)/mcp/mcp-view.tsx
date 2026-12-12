@@ -225,7 +225,7 @@ export default function McpPage() {
       {/* Header */}
       <div>
         <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-[#1BA4E5]" />
+          <Sparkles className="h-5 w-5 text-[#128C7E]" />
           <h1 className="text-xl font-semibold">MCP Servers</h1>
         </div>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">

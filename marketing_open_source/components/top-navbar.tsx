@@ -126,7 +126,7 @@ export function TopNavbar({ user }: { user?: any }) {
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setIsProfileOpen(!isProfileOpen)}
-            className="h-8 w-8 rounded-full bg-gradient-to-br from-[#5866D2] to-[#9534CF] flex items-center justify-center hover:ring-2 hover:ring-primary/20 transition-all duration-150"
+            className="h-8 w-8 rounded-full bg-gradient-to-br from-[#25D366] to-[#25D366] flex items-center justify-center hover:ring-2 hover:ring-primary/20 transition-all duration-150"
             aria-label="Profile"
           >
             <span className="text-xs font-semibold text-white">{user?.full_name ? user.full_name.split(' ').map((n:string)=>n[0]).slice(0,2).join('') : (user?.email?.charAt(0) || 'U')}</span>

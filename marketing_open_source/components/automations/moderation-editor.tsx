@@ -71,7 +71,7 @@ export function ModerationEditor({ initialConfig, initialEnabled, status, recent
                                 { v: "contains", title: "Anywhere in text", hint: "Also matches inside other words — stricter" },
                             ] as const).map(o => (
                                 <button key={o.v} type="button" onClick={() => set("match", o.v)}
-                                    className={`text-left rounded-lg border px-3 py-2 ${config.match === o.v ? "border-violet-400 bg-violet-50" : "border-border/60"}`}>
+                                    className={`text-left rounded-lg border px-3 py-2 ${config.match === o.v ? "border-teal-400 bg-teal-50" : "border-border/60"}`}>
                                     <span className="block text-xs font-semibold">{o.title}</span>
                                     <span className="block text-[11px] text-muted-foreground">{o.hint}</span>
                                 </button>
@@ -81,7 +81,7 @@ export function ModerationEditor({ initialConfig, initialEnabled, status, recent
                             checked={config.smart_match} onChange={v => set("smart_match", v)} />
                     </Section>
 
-                    <Section icon={Sparkles} tint="bg-violet-500/10 text-violet-600" title="AI detection" subtitle="Also catch abuse that isn't in your word list — the AI understands context and Hinglish">
+                    <Section icon={Sparkles} tint="bg-teal-500/10 text-teal-600" title="AI detection" subtitle="Also catch abuse that isn't in your word list — the AI understands context and Hinglish">
                         <div className="flex items-center gap-2">
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
                                 <Crown className="h-2.5 w-2.5" />PRO
@@ -96,7 +96,7 @@ export function ModerationEditor({ initialConfig, initialEnabled, status, recent
                                     return (
                                         <button key={c.v} type="button"
                                             onClick={() => patch("ai", { categories: on ? config.ai.categories.filter(x => x !== c.v) : [...config.ai.categories, c.v] })}
-                                            className={`text-left rounded-lg border px-3 py-2 ${on ? "border-violet-400 bg-violet-50" : "border-border/60"}`}>
+                                            className={`text-left rounded-lg border px-3 py-2 ${on ? "border-teal-400 bg-teal-50" : "border-border/60"}`}>
                                             <span className="block text-xs font-semibold">{on ? "✓ " : ""}{c.label}</span>
                                             <span className="block text-[11px] text-muted-foreground">{c.hint}</span>
                                         </button>
@@ -106,7 +106,7 @@ export function ModerationEditor({ initialConfig, initialEnabled, status, recent
                         )}
                     </Section>
 
-                    <Section icon={Users} tint="bg-indigo-500/10 text-indigo-600" title="Groups" subtitle="Leave empty to protect every group this number is in">
+                    <Section icon={Users} tint="bg-emerald-500/10 text-emerald-600" title="Groups" subtitle="Leave empty to protect every group this number is in">
                         <GroupPicker value={config.groups} onChange={g => set("groups", g)} emptyLabel="All groups" />
                         <ToggleRow label="Don't moderate group admins" checked={config.exempt_admins} onChange={v => set("exempt_admins", v)} />
                         <p className="text-[11px] text-muted-foreground">To delete messages, this WhatsApp number must be an <b>admin</b> of the group.</p>
@@ -116,7 +116,7 @@ export function ModerationEditor({ initialConfig, initialEnabled, status, recent
                         <div className="grid gap-2 sm:grid-cols-3">
                             {ACTIONS.map(o => (
                                 <button key={o.v} type="button" onClick={() => set("action", o.v)}
-                                    className={`text-left rounded-lg border px-3 py-2 ${config.action === o.v ? "border-violet-400 bg-violet-50" : "border-border/60"}`}>
+                                    className={`text-left rounded-lg border px-3 py-2 ${config.action === o.v ? "border-teal-400 bg-teal-50" : "border-border/60"}`}>
                                     <span className="block text-xs font-semibold">{o.title}</span>
                                     <span className="block text-[11px] text-muted-foreground">{o.hint}</span>
                                 </button>
@@ -211,7 +211,7 @@ function WordList({ words, onChange }: { words: string[]; onChange: (w: string[]
                             Clear all
                         </button>
                     )}
-                    <button type="button" onClick={() => add(draft)} disabled={!draft.trim()} className="text-[11px] font-medium text-violet-700 px-2 py-1 rounded-md hover:bg-violet-50 disabled:opacity-40">
+                    <button type="button" onClick={() => add(draft)} disabled={!draft.trim()} className="text-[11px] font-medium text-teal-700 px-2 py-1 rounded-md hover:bg-teal-50 disabled:opacity-40">
                         Add
                     </button>
                 </div>
@@ -247,10 +247,10 @@ function TestPanel({ config }: { config: ModerationConfig }) {
 
     return (
         <div className="bg-card rounded-xl border border-border/60 p-4 space-y-3">
-            <p className="text-sm font-semibold inline-flex items-center gap-1.5"><FlaskConical className="h-4 w-4 text-violet-600" />Test a message</p>
+            <p className="text-sm font-semibold inline-flex items-center gap-1.5"><FlaskConical className="h-4 w-4 text-teal-600" />Test a message</p>
             <Textarea value={text} onChange={e => setText(e.target.value)} rows={3} placeholder="Type a message a member might send…" className="text-sm rounded-lg" />
             <button type="button" onClick={run} disabled={isPending || !text.trim()}
-                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-2 rounded-md bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-50">
+                className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-medium px-3 py-2 rounded-md bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-50">
                 {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FlaskConical className="h-3.5 w-3.5" />}Check
             </button>
             {error && <p className="text-xs text-rose-600">{error}</p>}

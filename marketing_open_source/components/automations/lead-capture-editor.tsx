@@ -27,7 +27,7 @@ type Props = {
 
 const STATUS_TONE: Record<WaLead["status"], string> = {
     new: "bg-sky-50 text-sky-700 border-sky-200",
-    qualified: "bg-violet-50 text-violet-700 border-violet-200",
+    qualified: "bg-teal-50 text-teal-700 border-teal-200",
     contacted: "bg-amber-50 text-amber-700 border-amber-200",
     won: "bg-emerald-50 text-emerald-700 border-emerald-200",
     lost: "bg-muted text-muted-foreground border-border",
@@ -83,7 +83,7 @@ export function LeadCaptureEditor({ initialConfig, initialEnabled, initialChanne
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
                 <div className="space-y-4 min-w-0">
-                    <Section icon={Filter} tint="bg-indigo-500/10 text-indigo-600" title="When to pay attention" subtitle="Every message costs one AI call — scope it down if most chats aren't sales leads">
+                    <Section icon={Filter} tint="bg-emerald-500/10 text-emerald-600" title="When to pay attention" subtitle="Every message costs one AI call — scope it down if most chats aren't sales leads">
                         <div className="grid gap-3 sm:grid-cols-2">
                             <Field label="Trigger">
                                 <Select value={config.trigger} onValueChange={v => set("trigger", v as LeadCaptureConfig["trigger"])}>

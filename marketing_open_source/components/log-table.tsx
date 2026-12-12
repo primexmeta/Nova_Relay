@@ -39,8 +39,8 @@ const STATUS_COLORS: Record<string, string> = {
     read: "bg-emerald-100 text-emerald-700",
     failed: "bg-red-100 text-red-700",
     pending: "bg-yellow-100 text-yellow-700",
-    ai: "bg-violet-100 text-violet-700",
-    conditional_flow: "bg-indigo-100 text-indigo-700",
+    ai: "bg-teal-100 text-teal-700",
+    conditional_flow: "bg-emerald-100 text-emerald-700",
     fallback: "bg-orange-100 text-orange-700",
     opt_out_ack: "bg-gray-100 text-gray-600",
 };

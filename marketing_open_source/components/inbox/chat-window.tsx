@@ -358,7 +358,7 @@ function Composer({ conversation, onSent }: { conversation: Conversation; onSent
                     onPaste={(e) => { const f = Array.from(e.clipboardData.files)[0]; if (f) { e.preventDefault(); pickFile(f) } }}
                     rows={1}
                     placeholder={file ? "Caption (optional)" : "Type a message"}
-                    className="max-h-32 min-h-[40px] flex-1 resize-none rounded-lg border border-border/60 bg-muted/40 px-3 py-2.5 text-sm outline-none focus:border-violet-400 focus:bg-card"
+                    className="max-h-32 min-h-[40px] flex-1 resize-none rounded-lg border border-border/60 bg-muted/40 px-3 py-2.5 text-sm outline-none focus:border-teal-400 focus:bg-card"
                     style={{ height: "auto" }}
                     onInput={(e) => { const el = e.currentTarget; el.style.height = "auto"; el.style.height = `${Math.min(128, el.scrollHeight)}px` }}
                 />

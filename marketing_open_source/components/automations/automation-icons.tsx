@@ -4,14 +4,14 @@ import {
 } from "lucide-react"
 
 export const AUTOMATION_ICONS: Record<string, { icon: LucideIcon; tint: string }> = {
-    prompt_based: { icon: Sparkles, tint: "bg-violet-500/10 text-violet-600" },
+    prompt_based: { icon: Sparkles, tint: "bg-teal-500/10 text-teal-600" },
     conditions_based: { icon: GitBranch, tint: "bg-sky-500/10 text-sky-600" },
     faq: { icon: HelpCircle, tint: "bg-emerald-500/10 text-emerald-600" },
     command_based: { icon: Command, tint: "bg-slate-500/10 text-slate-700" },
     automod: { icon: ShieldCheck, tint: "bg-amber-500/10 text-amber-600" },
     hate_speech_prevention: { icon: ShieldAlert, tint: "bg-rose-500/10 text-rose-600" },
     auto_translation: { icon: Languages, tint: "bg-cyan-500/10 text-cyan-600" },
-    invite_tracker: { icon: UserPlus, tint: "bg-indigo-500/10 text-indigo-600" },
+    invite_tracker: { icon: UserPlus, tint: "bg-emerald-500/10 text-emerald-600" },
     giveaway: { icon: Gift, tint: "bg-pink-500/10 text-pink-600" },
     quiz_poll_challenge: { icon: Trophy, tint: "bg-orange-500/10 text-orange-600" },
     scheduled_actions: { icon: CalendarClock, tint: "bg-teal-500/10 text-teal-600" },

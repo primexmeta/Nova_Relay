@@ -93,7 +93,7 @@ export function FaqAutomationEditor({ initialConfig, initialEnabled, initialChan
 
                     {/* ── Messages ──────────────────────────────── */}
                     <TabsContent value="messages" className="mt-4 space-y-4">
-                        <Section icon={MessageSquareText} tint="bg-violet-500/10 text-violet-600" title="Welcome" subtitle="First message of the conversation. {{name}} = customer's WhatsApp name">
+                        <Section icon={MessageSquareText} tint="bg-teal-500/10 text-teal-600" title="Welcome" subtitle="First message of the conversation. {{name}} = customer's WhatsApp name">
                             <Textarea value={config.welcome_message} onChange={e => set("welcome_message", e.target.value)} rows={3} className="text-sm rounded-lg" />
                         </Section>
 
@@ -104,7 +104,7 @@ export function FaqAutomationEditor({ initialConfig, initialEnabled, initialChan
                                     { v: "numbered", icon: ListOrdered, title: "Numbered list", hint: "Customer replies 1, 2, 3… Works on every phone" },
                                 ] as const).map(o => (
                                     <button key={o.v} type="button" onClick={() => set("menu_style", o.v)}
-                                        className={`text-left rounded-lg border px-3 py-2 flex gap-2.5 ${config.menu_style === o.v ? "border-violet-400 bg-violet-50" : "border-border/60"}`}>
+                                        className={`text-left rounded-lg border px-3 py-2 flex gap-2.5 ${config.menu_style === o.v ? "border-teal-400 bg-teal-50" : "border-border/60"}`}>
                                         <o.icon className="h-4 w-4 mt-0.5 text-muted-foreground" />
                                         <span>
                                             <span className="block text-xs font-semibold">{o.title}</span>
@@ -142,7 +142,7 @@ export function FaqAutomationEditor({ initialConfig, initialEnabled, initialChan
                             )}
                         </Section>
 
-                        <Section icon={UserRound} tint="bg-indigo-500/10 text-indigo-600" title="Talk to a human" subtitle="Ends the FAQ and pauses all automations for this contact so your team can reply">
+                        <Section icon={UserRound} tint="bg-emerald-500/10 text-emerald-600" title="Talk to a human" subtitle="Ends the FAQ and pauses all automations for this contact so your team can reply">
                             <ToggleRow label="Show human option" checked={config.human_option.enabled} onChange={v => patch("human_option", { enabled: v })} />
                             {config.human_option.enabled && (
                                 <div className="space-y-3">
@@ -174,14 +174,14 @@ export function FaqAutomationEditor({ initialConfig, initialEnabled, initialChan
                             )}
                         </Section>
 
-                        <Section icon={Zap} tint="bg-violet-500/10 text-violet-600" title="When does the FAQ start?">
+                        <Section icon={Zap} tint="bg-teal-500/10 text-teal-600" title="When does the FAQ start?">
                             <div className="grid gap-2 sm:grid-cols-2">
                                 {([
                                     { v: "any", title: "Any message", hint: "Every new chat gets the FAQ menu" },
                                     { v: "keywords", title: "Only on keywords", hint: "e.g. hi, menu, help — other messages go to Conditions/AI" },
                                 ] as const).map(o => (
                                     <button key={o.v} type="button" onClick={() => set("trigger", o.v)}
-                                        className={`text-left rounded-lg border px-3 py-2 ${config.trigger === o.v ? "border-violet-400 bg-violet-50" : "border-border/60"}`}>
+                                        className={`text-left rounded-lg border px-3 py-2 ${config.trigger === o.v ? "border-teal-400 bg-teal-50" : "border-border/60"}`}>
                                         <span className="block text-xs font-semibold">{o.title}</span>
                                         <span className="block text-[11px] text-muted-foreground">{o.hint}</span>
                                     </button>

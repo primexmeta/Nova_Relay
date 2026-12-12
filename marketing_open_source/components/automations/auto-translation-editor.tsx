@@ -70,7 +70,7 @@ export function AutoTranslationEditor({ initialConfig, initialEnabled, initialCh
                         </Field>
                     </Section>
 
-                    <Section icon={Users2} tint="bg-violet-500/10 text-violet-600" title="Where it runs">
+                    <Section icon={Users2} tint="bg-teal-500/10 text-teal-600" title="Where it runs">
                         <Field label="Scope">
                             <Select value={config.scope} onValueChange={v => set("scope", v as AutoTranslationScope)}>
                                 <SelectTrigger className="h-9 text-sm w-56"><SelectValue /></SelectTrigger>

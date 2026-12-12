@@ -45,7 +45,7 @@ export default async function WhatsAppAudienceDetailPage({
   return (
     <div className="w-full space-y-5">
       {/* Compact Hero Header */}
-      <div className="relative overflow-hidden rounded-xl bg-linear-to-r from-[#5866D2] via-[#574EB6] to-[#9534CF] p-4">
+      <div className="relative overflow-hidden rounded-xl bg-linear-to-r from-[#25D366] via-[#128C7E] to-[#25D366] p-4">
         <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='30' cy='30' r='20' stroke='rgba(255,255,255,0.1)' fill='none'/%3E%3C/svg%3E\")" }}></div>
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -68,7 +68,7 @@ export default async function WhatsAppAudienceDetailPage({
             {/* Add Contacts/Groups Dialog */}
             <Dialog>
               <DialogTrigger asChild>
-                <Button size="sm" className="gap-1.5 font-medium bg-white text-[#5866D2] hover:bg-white/90 shadow-sm h-8 text-xs">
+                <Button size="sm" className="gap-1.5 font-medium bg-white text-[#25D366] hover:bg-white/90 shadow-sm h-8 text-xs">
                   {audience.is_group ? (
                     <>
                       <UsersRound className="h-3.5 w-3.5" />Add Groups
@@ -83,11 +83,11 @@ export default async function WhatsAppAudienceDetailPage({
             <DialogContent className="sm:max-w-150 max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <div className="flex items-center gap-3 mb-1">
-                  <div className="h-10 w-10 rounded-xl bg-linear-to-br from-[#5866D2]/10 to-[#9534CF]/10 flex items-center justify-center">
+                  <div className="h-10 w-10 rounded-xl bg-linear-to-br from-[#25D366]/10 to-[#25D366]/10 flex items-center justify-center">
                     {audience.is_group ? (
-                      <UsersRound className="h-5 w-5 text-[#5866D2]" />
+                      <UsersRound className="h-5 w-5 text-[#25D366]" />
                     ) : (
-                      <UserPlus className="h-5 w-5 text-[#5866D2]" />
+                      <UserPlus className="h-5 w-5 text-[#25D366]" />
                     )}
                   </div>
                   <div>
@@ -156,10 +156,10 @@ export default async function WhatsAppAudienceDetailPage({
                 </div>
               </div>
             </div>
-            <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-purple-200 transition-colors">
+            <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-teal-200 transition-colors">
               <div className="flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-purple-50 flex items-center justify-center">
-                  <Users className="h-4.5 w-4.5 text-purple-600" />
+                <div className="h-9 w-9 rounded-lg bg-teal-50 flex items-center justify-center">
+                  <Users className="h-4.5 w-4.5 text-teal-600" />
                 </div>
                 <div>
                   <p className="text-2xl font-bold text-foreground tracking-tight">-</p>
@@ -242,15 +242,15 @@ export default async function WhatsAppAudienceDetailPage({
               </p>
               <Dialog>
                 <DialogTrigger asChild>
-                  <Button size="sm" className="gap-1.5 h-8 text-xs bg-gradient-to-r from-[#5866D2] to-[#9534CF] hover:opacity-90">
+                  <Button size="sm" className="gap-1.5 h-8 text-xs bg-gradient-to-r from-[#25D366] to-[#25D366] hover:opacity-90">
                     <UsersRound className="h-3.5 w-3.5" />Add Groups
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <div className="flex items-center gap-3 mb-1">
-                      <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#5866D2]/10 to-[#9534CF]/10 flex items-center justify-center">
-                        <UsersRound className="h-5 w-5 text-[#5866D2]" />
+                      <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#25D366]/10 to-[#25D366]/10 flex items-center justify-center">
+                        <UsersRound className="h-5 w-5 text-[#25D366]" />
                       </div>
                       <div>
                         <DialogTitle className="text-lg">Select WhatsApp Groups</DialogTitle>
@@ -309,15 +309,15 @@ export default async function WhatsAppAudienceDetailPage({
               </p>
               <Dialog>
                 <DialogTrigger asChild>
-                  <Button size="sm" className="gap-1.5 h-8 text-xs bg-gradient-to-r from-[#5866D2] to-[#9534CF] hover:opacity-90">
+                  <Button size="sm" className="gap-1.5 h-8 text-xs bg-gradient-to-r from-[#25D366] to-[#25D366] hover:opacity-90">
                     <UserPlus className="h-3.5 w-3.5" />Add Contacts
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
                     <div className="flex items-center gap-3 mb-1">
-                      <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#5866D2]/10 to-[#9534CF]/10 flex items-center justify-center">
-                        <UserPlus className="h-5 w-5 text-[#5866D2]" />
+                      <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#25D366]/10 to-[#25D366]/10 flex items-center justify-center">
+                        <UserPlus className="h-5 w-5 text-[#25D366]" />
                       </div>
                       <div>
                         <DialogTitle className="text-lg">Add Contacts</DialogTitle>

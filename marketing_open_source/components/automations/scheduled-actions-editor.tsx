@@ -133,7 +133,7 @@ export function ScheduledActionsEditor({ initialConfig, initialEnabled, status, 
                     ))}
 
                     <button type="button" onClick={() => addItem()} disabled={config.items.length >= MAX_ITEMS}
-                        className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-3 text-muted-foreground hover:text-violet-700 hover:border-violet-300 bg-card disabled:opacity-50">
+                        className="w-full inline-flex items-center justify-center gap-1.5 text-sm font-medium rounded-xl border border-dashed border-border py-3 text-muted-foreground hover:text-teal-700 hover:border-teal-300 bg-card disabled:opacity-50">
                         <Plus className="h-4 w-4" />Add scheduled message
                     </button>
                 </div>
@@ -197,7 +197,7 @@ function ScheduledItemCard({ item, config, preview, open, onToggleOpen, onChange
             : null
 
     return (
-        <div className={`bg-card rounded-xl border ${open ? "border-violet-300" : "border-border/60"}`}>
+        <div className={`bg-card rounded-xl border ${open ? "border-teal-300" : "border-border/60"}`}>
             <div className="flex items-center gap-2 p-3">
                 <button type="button" onClick={onToggleOpen} className="p-1 text-muted-foreground" aria-label={open ? "Collapse" : "Expand"}>
                     {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}

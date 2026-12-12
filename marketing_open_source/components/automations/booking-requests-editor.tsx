@@ -79,7 +79,7 @@ export function BookingRequestsEditor({ initialConfig, initialEnabled, initialCh
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
                 <div className="space-y-4 min-w-0">
-                    <Section icon={Filter} tint="bg-indigo-500/10 text-indigo-600" title="When to pay attention">
+                    <Section icon={Filter} tint="bg-emerald-500/10 text-emerald-600" title="When to pay attention">
                         <div className="grid gap-3 sm:grid-cols-2">
                             <Field label="Trigger">
                                 <Select value={config.trigger} onValueChange={v => set("trigger", v as BookingRequestsConfig["trigger"])}>
@@ -111,7 +111,7 @@ export function BookingRequestsEditor({ initialConfig, initialEnabled, initialCh
                         <p className="text-[11px] text-muted-foreground">{"{{name}}"} · {"{{date}}"} · {"{{time}}"}</p>
                     </Section>
 
-                    <Section icon={MessageSquareText} tint="bg-violet-500/10 text-violet-600" title="Additional notes" subtitle="Optional — on top of your Prompt-based automation's business description above">
+                    <Section icon={MessageSquareText} tint="bg-teal-500/10 text-teal-600" title="Additional notes" subtitle="Optional — on top of your Prompt-based automation's business description above">
                         <Textarea value={config.business_context} onChange={e => set("business_context", e.target.value)} rows={2} className="text-sm rounded-lg" />
                     </Section>
 
@@ -147,7 +147,7 @@ function BookingsPanel() {
     return (
         <div className="bg-card rounded-xl border border-border/60 p-4 space-y-3">
             <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold flex items-center gap-1.5"><CalendarClock className="h-3.5 w-3.5 text-indigo-600" />Booking requests</p>
+                <p className="text-sm font-semibold flex items-center gap-1.5"><CalendarClock className="h-3.5 w-3.5 text-emerald-600" />Booking requests</p>
                 <button type="button" onClick={load} disabled={isPending} className="p-1.5 text-muted-foreground hover:text-foreground" title="Refresh">
                     {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                 </button>

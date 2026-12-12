@@ -10,9 +10,9 @@ interface SystemSettings {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const [theme, setTheme] = useState<SystemSettings>({
-        primary_color: '#1BA4E5',
-        secondary_color: '#5866D2',
-        accent_color: '#9534CF',
+        primary_color: '#128C7E',
+        secondary_color: '#25D366',
+        accent_color: '#25D366',
     })
 
     useEffect(() => {
@@ -23,9 +23,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
                 if (response.ok) {
                     const data = await response.json()
                     setTheme({
-                        primary_color: data.primary_color || '#1BA4E5',
-                        secondary_color: data.secondary_color || '#5866D2',
-                        accent_color: data.accent_color || '#9534CF',
+                        primary_color: data.primary_color || '#128C7E',
+                        secondary_color: data.secondary_color || '#25D366',
+                        accent_color: data.accent_color || '#25D366',
                     })
                 }
             } catch (error) {
@@ -53,10 +53,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         // "H S% L%" triples here made `--primary` an invalid colour, which is why every
         // bg-primary button rendered with no background at all.
         const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v)
-        const primary = isHex(theme.primary_color) ? theme.primary_color : '#1BA4E5'
-        const secondary = isHex(theme.secondary_color) ? theme.secondary_color : '#5866D2'
-        const accent = isHex(theme.accent_color) ? theme.accent_color : '#9534CF'
+        const primary = isHex(theme.primary_color) ? theme.primary_color : '#128C7E'
+        const secondary = isHex(theme.secondary_color) ? theme.secondary_color : '#25D366'
+        const accent = isHex(theme.accent_color) ? theme.accent_color : '#25D366'
 
+        // The default green comes from globals.css, which has separate light and dark values. Only a custom brand
+        // colour (System settings) is written inline; inline values would otherwise pin dark mode to the light green.
+        const keys = ['--primary', '--primary-foreground', '--ring', '--sidebar-primary', '--sidebar-ring', '--accent-foreground', '--chart-1', '--chart-2', '--chart-3']
+        const isDefault = primary.toLowerCase() === '#128c7e' && secondary.toLowerCase() === '#25d366' && accent.toLowerCase() === '#25d366'
+        if (isDefault) {
+            keys.forEach((k) => root.style.removeProperty(k))
+            return
+        }
         root.style.setProperty('--primary', primary)
         root.style.setProperty('--primary-foreground', '#FFFFFF')
         root.style.setProperty('--ring', primary)
