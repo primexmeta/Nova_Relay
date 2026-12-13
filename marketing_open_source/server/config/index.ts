@@ -14,6 +14,8 @@ export {
     getCurrentQR,
     getIsClientReady,
     sendMessageWithRetry,
+    isBrokenPageError,
+    recoverWhatsAppSession,
 } from "./src/whatsapp";
 export { generateToken, verifyToken, resolveCaller, authenticateJWT, authenticateJWTOrQuery } from "./src/jwt";
 export type { JWTPayload, Caller, AuthenticatedRequest } from "./src/jwt";

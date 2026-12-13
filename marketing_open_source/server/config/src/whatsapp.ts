@@ -213,6 +213,8 @@ export const initializeWhatsAppClient = (): Client => {
     // Client ready event
     client.on("ready", async () => {
         log.success("WhatsApp client is ready!");
+        watchPage(client);
+        startHealthCheck();
 
         try {
             const info = client.info;
@@ -638,6 +640,79 @@ const stopSession = async (opts: { deleteLogin: boolean; restart: boolean }) => 
         log.error("Error during session cleanup and restart");
         broadcastStatus("error", `Restart failed: ${error}`);
     }
+};
+
+/** Errors that mean the WhatsApp Web page under the client is gone (crashed, reloaded or closed), not that a request was bad. */
+export const isBrokenPageError = (error: unknown): boolean => {
+    const m = error instanceof Error ? error.message : String(error ?? "");
+    return /detached Frame|Execution context was destroyed|Session closed|Target closed|Protocol error|Navigating frame was detached|page has been closed|Connection closed/i.test(m);
+};
+
+let recovering: Promise<void> | null = null;
+
+/**
+ * The WhatsApp Web page broke (a network drop or WhatsApp reloading itself can do this) but the client still
+ * looks connected. Restart the browser and keep the saved login, so it comes back on its own without a QR code.
+ * Calls while a recovery is running share it.
+ */
+export const recoverWhatsAppSession = (reason: string): Promise<void> => {
+    if (recovering) return recovering;
+    if (!session.client || session.starting) return Promise.resolve();
+    log.warning(`WhatsApp page broke (${reason}); restarting the session with the saved login...`);
+    session.isReady = false;
+    broadcastStatus("restarting", "Reconnecting WhatsApp...");
+    void recordStatus("initializing", "Reconnecting after the WhatsApp page broke");
+    recovering = stopSession({ deleteLogin: false, restart: true }).finally(() => {
+        recovering = null;
+    });
+    return recovering;
+};
+
+/** Watch the page of a ready client: a crash, a close or a detached main frame starts a recovery. */
+const watchedPages = new WeakSet<object>();
+const watchPage = (client: Client) => {
+    const page = (client as any).pupPage;
+    if (!page || watchedPages.has(page)) return;
+    watchedPages.add(page);
+    const broke = (why: string) => {
+        if (session.client === client && session.isReady) void recoverWhatsAppSession(why);
+    };
+    page.on("framedetached", (frame: any) => {
+        if (frame === page.mainFrame()) broke("main frame detached");
+    });
+    page.on("close", () => broke("page closed"));
+    page.on("error", (e: Error) => broke(`page crashed: ${e?.message ?? e}`));
+    (client as any).pupBrowser?.on?.("disconnected", () => broke("browser closed"));
+};
+
+/** Every 30 s, check that a ready client's page still answers; two broken answers in a row start a recovery. */
+let healthTimer: NodeJS.Timeout | null = null;
+let healthFails = 0;
+const startHealthCheck = () => {
+    if (healthTimer) return;
+    healthTimer = setInterval(async () => {
+        const client = session.client;
+        if (!client || !session.isReady || recovering) {
+            healthFails = 0;
+            return;
+        }
+        const page = (client as any).pupPage;
+        try {
+            if (!page || page.isClosed()) throw new Error("page has been closed");
+            await Promise.race([
+                page.evaluate(() => typeof (window as any).WWebJS !== "undefined"),
+                new Promise((_, reject) => setTimeout(() => reject(new Error("health check timed out")), 15000)),
+            ]);
+            healthFails = 0;
+        } catch (e) {
+            healthFails = isBrokenPageError(e) || healthFails > 0 ? healthFails + 1 : 1;
+            if (healthFails >= 2) {
+                healthFails = 0;
+                void recoverWhatsAppSession(e instanceof Error ? e.message : String(e));
+            }
+        }
+    }, 30000);
+    healthTimer.unref?.();
 };
 
 export const addSSEClient = (client: Response) => {

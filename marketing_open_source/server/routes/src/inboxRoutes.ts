@@ -2,7 +2,7 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import multer from "multer";
 import { Poll, ScheduledEvent, type Message } from "whatsapp-web.js";
-import { authenticateJWT, getIsClientReady, getWhatsAppClient, log } from "../../config";
+import { authenticateJWT, getIsClientReady, getWhatsAppClient, isBrokenPageError, log, recoverWhatsAppSession } from "../../config";
 import { channelUnavailableMessage, senderForChannel } from "../../channels";
 import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, backfillGroupSenders, lookupSenders, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
 import type { ConversationPatch, Quote } from "../../inbox";
@@ -13,7 +13,16 @@ import type { MessageType } from "../../inbox";
 
 const router = Router();
 
+const RECONNECTING = "WhatsApp is reconnecting. Try again in a few seconds.";
+
 const fail = (res: Response, error: unknown, status = 500) => {
+    if (isBrokenPageError(error)) {
+        // The WhatsApp page under the client broke; restart it with the saved login instead of showing a browser error.
+        log.warning(`[Inbox] ${error instanceof Error ? error.message : error}`);
+        void recoverWhatsAppSession("inbox request failed");
+        res.status(503).json({ error: RECONNECTING });
+        return;
+    }
     const message = error instanceof Error ? error.message : String(error);
     log.error(`[Inbox] ${message}`);
     res.status(status).json({ error: message });
