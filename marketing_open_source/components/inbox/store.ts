@@ -16,6 +16,9 @@ interface InboxState {
     query: string
     /** Contact info panel open beside the chat */
     infoOpen: boolean
+    /** a group member whose profile is open in the info panel (WhatsApp id), over the group's info */
+    person: string | null
+    openPerson: (id: string | null) => void
     /** chat wallpaper colour key, kept in this browser */
     chatTheme: string
     /** group members' photo, name and number, by WhatsApp id */
@@ -65,6 +68,8 @@ export const useInbox = create<InboxState>((set) => ({
     filter: "all",
     query: "",
     infoOpen: false,
+    person: null,
+    openPerson: (person) => set((s) => ({ person, infoOpen: person ? true : s.infoOpen })),
     senders: {},
     addSenders: (more) => set((s) => ({ senders: { ...s.senders, ...more } })),
     chatTheme: typeof window === "undefined" ? "default" : localStorage.getItem("inbox-chat-theme") ?? "default",
@@ -78,8 +83,8 @@ export const useInbox = create<InboxState>((set) => ({
             const unread = row.id === s.selectedId && typeof document !== "undefined" && document.visibilityState === "visible" ? 0 : row.unread_count
             return { conversations: { ...s.conversations, [row.id]: { ...s.conversations[row.id], ...row, unread_count: unread } } }
         }),
-    select: (id) => set((s) => ({ selectedId: id, infoOpen: id ? s.infoOpen : false })),
-    setInfoOpen: (infoOpen) => set({ infoOpen }),
+    select: (id) => set((s) => ({ selectedId: id, infoOpen: id ? s.infoOpen : false, person: null })),
+    setInfoOpen: (infoOpen) => set(infoOpen ? { infoOpen } : { infoOpen, person: null }),
     requestJump: (jump) => set({ jump }),
     removeConversation: (id) =>
         set((s) => {

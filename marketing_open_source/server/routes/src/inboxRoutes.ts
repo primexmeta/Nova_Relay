@@ -4,7 +4,7 @@ import multer from "multer";
 import { Poll, ScheduledEvent, type Message } from "whatsapp-web.js";
 import { authenticateJWT, getIsClientReady, getWhatsAppClient, isBrokenPageError, log, recoverWhatsAppSession } from "../../config";
 import { channelUnavailableMessage, senderForChannel } from "../../channels";
-import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, backfillGroupSenders, lookupSenders, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
+import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, backfillGroupSenders, lookupSenders, lookupPerson, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
 import type { ConversationPatch, Quote } from "../../inbox";
 import type { MessageType } from "../../inbox";
 
@@ -235,6 +235,23 @@ router.post("/update", authenticateJWT, async (req: Request, res: Response) => {
  */
 router.post("/start", authenticateJWT, async (req: Request, res: Response) => {
     const { phone, name } = req.body ?? {};
+    // "Message" on a group member's profile: start the chat by their WhatsApp id (a private @lid id has no number)
+    const chatId = str(req.body?.chat_id);
+    if (chatId) {
+        if (!/^\d{5,20}@(c\.us|lid)$/.test(chatId)) {
+            res.status(400).json({ error: "a valid chat_id is required" });
+            return;
+        }
+        const conv = await ensureConversation("web", chatId, { pushName: str(req.body?.push_name) ?? null }, str(req.body?.phone_number) ?? null);
+        if (!conv) {
+            fail(res, "Could not create the conversation");
+            return;
+        }
+        const client = getIsClientReady() ? getWhatsAppClient() : null;
+        if (client) await Promise.race([refreshContact(client, conv), new Promise((r) => setTimeout(r, 8000))]).catch(() => undefined);
+        res.json({ conversation: (await getConversation(conv.id)) ?? conv });
+        return;
+    }
     const digits = String(phone ?? "").replace(/\D/g, "");
     if (digits.length < 8) {
         res.status(400).json({ error: "a valid phone is required" });
@@ -445,6 +462,23 @@ router.post("/senders", authenticateJWT, async (req: Request, res: Response) => 
 });
 
 /** POST /inbox/typing  Body: { conversation_id }  shows "typing…" to the contact for a few seconds */
+/**
+ * POST /inbox/person  Body: { id }  (a group member's WhatsApp id)
+ * Their chat when you have one ({ conversation_id }), otherwise their profile read live from WhatsApp ({ person }).
+ */
+router.post("/person", authenticateJWT, async (req: Request, res: Response) => {
+    const id = str(req.body?.id);
+    if (!id || !/^\d{5,20}@(c\.us|lid)$/.test(id)) {
+        res.status(400).json({ error: "a valid id is required" });
+        return;
+    }
+    try {
+        res.json(await lookupPerson(getIsClientReady() ? getWhatsAppClient() : null, id));
+    } catch (error) {
+        fail(res, error, 502);
+    }
+});
+
 router.post("/typing", authenticateJWT, async (req: Request, res: Response) => {
     const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     const client = getIsClientReady() ? getWhatsAppClient() : null;

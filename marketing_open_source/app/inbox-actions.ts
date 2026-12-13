@@ -173,3 +173,22 @@ export async function inboxContactProfile(conversationId: string) {
     await requireOwner()
     return wrap(() => callWorker<{ common_groups: { id: string; name: string; participants: number | null }[]; members?: { id: string; name: string; admin: boolean }[]; members_total?: number }>("/inbox/profile", { conversation_id: conversationId }))
 }
+
+/** A group member's profile: their chat when you have one, otherwise their details read live from WhatsApp. */
+export type PersonProfile = {
+    chat_id: string; name: string | null; push_name: string | null; phone: string | null; avatar_url: string | null
+    about: string | null; about_set_at: string | null; is_business: boolean; is_self: boolean
+    business_profile: { description: string | null; categories: string[]; email: string | null; websites: string[]; address: string | null } | null
+    common_groups: { id: string; name: string; participants: number | null }[]
+}
+
+export async function inboxPerson(id: string) {
+    await requireOwner()
+    return wrap(() => callWorker<{ conversation_id?: string; person?: PersonProfile }>("/inbox/person", { id }))
+}
+
+/** Opens (or creates) the private chat with a group member, by their WhatsApp id. */
+export async function startInboxChatWith(chatId: string, pushName?: string | null, phone?: string | null) {
+    await requireOwner()
+    return wrap(() => callWorker<{ conversation: Conversation }>("/inbox/start", { chat_id: chatId, push_name: pushName ?? undefined, phone_number: phone ?? undefined }))
+}

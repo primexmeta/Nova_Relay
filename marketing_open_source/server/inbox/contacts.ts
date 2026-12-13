@@ -264,3 +264,75 @@ export const lookupSenders = async (client: Client | null, ids: string[]): Promi
     await Promise.all([work(), work(), work(), work()]);
     return out;
 };
+
+// ─── a group member's profile ────────────────────────────────────────────────
+
+export type PersonProfile = {
+    chat_id: string;
+    name: string | null;
+    push_name: string | null;
+    phone: string | null;
+    avatar_url: string | null;
+    about: string | null;
+    about_set_at: string | null;
+    is_business: boolean;
+    business_profile: ReturnType<typeof businessProfileOf> | null;
+    is_self: boolean;
+    common_groups: { id: string; name: string; participants: number | null }[];
+};
+
+/**
+ * Who a group member is, for their profile panel. When you already have a chat with them the dashboard shows that
+ * chat's Contact info, so only the chat id comes back; otherwise their details are read live from WhatsApp, without
+ * adding a chat to the list.
+ */
+export const lookupPerson = async (client: Client | null, id: string): Promise<{ conversation_id: string } | { person: PersonProfile }> => {
+    // the same person can be addressed by number (@c.us) or private id (@lid)
+    let phone: string | null = id.endsWith("@c.us") ? id.split("@")[0]! : null;
+    let lid: string | null = id.endsWith("@lid") ? id : null;
+    if (client) {
+        const pair = (await withTimeout(client.getContactLidAndPhone([id]), 6_000))?.[0] as { lid?: string; pn?: string } | undefined;
+        if (pair?.pn) phone = String(pair.pn).split("@")[0]!;
+        if (pair?.lid) lid = pair.lid;
+    }
+    const ids = [...new Set([id, lid, phone ? `${phone}@c.us` : null].filter(Boolean) as string[])];
+    let q = supabase.from("wa_conversations").select("id, chat_id").eq("is_group", false);
+    q = phone ? q.or(`chat_id.in.(${ids.join(",")}),phone.eq.${phone}`) : q.in("chat_id", ids);
+    const { data } = await q.limit(1);
+    if (data?.[0]) return { conversation_id: (data[0] as { id: string }).id };
+
+    const person: PersonProfile = {
+        chat_id: lid ?? id, name: null, push_name: null, phone, avatar_url: null, about: null, about_set_at: null,
+        is_business: false, business_profile: null, is_self: false, common_groups: [],
+    };
+    if (!client) {
+        person.push_name = await groupSenderName(null, id).then((n) => (n?.startsWith("~") ? n.slice(1) : null));
+        return { person };
+    }
+    const contact = await withTimeout(client.getContactById(id), 10_000);
+    if (contact) {
+        const c = contact as unknown as { name?: string; pushname?: string; verifiedName?: string; isMyContact?: boolean; isBusiness?: boolean; isMe?: boolean; businessProfile?: Record<string, unknown> };
+        person.name = realName(c.isMyContact ? c.name : null) ?? realName(c.verifiedName);
+        person.push_name = realName(c.pushname);
+        person.is_business = !!c.isBusiness;
+        person.is_self = !!c.isMe;
+        if (c.isBusiness && c.businessProfile) person.business_profile = businessProfileOf(c.businessProfile);
+    }
+    const [about, avatar, groups] = await Promise.all([
+        fetchAbout(client, id),
+        withTimeout(client.getProfilePicUrl(id), 8_000),
+        contact ? withTimeout(contact.getCommonGroups(), 8_000) : Promise.resolve(null),
+    ]);
+    person.about = about?.text ?? null;
+    person.about_set_at = about?.setAt ?? null;
+    person.avatar_url = avatar || null;
+    person.common_groups = await Promise.all(((groups ?? []) as { _serialized: string }[]).slice(0, 30).map(async (g) => {
+        const chat = await withTimeout(client.getChatById(g._serialized), 6_000);
+        return { id: g._serialized, name: chat?.name ?? "Group", participants: (chat as unknown as { participants?: unknown[] } | null)?.participants?.length ?? null };
+    }));
+    if (!person.name && !person.push_name) {
+        const n = await groupSenderName(client, id);
+        person.push_name = n?.startsWith("~") ? n.slice(1) : null;
+    }
+    return { person };
+};

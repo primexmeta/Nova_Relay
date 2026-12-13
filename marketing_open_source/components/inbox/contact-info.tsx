@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { toast } from "sonner"
 import {
-    Archive, ArchiveRestore, BadgeCheck, Ban, BellOff, Briefcase, ChevronRight, Copy, FileText, Globe, Info, Lock, Mail,
+    ArrowLeft, MessageSquare, Archive, ArchiveRestore, BadgeCheck, Ban, BellOff, Briefcase, ChevronRight, Copy, FileText, Globe, Info, Lock, Mail,
     MapPin, Pencil, Pin, ShieldCheck, Star, Trash2, Users, X, XCircle, CheckCircle2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -21,8 +21,10 @@ type Tab = "media" | "links" | "docs"
 const URL_RE = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/i
 
 /** WhatsApp's "Contact info": who they are, what you've shared, and every option for the chat. */
-export function ContactInfo({ supabase, conversation }: { supabase: SupabaseClient; conversation: Conversation }) {
+export function ContactInfo({ supabase, conversation, onBack }: { supabase: SupabaseClient; conversation: Conversation; onBack?: () => void }) {
     const setInfoOpen = useInbox((s) => s.setInfoOpen)
+    const openPerson = useInbox((s) => s.openPerson)
+    const select = useInbox((s) => s.select)
     const requestJump = useInbox((s) => s.requestJump)
     const opts = useChatOptions(conversation)
     const [photo, setPhoto] = useState(false)
@@ -72,7 +74,9 @@ export function ContactInfo({ supabase, conversation }: { supabase: SupabaseClie
     return (
         <aside className="flex h-full flex-col bg-muted/30">
             <header className="flex items-center gap-3 border-b border-border/60 bg-card px-3 py-3">
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setInfoOpen(false)} aria-label="Close contact info"><X className="h-4 w-4" /></Button>
+                {onBack
+                    ? <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onBack} aria-label="Back to group info"><ArrowLeft className="h-4 w-4" /></Button>
+                    : <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setInfoOpen(false)} aria-label="Close contact info"><X className="h-4 w-4" /></Button>}
                 <h2 className="text-sm font-semibold">{conversation.is_group ? "Group info" : "Contact info"}</h2>
             </header>
 
@@ -91,6 +95,7 @@ export function ContactInfo({ supabase, conversation }: { supabase: SupabaseClie
                     {conversation.push_name && conversation.push_name !== name && <p className="mt-0.5 text-xs text-muted-foreground">~{conversation.push_name}</p>}
                     {!phone && !conversation.is_group && <p className="mt-0.5 text-xs text-muted-foreground">Number hidden by WhatsApp</p>}
                     <div className="mt-4 flex gap-2">
+                        {onBack && <ActionChip icon={MessageSquare} label="Message" onClick={() => select(conversation.id)} />}
                         {phone && <ActionChip icon={Copy} label="Copy" onClick={() => navigator.clipboard.writeText(phone).then(() => toast.success("Number copied"))} />}
                         {!conversation.is_group && <ActionChip icon={Pencil} label="Rename" onClick={opts.askRename} />}
                     </div>
@@ -208,10 +213,13 @@ export function ContactInfo({ supabase, conversation }: { supabase: SupabaseClie
                         {members === null ? <Empty>Loading…</Empty> : (
                             <ul className="space-y-0.5">
                                 {members.list.slice(0, showAll ? undefined : 12).map((p) => (
-                                    <li key={p.id} className="flex items-center gap-3 rounded-md px-2 py-1.5">
-                                        <ContactAvatar c={{ id: p.id, name: p.name.replace(/^~/, ""), phone: null, push_name: null, custom_name: null, avatar_url: null }} size={36} />
-                                        <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
-                                        {p.admin && <span className="rounded bg-[#D9FDD3] px-1.5 py-px text-[10px] font-medium text-[#0A6B3A] dark:bg-[#103529] dark:text-[#25D366]">Group admin</span>}
+                                    <li key={p.id}>
+                                        <button type="button" disabled={p.name === "You"} onClick={() => openPerson(p.id)} title={p.name === "You" ? undefined : `View ${p.name}`}
+                                            className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left enabled:hover:bg-muted/60">
+                                            <ContactAvatar c={{ id: p.id, name: p.name.replace(/^~/, ""), phone: null, push_name: null, custom_name: null, avatar_url: null }} size={36} />
+                                            <span className="min-w-0 flex-1 truncate text-sm">{p.name}</span>
+                                            {p.admin && <span className="rounded bg-[#D9FDD3] px-1.5 py-px text-[10px] font-medium text-[#0A6B3A] dark:bg-[#103529] dark:text-[#25D366]">Group admin</span>}
+                                        </button>
                                     </li>
                                 ))}
                                 {!showAll && members.list.length > 12 && (

@@ -1,18 +1,27 @@
 "use client"
 
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useSyncExternalStore } from "react"
 import { createClient } from "@/utils/supabase/client"
 import type { Conversation } from "@/lib/inbox/types"
 import { useInbox } from "./store"
 import { ConversationList } from "./conversation-list"
 import { ChatWindow } from "./chat-window"
 import { ContactInfo } from "./contact-info"
+import { PersonInfo } from "./person-info"
 
 /**
  * WhatsApp inbox. Conversations and messages are read straight from Supabase in the
  * browser (RLS) and kept live with Realtime; sends and read receipts go through server
  * actions to the worker. No polling anywhere.
  */
+/** true at Tailwind's xl width and up, where the info panel gets its own column */
+const XL = "(min-width: 1280px)"
+const useWide = () => useSyncExternalStore(
+    (cb) => { const q = window.matchMedia(XL); q.addEventListener("change", cb); return () => q.removeEventListener("change", cb) },
+    () => window.matchMedia(XL).matches,
+    () => false,
+)
+
 export function InboxClient({ initialConversations, webReady }: { initialConversations: Conversation[]; webReady: boolean }) {
     const supabase = useMemo(() => createClient(), [])
     const setConversations = useInbox((s) => s.setConversations)
@@ -40,24 +49,28 @@ export function InboxClient({ initialConversations, webReady }: { initialConvers
         return () => { supabase.removeChannel(channel) }
     }, [supabase, upsertConversation, removeConversation])
 
+    const person = useInbox((s) => s.person)
+    const wide = useWide()
     const showInfo = infoOpen && !!selected
+    // a group member's profile replaces the group's info until you go back
+    const panel = showInfo ? (person ? <PersonInfo key={person} supabase={supabase} id={person} /> : <ContactInfo supabase={supabase} conversation={selected} />) : null
     return (
-        <div className={`grid h-[calc(100dvh-7.5rem)] min-h-[520px] overflow-hidden rounded-xl border border-border/60 bg-card md:grid-cols-[320px_minmax(0,1fr)] ${showInfo ? "xl:grid-cols-[320px_minmax(0,1fr)_360px]" : "lg:grid-cols-[340px_minmax(0,1fr)]"}`}>
+        <div className={`grid h-[calc(100dvh-7.5rem)] min-h-[520px] overflow-hidden rounded-xl border border-border/60 bg-card md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] ${showInfo ? "xl:grid-cols-[340px_minmax(0,1fr)_360px]" : ""}`}>
             <div className={`min-h-0 border-r border-border/60 ${selectedId ? "max-md:hidden" : ""}`}>
                 <ConversationList webReady={webReady} />
             </div>
             <div className={`relative min-h-0 min-w-0 ${selectedId ? "" : "max-md:hidden"}`}>
                 <ChatWindow supabase={supabase} />
                 {/* below xl the panel slides over the chat */}
-                {showInfo && (
-                    <div className="absolute inset-0 z-30 border-l border-border/60 xl:hidden">
-                        <ContactInfo supabase={supabase} conversation={selected} />
+                {showInfo && !wide && (
+                    <div className="absolute inset-0 z-30 border-l border-border/60">
+                        {panel}
                     </div>
                 )}
             </div>
-            {showInfo && (
-                <div className="hidden min-h-0 border-l border-border/60 xl:block">
-                    <ContactInfo supabase={supabase} conversation={selected} />
+            {showInfo && wide && (
+                <div className="min-h-0 border-l border-border/60">
+                    {panel}
                 </div>
             )}
         </div>

@@ -5,6 +5,7 @@ import {
     AlertCircle, Ban, Check, CheckCheck, ChevronDown, Clock, Copy, Download, FileText, Forward, Info, Mic, Pencil, Reply, SmilePlus, Star, StarOff, Trash2,
 } from "lucide-react"
 import { ContactAvatar } from "./contact-avatar"
+import { useInbox } from "./store"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { formatBytes, previewOf, timeLabel, type Message } from "@/lib/inbox/types"
 
@@ -176,9 +177,10 @@ export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, 
         <div id={`msg-${m.id}`} className={`group flex flex-col ${out ? "items-end" : "items-start"} ${grouped ? "mt-0.5" : "mt-2"}`}>
             <div className={`relative flex max-w-[85%] items-center gap-1 sm:max-w-[70%] ${out ? "flex-row-reverse" : ""} ${inGroup && !out ? "pl-10" : ""}`}>
                 {inGroup && !out && !grouped && (
-                    <span className="absolute left-0 top-0">
+                    <button type="button" onClick={() => m.sender_id && useInbox.getState().openPerson(m.sender_id)} disabled={!m.sender_id}
+                        className="absolute left-0 top-0 rounded-full" aria-label={`View ${(sender?.name ?? m.sender_name ?? "member").replace(/^~\s*/, "")}`}>
                         <ContactAvatar c={{ id: "", name: (sender?.name ?? m.sender_name ?? "").replace(/^~/, "") || null, phone: sender?.phone ?? null, push_name: null, custom_name: null, avatar_url: sender?.avatar_url ?? null }} size={32} />
-                    </span>
+                    </button>
                 )}
                 <div
                     className={`relative min-w-0 rounded-lg text-sm shadow-sm transition-shadow ${sticker ? "bg-transparent shadow-none" : out ? "bg-[#d9fdd3] dark:bg-[#005c4b]" : "bg-white dark:bg-[#202c33]"} text-gray-900 dark:text-[#e9edef] ${sticker ? "p-0" : "px-2 py-1.5"} ${!grouped && !sticker ? (out ? "rounded-tr-none" : "rounded-tl-none") : ""} ${m.status === "failed" ? "ring-1 ring-red-300" : ""} ${flash ? "ring-2 ring-[#25D366]" : ""}`}
@@ -213,7 +215,8 @@ export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, 
 
                     {inGroup && !out && !grouped && !sticker && (
                         <p className="mb-0.5 flex items-baseline gap-3 pr-6 text-[12.5px]">
-                            <span className="truncate font-medium" style={{ color: senderColor(m.sender_id ?? m.sender_name ?? "") }}>{(sender?.name ?? m.sender_name ?? "").replace(/^~\s*/, "~ ") || "Member"}</span>
+                            <button type="button" onClick={() => m.sender_id && useInbox.getState().openPerson(m.sender_id)} disabled={!m.sender_id}
+                                className="truncate font-medium enabled:hover:underline" style={{ color: senderColor(m.sender_id ?? m.sender_name ?? "") }}>{(sender?.name ?? m.sender_name ?? "").replace(/^~\s*/, "~ ") || "Member"}</button>
                             {/* someone not saved: WhatsApp puts their number on the right */}
                             {(sender?.name ?? m.sender_name ?? "~").startsWith("~") && sender?.phone && <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">+{sender.phone}</span>}
                         </p>
