@@ -1,0 +1,22 @@
+type EnvKey =
+    | "APP_SECRET"
+    | "MCP_API_KEY"
+    | "DEBUG_MODE_ON";
+
+const sourceEnv: Record<string, string | undefined> = process.env;
+
+const readEnv = (key: EnvKey, required: boolean = true): string => {
+    const value = sourceEnv[key];
+    if (required && (!value || !value.trim())) {
+        throw new Error(`Missing required environment variable: ${key}`);
+    }
+    return value || "";
+};
+
+export const env = {
+    // Signs and verifies the HS256 tokens the portal sends to /v1 and /mcp (and the ones POST /v1/auth hands out)
+    // (generated into DATA_DIR on first run when not set; see lib/secret.ts)
+    appSecret: readEnv("APP_SECRET"),
+    mcpApiKey: readEnv("MCP_API_KEY", false), // Optional - API key for MCP clients (x-api-key header)
+    debugModeOn: sourceEnv["DEBUG_MODE_ON"]?.toLowerCase() === "true",
+};

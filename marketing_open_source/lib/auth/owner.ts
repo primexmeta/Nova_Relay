@@ -1,0 +1,78 @@
+// The owner's login inside Next (server actions, pages, the proxy): who is signed in, signing in and out, and the
+// first-run account. One person owns an install; their email and password hash live in app_owner.
+
+import { cache } from "react"
+import { cookies } from "next/headers"
+import { getDb } from "@/lib/db"
+import { SESSION_COOKIE, createSessionToken, hashPassword, readSessionToken, sessionCookieOptions, verifyPassword } from "./session"
+
+export type Owner = { id: string; email: string }
+
+export const MIN_PASSWORD = 10
+
+/** The signed-in owner from the session cookie, or null. */
+export const getSession = cache(async (): Promise<Owner | null> => {
+    const s = readSessionToken((await cookies()).get(SESSION_COOKIE)?.value)
+    return s ? { id: s.uid, email: s.email } : null
+})
+
+// Server actions are public HTTP endpoints, so each one checks the caller itself. Memoized per request.
+export const requireOwner = cache(async (): Promise<Owner> => {
+    const owner = await getSession()
+    if (!owner) throw new Error("Unauthorized")
+    return owner
+})
+
+/** True until the first person creates the owner account. */
+export const ownerSetupNeeded = async (): Promise<boolean> => {
+    const { count, error } = await getDb().from("app_owner").select("id", { count: "exact", head: true })
+    return !error && (count ?? 0) === 0
+}
+
+const startSession = async (id: string, email: string) => {
+    ;(await cookies()).set(SESSION_COOKIE, createSessionToken(id, email), sessionCookieOptions())
+}
+
+export const createOwnerAccount = async (email: string, password: string): Promise<{ error?: string }> => {
+    const clean = email.trim().toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return { error: "Enter a valid email address." }
+    if (password.length < MIN_PASSWORD) return { error: `Use at least ${MIN_PASSWORD} characters.` }
+    if (!(await ownerSetupNeeded())) return { error: "The owner account already exists. Sign in instead." }
+    const { data, error } = await getDb().from("app_owner").insert({ email: clean, password_hash: await hashPassword(password) }).select("id, email").single()
+    if (error) return { error: error.code === "23505" ? "The owner account already exists. Sign in instead." : error.message }
+    await startSession(data.id, data.email)
+    return {}
+}
+
+export const signInOwner = async (email: string, password: string): Promise<{ error?: string }> => {
+    const clean = email.trim().toLowerCase()
+    const denied = { error: "Wrong email or password." }
+    const { data } = await getDb().from("app_owner").select("id, email, password_hash").eq("email", clean).maybeSingle()
+    if (!data || !(await verifyPassword(password, data.password_hash))) return denied
+    await startSession(data.id, data.email)
+    return {}
+}
+
+/** Local development: sign in as the owner without the password (DEV_LOGIN=1, never in production). */
+export const devLoginEnabled = () => process.env.NODE_ENV !== "production" && process.env.DEV_LOGIN === "1"
+
+export const devSignInOwner = async (): Promise<{ error?: string }> => {
+    if (!devLoginEnabled()) return { error: "Dev sign-in is off." }
+    const { data } = await getDb().from("app_owner").select("id, email").limit(1).maybeSingle()
+    if (!data) return { error: "Create the owner account first." }
+    await startSession(data.id, data.email)
+    return {}
+}
+
+export const signOutOwner = async () => {
+    ;(await cookies()).delete(SESSION_COOKIE)
+}
+
+export const changeOwnerPassword = async (current: string, next: string): Promise<{ error?: string }> => {
+    const owner = await requireOwner()
+    if (next.length < MIN_PASSWORD) return { error: `Use at least ${MIN_PASSWORD} characters.` }
+    const { data } = await getDb().from("app_owner").select("password_hash").eq("id", owner.id).single()
+    if (!data || !(await verifyPassword(current, data.password_hash))) return { error: "Your current password is wrong." }
+    const { error } = await getDb().from("app_owner").update({ password_hash: await hashPassword(next) }).eq("id", owner.id)
+    return error ? { error: error.message } : {}
+}
