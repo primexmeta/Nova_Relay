@@ -1,5 +1,5 @@
 import { log } from "../../config";
-import { insertAutoReplyLog } from "../../supabase";
+import { insertAutoReplyLog } from "../../data";
 import type { Channel, ChatSender } from "../../channels/types";
 import { getAutomation } from "../store";
 import { isExcludedNumber } from "../prompt-based/decide";

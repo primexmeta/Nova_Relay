@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
-import type { SupabaseClient } from "@supabase/supabase-js"
+import type { DbClient } from "@/lib/db/remote"
 import { toast } from "sonner"
 import {
     Archive, ArchiveRestore, ArrowDown, ArrowLeft, BadgeCheck, Ban, Bell, BellOff, Check, CheckCircle2, CheckSquare, Copy, FileText, Forward, Heart, HeartOff, Info,
@@ -40,7 +40,7 @@ import { useChatOptions } from "./chat-options"
 const START_INDEX = 1_000_000
 const EMPTY: Message[] = []
 
-export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
+export function ChatWindow({ db }: { db: DbClient }) {
     const selectedId = useInbox((s) => s.selectedId)
     const conversation = useInbox((s) => (s.selectedId ? s.conversations[s.selectedId] : undefined))
     const messages = useInbox((s) => (s.selectedId ? s.messages[s.selectedId] : undefined)) ?? EMPTY
@@ -78,14 +78,14 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
 
     const loadPage = useCallback(async (conversationId: string, before?: string) => {
         setLoading(conversationId, true)
-        let q = supabase.from("wa_messages").select(MESSAGE_COLS).eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(MESSAGE_PAGE)
+        let q = db.from("wa_messages").select(MESSAGE_COLS).eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(MESSAGE_PAGE)
         if (before) q = q.lt("created_at", before)
         const { data } = await q
         const rows = ((data ?? []) as Message[]).reverse()
         prependMessages(conversationId, rows, rows.length === MESSAGE_PAGE)
         setLoading(conversationId, false)
         return rows
-    }, [supabase, prependMessages, setLoading])
+    }, [db, prependMessages, setLoading])
 
     // open a chat: first page (once), mark as read, and fetch the contact's latest name and photo
     useEffect(() => {
@@ -103,7 +103,7 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
     // live updates for the open chat only
     useEffect(() => {
         if (!selectedId) return
-        const channel = supabase
+        const channel = db
             .channel(`wa-messages-${selectedId}`)
             .on("postgres_changes", { event: "*", schema: "public", table: "wa_messages", filter: `conversation_id=eq.${selectedId}` }, (payload) => {
                 if (payload.eventType === "DELETE") {
@@ -119,8 +119,8 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
                 }
             })
             .subscribe()
-        return () => { supabase.removeChannel(channel) }
-    }, [supabase, selectedId, upsertMessage, removeMessage, clearUnread])
+        return () => { db.removeChannel(channel) }
+    }, [db, selectedId, upsertMessage, removeMessage, clearUnread])
 
     // group chats: photo and number of each sender, fetched once per person
     useEffect(() => {
@@ -203,7 +203,7 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
             <ChatHeader onSelect={() => setPicked(new Set())} conversation={conversation} onBack={() => select(null)} onSearch={() => setSearchOpen((v) => !v)} />
 
             {searchOpen && (
-                <ChatSearch supabase={supabase} conversationId={conversation.id}
+                <ChatSearch db={db} conversationId={conversation.id}
                     onQuery={setHighlight}
                     onClose={() => { setSearchOpen(false); setHighlight("") }}
                     onPick={(m) => { void jumpTo((x) => x.id === m.id, m.created_at) }} />
@@ -303,8 +303,8 @@ export function ChatWindow({ supabase }: { supabase: SupabaseClient }) {
 
 // ─── search inside a chat ────────────────────────────────────────────────────
 
-function ChatSearch({ supabase, conversationId, onQuery, onClose, onPick }: {
-    supabase: SupabaseClient; conversationId: string; onQuery: (q: string) => void; onClose: () => void; onPick: (m: Message) => void
+function ChatSearch({ db, conversationId, onQuery, onClose, onPick }: {
+    db: DbClient; conversationId: string; onQuery: (q: string) => void; onClose: () => void; onPick: (m: Message) => void
 }) {
     const [q, setQ] = useState("")
     const [results, setResults] = useState<Message[] | null>(null)
@@ -313,12 +313,12 @@ function ChatSearch({ supabase, conversationId, onQuery, onClose, onPick }: {
         onQuery(term)
         if (term.length < 2) { setResults(null); return }
         const t = setTimeout(async () => {
-            const { data } = await supabase.from("wa_messages").select(MESSAGE_COLS).eq("conversation_id", conversationId).is("deleted_at", null)
+            const { data } = await db.from("wa_messages").select(MESSAGE_COLS).eq("conversation_id", conversationId).is("deleted_at", null)
                 .ilike("body", `%${term.replace(/[%_]/g, "\\$&")}%`).order("created_at", { ascending: false }).limit(50)
             setResults((data ?? []) as Message[])
         }, 250)
         return () => clearTimeout(t)
-    }, [q, supabase, conversationId, onQuery])
+    }, [q, db, conversationId, onQuery])
 
     return (
         <div className="border-b border-border/60 bg-card">

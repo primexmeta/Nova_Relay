@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { authenticateJWT, log } from "../../config";
-import { insertInboxMessage } from "../../supabase";
+import { insertInboxMessage } from "../../data";
 
 const router = Router();
 

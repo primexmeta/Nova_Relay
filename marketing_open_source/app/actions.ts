@@ -1,13 +1,11 @@
 "use server";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "@/lib/db"
 import { assertPublicUrl } from "@/lib/safe-fetch";
-import { supabaseAdmin } from "@/lib/supabase/admin"
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/require-user";
 
-// Service-role client: see lib/supabase/admin.ts
-const createSupabaseAdminClient = (): SupabaseClient => supabaseAdmin()
 
 // --- System Settings Actions ---
 
@@ -28,21 +26,12 @@ const DEFAULT_SYSTEM_SETTINGS = {
 };
 
 export async function getSystemSettings() {
-  // Branding must never crash the app or a build. generateMetadata() runs this while
-  // prerendering /_not-found, and a clean release build has no SUPABASE_SERVICE_ROLE_KEY
-  // at all (only the self-hoster's runtime does) -- supabase-js throws on a missing key
-  // before any query runs, so client creation is inside the fallback too.
-  let supabase: ReturnType<typeof createSupabaseAdminClient>;
-  try {
-    supabase = createSupabaseAdminClient();
-  } catch (e) {
-    console.error(`getSystemSettings: no Supabase admin client (${e instanceof Error ? e.message : e}); using default branding`);
-    return DEFAULT_SYSTEM_SETTINGS;
-  }
+  // Branding must never crash the app or a build: on any database error the defaults are used.
+  const db = getDb();
 
   let data, error;
   try {
-    ({ data, error } = await supabase.from("system_settings").select("*").single());
+    ({ data, error } = await db.from("system_settings").select("*").single());
   } catch (e) {
     // The database is unreachable: default branding rather than a crash.
     return DEFAULT_SYSTEM_SETTINGS;
@@ -67,7 +56,7 @@ export async function getSystemSettings() {
  */
 export async function saveSystemSettings(formData: FormData) {
   await requireOwner();
-  const supabase = createSupabaseAdminClient();
+  const db = getDb();
 
   const companyName = formData.get("company_name") as string;
   const tagline = formData.get("tagline") as string;
@@ -108,7 +97,7 @@ export async function saveSystemSettings(formData: FormData) {
   };
 
   // Check if settings exist
-  const { data: existing } = await supabase
+  const { data: existing } = await db
     .from("system_settings")
     .select("id")
     .single();
@@ -117,14 +106,14 @@ export async function saveSystemSettings(formData: FormData) {
 
   if (existing) {
     // Update existing settings
-    const result = await supabase
+    const result = await db
       .from("system_settings")
       .update(settingsData)
       .eq("id", existing.id);
     error = result.error;
   } else {
     // Insert new settings
-    const result = await supabase.from("system_settings").insert(settingsData);
+    const result = await db.from("system_settings").insert(settingsData);
     error = result.error;
   }
 
@@ -137,14 +126,14 @@ export async function saveSystemSettings(formData: FormData) {
 }
 
 /**
- * Uploads a branding file (logo or favicon) to Supabase Storage
+ * Saves a branding file (logo or favicon) in the files folder
  */
 export async function uploadBrandingFile(
   file: File,
   type: "logo" | "favicon",
 ): Promise<{ url?: string; error?: string }> {
   await requireOwner();
-  const supabase = createSupabaseAdminClient();
+  const db = getDb();
 
   try {
     // Validate file type
@@ -173,8 +162,8 @@ export async function uploadBrandingFile(
     const fileName = `${type}-${Date.now()}.${fileExt}`;
     const filePath = `${fileName}`;
 
-    // Upload to Supabase Storage
-    const { error: uploadError } = await supabase.storage
+    // Save to the files folder
+    const { error: uploadError } = await db.storage
       .from("branding")
       .upload(filePath, file, {
         cacheControl: "3600",
@@ -186,7 +175,7 @@ export async function uploadBrandingFile(
     }
 
     // Get public URL
-    const { data } = supabase.storage.from("branding").getPublicUrl(filePath);
+    const { data } = db.storage.from("branding").getPublicUrl(filePath);
 
     return { url: data.publicUrl };
   } catch (error) {
@@ -197,20 +186,20 @@ export async function uploadBrandingFile(
 }
 
 /**
- * Deletes a branding file from Supabase Storage
+ * Deletes a branding file from the files folder
  */
 export async function deleteBrandingFile(
   fileUrl: string,
 ): Promise<{ success?: string; error?: string }> {
   await requireOwner();
-  const supabase = createSupabaseAdminClient();
+  const db = getDb();
 
   try {
     // Extract filename from URL
     const urlParts = fileUrl.split("/");
     const fileName = urlParts[urlParts.length - 1];
 
-    const { error } = await supabase.storage
+    const { error } = await db.storage
       .from("branding")
       .remove([fileName]);
 

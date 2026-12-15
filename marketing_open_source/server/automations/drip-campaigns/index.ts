@@ -1,7 +1,7 @@
 import { log } from "../../config";
 import {
     advanceDripEnrollment, enrollInDrip, getDripEnrollment, getDueDripEnrollments, insertAutoReplyLog,
-} from "../../supabase";
+} from "../../data";
 import { senderForChannel } from "../../channels";
 import type { Channel, ChatSender } from "../../channels/types";
 import { getAutomation } from "../store";

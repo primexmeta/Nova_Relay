@@ -1,6 +1,6 @@
 import type { Client } from "whatsapp-web.js";
 import { log, sendMessageWithRetry } from "../../config";
-import { insertAutoReplyLog } from "../../supabase";
+import { insertAutoReplyLog } from "../../data";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
 import { zonedNow } from "../lib/time";
 import { normalizeScheduledConfig, type ScheduledActionsConfig, type ScheduledItem } from "./config";

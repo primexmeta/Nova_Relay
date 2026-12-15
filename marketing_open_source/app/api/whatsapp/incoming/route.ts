@@ -22,7 +22,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getDb } from "@/lib/db";
 import {
   buildWebhookPayload,
   dispatchWebhook,
@@ -104,9 +104,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // ── Look up contact in webhook_contact table ────────────────────────────────
   // Only active contacts trigger webhook automation.
   try {
-    const supabase = supabaseAdmin();
+    const db = getDb();
 
-    const { data: contact, error: dbError } = await supabase
+    const { data: contact, error: dbError } = await db
       .from("webhook_contact")
       .select("id, username, contact_number, is_active")
       .eq("contact_number", senderPhone)
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       .maybeSingle();
 
     if (dbError) {
-      console.error("[WhatsApp Incoming] Supabase lookup error:", dbError);
+      console.error("[WhatsApp Incoming] database lookup error:", dbError);
       return NextResponse.json(
         { error: "Database error during contact lookup." },
         { status: 500 }

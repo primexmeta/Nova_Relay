@@ -1,7 +1,7 @@
 export { env } from "./src/env";
 export { safeFetch, assertPublicUrl, fetchBytes, isPublicIp, UnsafeUrlError } from "./src/safeFetch";
 export { mediaFromUrl } from "./src/safeMedia";
-export { supabase, supabaseAdmin, verifySupabaseConnection } from "./src/supabase";
+export { db, verifyDatabase } from "./src/database";
 export {
     initializeWhatsAppClient,
     getWhatsAppClient,

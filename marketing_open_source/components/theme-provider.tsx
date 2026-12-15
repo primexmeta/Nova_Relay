@@ -57,8 +57,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         const secondary = isHex(theme.secondary_color) ? theme.secondary_color : '#25D366'
         const accent = isHex(theme.accent_color) ? theme.accent_color : '#25D366'
 
-        // The default green comes from globals.css, which has separate light and dark values. Only a custom brand
-        // colour (System settings) is written inline; inline values would otherwise pin dark mode to the light green.
+        // The default green comes from globals.css. Only a custom brand colour (System settings) is written inline.
         const keys = ['--primary', '--primary-foreground', '--ring', '--sidebar-primary', '--sidebar-ring', '--accent-foreground', '--chart-1', '--chart-2', '--chart-3']
         const isDefault = primary.toLowerCase() === '#128c7e' && secondary.toLowerCase() === '#25d366' && accent.toLowerCase() === '#25d366'
         if (isDefault) {

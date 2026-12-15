@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import type { SupabaseClient } from "@supabase/supabase-js"
+import type { DbClient } from "@/lib/db/remote"
 import { toast } from "sonner"
 import {
     ArrowLeft, MessageSquare, Archive, ArchiveRestore, BadgeCheck, Ban, BellOff, Briefcase, ChevronRight, Copy, FileText, Globe, Info, Lock, Mail,
@@ -21,7 +21,7 @@ type Tab = "media" | "links" | "docs"
 const URL_RE = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/i
 
 /** WhatsApp's "Contact info": who they are, what you've shared, and every option for the chat. */
-export function ContactInfo({ supabase, conversation, onBack }: { supabase: SupabaseClient; conversation: Conversation; onBack?: () => void }) {
+export function ContactInfo({ db, conversation, onBack }: { db: DbClient; conversation: Conversation; onBack?: () => void }) {
     const setInfoOpen = useInbox((s) => s.setInfoOpen)
     const openPerson = useInbox((s) => s.openPerson)
     const select = useInbox((s) => s.select)
@@ -41,7 +41,7 @@ export function ContactInfo({ supabase, conversation, onBack }: { supabase: Supa
 
     useEffect(() => {
         let gone = false
-        const base = () => supabase.from("wa_messages").select(MESSAGE_COLS, { count: "exact" }).eq("conversation_id", id).is("deleted_at", null)
+        const base = () => db.from("wa_messages").select(MESSAGE_COLS, { count: "exact" }).eq("conversation_id", id).is("deleted_at", null)
         Promise.all([
             base().in("type", ["image", "video"]).not("media_url", "is", null).order("created_at", { ascending: false }).limit(24),
             base().ilike("body", "%http%").order("created_at", { ascending: false }).limit(20),
@@ -63,7 +63,7 @@ export function ContactInfo({ supabase, conversation, onBack }: { supabase: Supa
             setMembers(r.ok && r.members ? { list: r.members, total: r.members_total ?? r.members.length } : null)
         })
         return () => { gone = true }
-    }, [supabase, id])
+    }, [db, id])
 
     const name = displayName(conversation)
     const phone = conversation.phone ? `+${conversation.phone}` : null

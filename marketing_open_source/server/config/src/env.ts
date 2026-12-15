@@ -1,7 +1,4 @@
 type EnvKey =
-    | "NEXT_PUBLIC_SUPABASE_URL"
-    | "NEXT_PUBLIC_SUPABASE_ANON_KEY"
-    | "SUPABASE_SERVICE_ROLE_KEY"
     | "APP_SECRET"
     | "ANTHROPIC_API_KEY"
     | "ANTHROPIC_MODEL"
@@ -19,10 +16,8 @@ const readEnv = (key: EnvKey, required: boolean = true): string => {
 };
 
 export const env = {
-    supabaseUrl: readEnv("NEXT_PUBLIC_SUPABASE_URL"),
-    supabaseAnonKey: readEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
-    supabaseServiceRoleKey: readEnv("SUPABASE_SERVICE_ROLE_KEY"),
     // Signs and verifies the HS256 tokens the portal sends to /v1 and /mcp (and the ones POST /v1/auth hands out)
+    // (generated into DATA_DIR on first run when not set; see lib/secret.ts)
     appSecret: readEnv("APP_SECRET"),
     anthropicApiKey: readEnv("ANTHROPIC_API_KEY", false),
     anthropicModel: readEnv("ANTHROPIC_MODEL", false) || "claude-opus-5-5",

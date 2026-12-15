@@ -1,12 +1,9 @@
 "use server"
 
 import { requireOwner } from "@/lib/require-user"
-import { createClient } from "@supabase/supabase-js"
-import { supabaseAdmin } from "@/lib/supabase/admin"
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache"
 
-// Service-role client: see lib/supabase/admin.ts
-const createSupabaseAdminClient = () => supabaseAdmin()
 
 export interface SelectedGroup {
   id: number
@@ -18,9 +15,9 @@ export interface SelectedGroup {
 export async function getSelectedGroups(audienceId: string) {
     await requireOwner()
   try {
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("whatsapp_groups")
       .select("id, group_id, group_name")
       .eq("audience_id", audienceId)
@@ -45,9 +42,9 @@ export async function getSelectedGroups(audienceId: string) {
 export async function addGroupToAudience(audienceId: string, groupId: string, groupName: string) {
     await requireOwner()
   try {
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("whatsapp_groups")
       .insert({
         audience_id: audienceId,
@@ -77,9 +74,9 @@ export async function addGroupToAudience(audienceId: string, groupId: string, gr
 export async function removeGroupFromAudience(audienceId: string, groupId: string) {
     await requireOwner()
   try {
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { error } = await supabase
+    const { error } = await db
       .from("whatsapp_groups")
       .delete()
       .eq("audience_id", audienceId)

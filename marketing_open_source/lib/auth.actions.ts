@@ -1,34 +1,23 @@
 "use server"
 
-import { createClient } from "@/utils/supabase/server"
-import { supabaseAdmin } from "@/lib/supabase/admin"
-import { isOwnerEmail } from "@/lib/owner"
 import { redirect } from "next/navigation"
 import { cache } from "react"
+import { getDb } from "@/lib/db"
+import { getSession, signOutOwner } from "@/lib/auth/owner"
 
-// Memoized per request so the layout and the page share one lookup instead of each paying for the auth + profile +
-// branding round trips.
+// Memoized per request so the layout and the page share one lookup.
 const loadUser = cache(async () => {
     try {
-        const supabase = await createClient()
-        const {
-            data: { user },
-            error,
-        } = await supabase.auth.getUser()
-        if (error || !user || !isOwnerEmail(user.email)) return null
-
-        const admin = supabaseAdmin()
-        const [{ data: profile, error: profileError }, { data: branding }] = await Promise.all([
-            admin.from("users_profile").select("full_name").eq("id", user.id).maybeSingle(),
-            admin.from("system_settings").select("company_name, logo_url").maybeSingle(),
+        const owner = await getSession()
+        if (!owner) return null
+        const [{ data: profile }, { data: branding }] = await Promise.all([
+            getDb().from("app_owner").select("full_name").eq("id", owner.id).maybeSingle(),
+            getDb().from("system_settings").select("company_name, logo_url").limit(1).maybeSingle(),
         ])
-        if (profileError) console.error("Profile fetch error:", profileError)
-
-        const metaName = (user.user_metadata?.full_name || user.user_metadata?.name || null) as string | null
-
         return {
-            ...user,
-            full_name: profile?.full_name || metaName,
+            id: owner.id,
+            email: owner.email,
+            full_name: profile?.full_name || owner.email.split("@")[0],
             company_name: branding?.company_name || null,
             company_logo: branding?.logo_url || null,
         }
@@ -41,12 +30,6 @@ const loadUser = cache(async () => {
 export const getUser = async () => loadUser()
 
 export const logout = async () => {
-    try {
-        const supabase = await createClient()
-        await supabase.auth.signOut()
-    } catch (error) {
-        console.error("Error during logout:", error)
-    }
-
+    await signOutOwner()
     redirect("/login")
 }

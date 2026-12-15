@@ -7,7 +7,7 @@ import {
     isContactOptedOut,
     getRecentInboxMessages,
     updateWhatsappCampaignStatus,
-} from "../../../supabase";
+} from "../../../data";
 import { formatPhoneNumber, syncAndGetChatHistory, fetchConversationSummary } from "../../../helpers";
 import { run, type McpContext } from "../helpers";
 

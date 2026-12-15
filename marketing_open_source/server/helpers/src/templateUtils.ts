@@ -1,4 +1,4 @@
-import type { WhatsappContact } from "../../supabase";
+import type { WhatsappContact } from "../../data";
 
 /**
  * Replace template variables with contact data

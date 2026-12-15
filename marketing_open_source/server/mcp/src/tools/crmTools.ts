@@ -6,7 +6,7 @@ import {
     isContactOptedOut,
     markContactOptedOut,
     type InsertContactData,
-} from "../../../supabase";
+} from "../../../data";
 import { run } from "../helpers";
 
 const PHONE_REGEX = /^\+?[1-9]\d{7,14}$/;

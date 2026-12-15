@@ -3,7 +3,7 @@
 // Multiple independent MCP servers (WhatsApp, analytics, CRM, automation) are
 // mounted at /mcp/<name> over HTTP and can also be served over
 // stdio via the bridge (src/mcp/stdio.ts), making the suite integrable anywhere
-// — Claude Code, Cursor, Claude Desktop — the same way the Supabase MCP is.
+// — Claude Code, Cursor, Claude Desktop — the same way any HTTP MCP server is.
 //
 // Phase 2 focus: the WhatsApp capabilities that were previously unused
 // (contacts, chats, messages, group admin, rich content, labels, presence,

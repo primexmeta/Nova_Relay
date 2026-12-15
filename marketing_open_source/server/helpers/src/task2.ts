@@ -5,7 +5,7 @@ import {
     getInboxStats,
     getCooldownAndBreakSettings,
     getWhatsappLogs
-} from "../../supabase";
+} from "../../data";
 import { getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { formatPhoneNumber } from "./templateUtils";
 

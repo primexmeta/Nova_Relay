@@ -129,7 +129,7 @@ export const MCP_SERVERS: McpServerInfo[] = [
     description: "WhatsApp rate-limit/stats, auto-reply logs and automation settings (read-only).",
     icon: "TrendingUp",
     accent: "#F59E0B",
-    backedBy: "Supabase stats + logs",
+    backedBy: "Stats + logs",
     tools: [
       { name: "analytics_whatsapp_inbox_limit", description: "WhatsApp outbox limit status." },
       { name: "analytics_whatsapp_limit", description: "WhatsApp updates limit status." },
@@ -144,7 +144,7 @@ export const MCP_SERVERS: McpServerInfo[] = [
     description: "WhatsApp audiences, contact upload and the opt-out registry.",
     icon: "Users",
     accent: "#10B981",
-    backedBy: "Supabase contacts + audiences",
+    backedBy: "Contacts + audiences",
     tools: [
       { name: "crm_list_whatsapp_audiences", description: "WhatsApp audiences." },
       { name: "crm_add_whatsapp_contacts", description: "Insert WhatsApp contacts.", write: true },
@@ -158,7 +158,7 @@ export const MCP_SERVERS: McpServerInfo[] = [
     description: "AI auto-reply automation config: feature toggles, prompt config and conditional flows.",
     icon: "Bot",
     accent: "#6366F1",
-    backedBy: "Supabase automation tables",
+    backedBy: "Automation tables",
     tools: [
       { name: "automation_get_settings", description: "Get automation flags + AI reply delay." },
       { name: "automation_update_settings", description: "Toggle AI/conditional, set delay.", write: true },

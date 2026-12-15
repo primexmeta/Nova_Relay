@@ -1,5 +1,5 @@
 import { log } from "../../config";
-import { insertAutoReplyLog, markLeadFollowupSent, upsertLeadFields, getLeadsDueForFollowup } from "../../supabase";
+import { insertAutoReplyLog, markLeadFollowupSent, upsertLeadFields, getLeadsDueForFollowup } from "../../data";
 import { senderForChannel } from "../../channels";
 import type { Channel, ChatSender } from "../../channels/types";
 import { getAutomation } from "../store";

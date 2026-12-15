@@ -2,20 +2,24 @@
  * The whole app in one Node process.
  *
  *   /v1/*, /mcp, /mcp/*, /health  -> the Express API (server/app.ts)
+ *   /files/*, /api/db, /api/realtime -> files and the dashboard's database access (server/routes/src/dbRoutes.ts)
  *   everything else               -> Next.js (the dashboard, /api routes, static files)
  *
- * After the server is listening it starts the background services: the Supabase check, the WhatsApp session, the
+ * After the server is listening it starts the background services: the database check, the WhatsApp session, the
  * campaign scheduler and the automation ticker (server/server.ts).
  */
 import { createServer } from "node:http";
 import { parse } from "node:url";
 import dotenv from "dotenv";
+import { ensureSecrets } from "./lib/secret";
 
 // .env.local wins over .env; neither overrides variables already set in the environment.
 dotenv.config({ path: ".env.local", quiet: true });
 dotenv.config({ path: ".env", quiet: true });
+// APP_SECRET and MCP_API_KEY: from the environment, or generated once into DATA_DIR on first run
+ensureSecrets();
 
-const API_PREFIXES = ["/v1", "/mcp", "/health"];
+const API_PREFIXES = ["/v1", "/mcp", "/health", "/files", "/api/db", "/api/realtime"];
 const isApiPath = (pathname: string) =>
     API_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 

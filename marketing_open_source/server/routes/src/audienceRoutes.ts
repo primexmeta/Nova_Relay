@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { authenticateJWT, log } from "../../config";
-import { getAllAudiences, insertMultipleContacts } from "../../supabase";
+import { getAllAudiences, insertMultipleContacts } from "../../data";
 
 const router = Router();
 

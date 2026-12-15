@@ -1,7 +1,7 @@
 // WhatsApp inbox persistence: wa_conversations + wa_messages (migration 00015).
 // Every write to these tables goes through here; the dashboard only reads.
 
-import { supabaseAdmin as supabase, log } from "../config";
+import { db, log } from "../config";
 import { digitsOf, type Channel } from "../channels/types";
 
 export type Direction = "in" | "out";
@@ -114,7 +114,7 @@ const MSG_COLS = "id, conversation_id, channel, chat_id, direction, type, body, 
 
 /** The conversation for a contact on a channel, created on first contact. */
 const chatExists = async (channel: Channel, chatId: string) => {
-    const { data } = await supabase.from("wa_conversations").select("id").eq("channel", channel).eq("chat_id", chatId).maybeSingle();
+    const { data } = await db.from("wa_conversations").select("id").eq("channel", channel).eq("chat_id", chatId).maybeSingle();
     return !!data;
 };
 
@@ -141,7 +141,7 @@ export const ensureConversation = async (channel: Channel, chatId: string, who: 
     // One person, one chat: WhatsApp may address the same contact by number (@c.us) or by private id (@lid). When we
     // already have a chat for this number under the other id, use it (the private-id one first, as WhatsApp does).
     if (knownPhone) {
-        const { data: same } = await supabase.from("wa_conversations").select(CONV_COLS)
+        const { data: same } = await db.from("wa_conversations").select(CONV_COLS)
             .eq("channel", channel).eq("phone", knownPhone).neq("chat_id", chatId)
             .order("chat_id", { ascending: false }).limit(5);
         const existing = ((same ?? []) as ConversationRow[]).sort((a, b) => Number(b.chat_id.endsWith("@lid")) - Number(a.chat_id.endsWith("@lid")))[0];
@@ -151,11 +151,11 @@ export const ensureConversation = async (channel: Channel, chatId: string, who: 
             if (realName(who.pushName) && realName(who.pushName) !== existing.push_name) patch.push_name = realName(who.pushName)!;
             if (realName(who.customName)) patch.custom_name = realName(who.customName)!;
             if (!Object.keys(patch).length) return existing;
-            const { data: updated } = await supabase.from("wa_conversations").update(patch).eq("id", existing.id).select(CONV_COLS).maybeSingle();
+            const { data: updated } = await db.from("wa_conversations").update(patch).eq("id", existing.id).select(CONV_COLS).maybeSingle();
             return (updated as ConversationRow | null) ?? existing;
         }
     }
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from("wa_conversations")
         .upsert(
             {
@@ -209,7 +209,7 @@ export const insertMessage = async (m: NewMessage, opts: { merge?: boolean } = {
     // merge: the row may already exist from the channel's own echo (e.g. an earlier send);
     // then we only want to attach client_ref / status to it, not overwrite its created_at
     const { created_at, ...rowWithoutCreatedAt } = row;
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from("wa_messages")
         .upsert(opts.merge ? rowWithoutCreatedAt : row, { onConflict: "wa_message_id", ignoreDuplicates: !opts.merge })
         .select(MSG_COLS)
@@ -225,15 +225,15 @@ export const insertMessage = async (m: NewMessage, opts: { merge?: boolean } = {
 /** Delivery/read receipts for our own messages. Never moves a status backwards. */
 export const updateMessageStatus = async (waMessageId: string, status: MessageStatus, error?: string): Promise<void> => {
     const rank: Record<MessageStatus, number> = { received: 0, pending: 1, sent: 2, delivered: 3, read: 4, failed: 5 };
-    const { data } = await supabase.from("wa_messages").select("id, status").eq("wa_message_id", waMessageId).maybeSingle();
+    const { data } = await db.from("wa_messages").select("id, status").eq("wa_message_id", waMessageId).maybeSingle();
     if (!data) return;
     if (rank[(data.status as MessageStatus) ?? "pending"] >= rank[status] && status !== "failed") return;
-    const { error: e } = await supabase.from("wa_messages").update({ status, ...(error ? { error } : {}) }).eq("id", data.id);
+    const { error: e } = await db.from("wa_messages").update({ status, ...(error ? { error } : {}) }).eq("id", data.id);
     if (e) log.error(`[Inbox] updateMessageStatus ${waMessageId}: ${e.message}`);
 };
 
 export const markConversationRead = async (conversationId: string): Promise<ConversationRow | null> => {
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from("wa_conversations")
         .update({ unread_count: 0 })
         .eq("id", conversationId)
@@ -244,13 +244,13 @@ export const markConversationRead = async (conversationId: string): Promise<Conv
 };
 
 export const getConversation = async (id: string): Promise<ConversationRow | null> => {
-    const { data } = await supabase.from("wa_conversations").select(CONV_COLS).eq("id", id).maybeSingle();
+    const { data } = await db.from("wa_conversations").select(CONV_COLS).eq("id", id).maybeSingle();
     return (data as ConversationRow | null) ?? null;
 };
 
 /** Newest incoming message id of a conversation, for "mark as read" on the channel. */
 export const lastIncomingMessageId = async (conversationId: string): Promise<string | null> => {
-    const { data } = await supabase
+    const { data } = await db
         .from("wa_messages")
         .select("wa_message_id")
         .eq("conversation_id", conversationId)
@@ -268,7 +268,7 @@ export type ConversationPatch = Partial<Pick<ConversationRow,
     | "is_group" | "participants_count" | "group_description" | "is_self" | "favorite" | "labels">>;
 
 export const patchConversation = async (id: string, patch: ConversationPatch): Promise<ConversationRow | null> => {
-    const { data, error } = await supabase.from("wa_conversations").update(patch).eq("id", id).select(CONV_COLS).maybeSingle();
+    const { data, error } = await db.from("wa_conversations").update(patch).eq("id", id).select(CONV_COLS).maybeSingle();
     if (error) log.error(`[Inbox] patchConversation ${id}: ${error.message}`);
     return (data as ConversationRow | null) ?? null;
 };
@@ -277,21 +277,20 @@ export const patchConversation = async (id: string, patch: ConversationPatch): P
 
 /** Attach a downloaded file to a stored message (by its WhatsApp id). */
 export const setMessageMedia = async (waMessageId: string, mediaUrl: string, mediaMime: string | null, kind: MessageType, extra: { name?: string | null; size?: number | null } = {}): Promise<void> => {
-    const db = supabase.from("wa_messages");
-    const { error } = await db.update({ media_url: mediaUrl, media_mime: mediaMime, media_name: extra.name ?? null, media_size: extra.size ?? null }).eq("wa_message_id", waMessageId);
+    const { error } = await db.from("wa_messages").update({ media_url: mediaUrl, media_mime: mediaMime, media_name: extra.name ?? null, media_size: extra.size ?? null }).eq("wa_message_id", waMessageId);
     if (error) log.error(`[Inbox] setMessageMedia ${waMessageId}: ${error.message}`);
     // A business message with a picture under its text was stored as text: now that the file is here, show it as one
-    await supabase.from("wa_messages").update({ type: kind }).eq("wa_message_id", waMessageId).in("type", ["text", "other"]);
+    await db.from("wa_messages").update({ type: kind }).eq("wa_message_id", waMessageId).in("type", ["text", "other"]);
 };
 
 
 export const getMessage = async (id: string): Promise<MessageRow | null> => {
-    const { data } = await supabase.from("wa_messages").select(MSG_COLS).eq("id", id).maybeSingle();
+    const { data } = await db.from("wa_messages").select(MSG_COLS).eq("id", id).maybeSingle();
     return (data as MessageRow | null) ?? null;
 };
 
 export const getMessageByWaId = async (waMessageId: string): Promise<MessageRow | null> => {
-    const { data } = await supabase.from("wa_messages").select(MSG_COLS).eq("wa_message_id", waMessageId).maybeSingle();
+    const { data } = await db.from("wa_messages").select(MSG_COLS).eq("wa_message_id", waMessageId).maybeSingle();
     return (data as MessageRow | null) ?? null;
 };
 
@@ -302,14 +301,14 @@ export const setMessageReaction = async (waMessageId: string, who: string, emoji
     const reactions = { ...(row.reactions ?? {}) };
     if (emoji) reactions[who] = emoji;
     else delete reactions[who];
-    const { data, error } = await supabase.from("wa_messages").update({ reactions }).eq("id", row.id).select(MSG_COLS).maybeSingle();
+    const { data, error } = await db.from("wa_messages").update({ reactions }).eq("id", row.id).select(MSG_COLS).maybeSingle();
     if (error) log.error(`[Inbox] setMessageReaction ${waMessageId}: ${error.message}`);
     return (data as MessageRow | null) ?? null;
 };
 
 /** New text of an edited message. */
 export const setMessageEdited = async (waMessageId: string, body: string): Promise<MessageRow | null> => {
-    const { data, error } = await supabase.from("wa_messages").update({ body, edited_at: new Date().toISOString() })
+    const { data, error } = await db.from("wa_messages").update({ body, edited_at: new Date().toISOString() })
         .eq("wa_message_id", waMessageId).select(MSG_COLS).maybeSingle();
     if (error) log.error(`[Inbox] setMessageEdited ${waMessageId}: ${error.message}`);
     const row = (data as MessageRow | null) ?? null;
@@ -319,7 +318,7 @@ export const setMessageEdited = async (waMessageId: string, body: string): Promi
 
 /** Deleted for everyone: the words and file go, the row stays as "This message was deleted". */
 export const setMessageDeleted = async (waMessageId: string): Promise<MessageRow | null> => {
-    const { data, error } = await supabase.from("wa_messages")
+    const { data, error } = await db.from("wa_messages")
         .update({ body: null, media_url: null, media_name: null, media_size: null, reactions: {}, deleted_at: new Date().toISOString() })
         .eq("wa_message_id", waMessageId).select(MSG_COLS).maybeSingle();
     if (error) log.error(`[Inbox] setMessageDeleted ${waMessageId}: ${error.message}`);
@@ -330,7 +329,7 @@ export const setMessageDeleted = async (waMessageId: string): Promise<MessageRow
 
 /** Deleted only here ("delete for me"). */
 export const removeMessage = async (id: string): Promise<void> => {
-    const { error } = await supabase.from("wa_messages").delete().eq("id", id);
+    const { error } = await db.from("wa_messages").delete().eq("id", id);
     if (error) log.error(`[Inbox] removeMessage ${id}: ${error.message}`);
 };
 
@@ -338,19 +337,19 @@ export const removeMessage = async (id: string): Promise<void> => {
 const refreshPreview = async (row: MessageRow) => {
     const text = row.deleted_at ? "This message was deleted" : row.body;
     if (!text) return;
-    await supabase.from("wa_conversations").update({ last_message_text: text })
+    await db.from("wa_conversations").update({ last_message_text: text })
         .eq("id", row.conversation_id).eq("last_message_at", row.created_at);
 };
 
 /** Profile photo of a chat; `source` is WhatsApp's file path, used to spot a new photo. */
 export const setConversationAvatar = async (id: string, patch: { avatar_url?: string | null; avatar_source?: string | null }): Promise<void> => {
-    const { error } = await supabase.from("wa_conversations").update({ ...patch, avatar_checked_at: new Date().toISOString() }).eq("id", id);
+    const { error } = await db.from("wa_conversations").update({ ...patch, avatar_checked_at: new Date().toISOString() }).eq("id", id);
     if (error) log.error(`[Inbox] setConversationAvatar ${id}: ${error.message}`);
 };
 
 /** Chats whose photo was checked longest ago (never-checked first). */
 export const conversationsDueForAvatar = async (olderThan: Date, limit: number): Promise<ConversationRow[]> => {
-    const { data } = await supabase.from("wa_conversations").select(CONV_COLS)
+    const { data } = await db.from("wa_conversations").select(CONV_COLS)
         .or(`avatar_checked_at.is.null,avatar_checked_at.lt.${olderThan.toISOString()}`)
         .order("avatar_checked_at", { ascending: true, nullsFirst: true })
         .limit(limit);
@@ -358,25 +357,25 @@ export const conversationsDueForAvatar = async (olderThan: Date, limit: number):
 };
 
 export const setMessageStarred = async (id: string, starred: boolean): Promise<MessageRow | null> => {
-    const { data, error } = await supabase.from("wa_messages").update({ starred }).eq("id", id).select(MSG_COLS).maybeSingle();
+    const { data, error } = await db.from("wa_messages").update({ starred }).eq("id", id).select(MSG_COLS).maybeSingle();
     if (error) log.error(`[Inbox] setMessageStarred ${id}: ${error.message}`);
     return (data as MessageRow | null) ?? null;
 };
 
 /** Empties a chat here (Clear chat); the conversation stays. */
 export const clearConversationMessages = async (conversationId: string): Promise<void> => {
-    const { error } = await supabase.from("wa_messages").delete().eq("conversation_id", conversationId);
+    const { error } = await db.from("wa_messages").delete().eq("conversation_id", conversationId);
     if (error) log.error(`[Inbox] clearConversationMessages ${conversationId}: ${error.message}`);
-    await supabase.from("wa_conversations").update({ last_message_text: null, unread_count: 0 }).eq("id", conversationId);
+    await db.from("wa_conversations").update({ last_message_text: null, unread_count: 0 }).eq("id", conversationId);
 };
 
 /** Removes a chat and its messages here (Delete chat). */
 export const deleteConversation = async (conversationId: string): Promise<void> => {
-    const { error } = await supabase.from("wa_conversations").delete().eq("id", conversationId);
+    const { error } = await db.from("wa_conversations").delete().eq("id", conversationId);
     if (error) log.error(`[Inbox] deleteConversation ${conversationId}: ${error.message}`);
 };
 
 export const conversationByChatId = async (chatId: string): Promise<ConversationRow | null> => {
-    const { data } = await supabase.from("wa_conversations").select(CONV_COLS).eq("chat_id", chatId).maybeSingle();
+    const { data } = await db.from("wa_conversations").select(CONV_COLS).eq("chat_id", chatId).maybeSingle();
     return (data as ConversationRow | null) ?? null;
 };

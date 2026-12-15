@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { insertMcpToolLog } from "../../supabase";
+import { insertMcpToolLog } from "../../data";
 
 const argKeysOf = (args: unknown): string[] =>
     args && typeof args === "object" ? Object.keys(args as Record<string, unknown>) : [];

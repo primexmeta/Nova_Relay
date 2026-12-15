@@ -1,5 +1,5 @@
 import { log } from "../../config";
-import { getWeeklyDigestStats, insertAutoReplyLog } from "../../supabase";
+import { getWeeklyDigestStats, insertAutoReplyLog } from "../../data";
 import { senderForChannel } from "../../channels";
 import type { Channel } from "../../channels/types";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";

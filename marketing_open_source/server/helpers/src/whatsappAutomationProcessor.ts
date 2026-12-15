@@ -12,8 +12,8 @@ import {
     markWAMessageAutoReplied,
     type ConditionalFlow,
     type ConditionalFlowStep,
-} from "../../supabase";
-import { supabaseAdmin as supabase } from "../../config";
+} from "../../data";
+import { db } from "../../config";
 import { syncAndGetChatHistory } from "./chatHistory";
 import { fetchConversationSummary, refreshConversationSummary } from "./conversationSummary";
 import { webSender, type ChatSender } from "../../channels";
@@ -286,7 +286,7 @@ export const processWhatsAppAutomation = async (
         // ── Dedup guard ───────────────────────────────────────────────────────
         if (inboxMessageId) {
             try {
-                const { data } = await supabase
+                const { data } = await db
                     .from("whatsapp_inbox_messages")
                     .select("auto_replied_at")
                     .eq("id", inboxMessageId)

@@ -1,10 +1,9 @@
 "use client"
 
-import { ChevronRight, Settings, User, LogOut, Menu, Sun, Moon, Monitor } from "lucide-react"
+import { ChevronRight, Settings, User, LogOut, Menu } from "lucide-react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { useState, useRef, useEffect } from "react"
-import { useTheme } from "next-themes"
 import { useSidebar } from "./sidebar-provider"
 import { logout } from "@/lib/auth.actions"
 
@@ -46,7 +45,6 @@ export function TopNavbar({ user }: { user?: any }) {
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const { toggle: toggleSidebar } = useSidebar()
-  const { theme, setTheme } = useTheme()
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -156,29 +154,6 @@ export function TopNavbar({ user }: { user?: any }) {
                   <Settings className="h-4 w-4 text-muted-foreground" />
                   Company Settings
                 </Link>
-              </div>
-              <div className="border-t border-border py-1">
-                <p className="px-4 pt-2 pb-1 text-[11px] font-medium text-muted-foreground uppercase tracking-wide">Appearance</p>
-                <div className="px-4 pb-2 flex items-center gap-1.5">
-                    {([
-                        { value: "light", label: "Light", Icon: Sun },
-                        { value: "dark", label: "Dark", Icon: Moon },
-                        { value: "system", label: "System", Icon: Monitor },
-                    ] as const).map(({ value, label, Icon }) => (
-                        <button
-                            key={value}
-                            type="button"
-                            onClick={() => setTheme(value)}
-                            aria-label={label}
-                            title={label}
-                            className={`flex-1 h-8 rounded-md flex items-center justify-center gap-1.5 text-xs transition-colors ${
-                                theme === value ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                            }`}
-                        >
-                            <Icon className="h-3.5 w-3.5" />
-                        </button>
-                    ))}
-                </div>
               </div>
               <div className="border-t border-border py-1">
                 <button

@@ -1,12 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// Placeholder values so modules that read server/config/src/env.ts at import time can load. Tests never reach Supabase.
+// Placeholder values so modules that read server/config/src/env.ts at import time can load.
 const testEnv = {
-  NEXT_PUBLIC_SUPABASE_URL: "https://test.supabase.co",
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
-  SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
   APP_SECRET: "test-app-secret",
+  MCP_API_KEY: "test-mcp-key",
 };
 
 export default defineConfig({

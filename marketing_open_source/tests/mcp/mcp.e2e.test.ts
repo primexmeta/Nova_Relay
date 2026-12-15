@@ -20,9 +20,6 @@ import { makeFakeClient } from "./fakeClient";
 // any backend module (mountMcpServers → auth → jwt → env). Real values from .env
 // are kept if already present; otherwise these dummies let the module load.
 const ENV_DEFAULTS: Record<string, string> = {
-    NEXT_PUBLIC_SUPABASE_URL: "https://test.supabase.co",
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
-    SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key",
     APP_SECRET: "test-app-secret",
 };
 for (const [k, v] of Object.entries(ENV_DEFAULTS)) {

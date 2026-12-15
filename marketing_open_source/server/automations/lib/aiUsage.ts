@@ -1,4 +1,4 @@
-import { insertAiInteractionLog } from "../../supabase";
+import { insertAiInteractionLog } from "../../data";
 
 // USD per million tokens, Anthropic first-party rates. One place to edit when a price changes.
 // Unknown models cost null (not 0) so a missing rate is visible instead of looking free.

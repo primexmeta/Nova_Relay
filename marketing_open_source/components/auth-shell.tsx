@@ -1,11 +1,9 @@
 import Image from "next/image"
-import { ModeToggle } from "@/components/mode-toggle"
 
 /** The frame the sign-in page uses: logo, a Light/Dark/System switch, and one centred card. */
 export function AuthShell({ tagline, title, subtitle, children, footer }: { tagline: string; title: string; subtitle?: string; children: React.ReactNode; footer?: React.ReactNode }) {
     return (
         <div className="min-h-screen flex items-center justify-center bg-secondary p-4">
-            <ModeToggle className="fixed top-4 right-4" />
             <div className="w-full max-w-md">
                 <div className="flex flex-col items-center mb-8">
                     <div className="flex items-center gap-3 mb-4">

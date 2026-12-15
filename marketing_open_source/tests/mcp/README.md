@@ -35,7 +35,7 @@ npx vitest run tests/mcp
 
 ## Notes
 
-- Required env vars (Supabase, APP_SECRET, etc., read by `server/config/src/env.ts`) are
+- Required env vars (APP_SECRET, etc., read by `server/config/src/env.ts`) are
   defaulted to dummy values at the top of the test before the backend module is
   dynamically imported, so the suite is self-contained. Real values from `.env`
   are kept if present.

@@ -1,5 +1,5 @@
 import { log } from "../../config";
-import { upsertConversationTag } from "../../supabase";
+import { upsertConversationTag } from "../../data";
 import type { Channel, ChatSender } from "../../channels/types";
 import { getAutomation } from "../store";
 import { isExcludedNumber } from "../prompt-based/decide";

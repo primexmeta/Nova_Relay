@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import type { SupabaseClient } from "@supabase/supabase-js"
+import type { DbClient } from "@/lib/db/remote"
 import { toast } from "sonner"
 import { ArrowLeft, BadgeCheck, Briefcase, Copy, Globe, Loader2, Mail, MapPin, MessageSquare, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -17,7 +17,7 @@ import { ContactInfo } from "./contact-info"
  * With a chat already open with them it is that chat's Contact info; otherwise their details come live from
  * WhatsApp, and "Message" starts the private chat.
  */
-export function PersonInfo({ supabase, id }: { supabase: SupabaseClient; id: string }) {
+export function PersonInfo({ db, id }: { db: DbClient; id: string }) {
     const openPerson = useInbox((s) => s.openPerson)
     const upsertConversation = useInbox((s) => s.upsertConversation)
     const [convId, setConvId] = useState<string | null>(null)
@@ -33,7 +33,7 @@ export function PersonInfo({ supabase, id }: { supabase: SupabaseClient; id: str
             if (r.conversation_id) {
                 // their chat may not be in the loaded list yet
                 if (!useInbox.getState().conversations[r.conversation_id]) {
-                    const { data } = await supabase.from("wa_conversations").select(CONVERSATION_COLS).eq("id", r.conversation_id).maybeSingle()
+                    const { data } = await db.from("wa_conversations").select(CONVERSATION_COLS).eq("id", r.conversation_id).maybeSingle()
                     if (gone) return
                     if (data) upsertConversation(data as Conversation)
                 }
@@ -41,10 +41,10 @@ export function PersonInfo({ supabase, id }: { supabase: SupabaseClient; id: str
             } else if (r.person) setPerson(r.person)
         })
         return () => { gone = true }
-    }, [id, supabase, upsertConversation])
+    }, [id, db, upsertConversation])
 
     const back = () => openPerson(null)
-    if (conversation) return <ContactInfo supabase={supabase} conversation={conversation} onBack={back} />
+    if (conversation) return <ContactInfo db={db} conversation={conversation} onBack={back} />
     return (
         <aside className="flex h-full flex-col bg-muted/30">
             <header className="flex items-center gap-3 border-b border-border/60 bg-card px-3 py-3">

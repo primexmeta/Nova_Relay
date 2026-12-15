@@ -1,7 +1,7 @@
 "use server";
 
 import { requireOwner } from "@/lib/require-user"
-import { createClient } from "@/utils/supabase/server";
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 
 export interface WebhookContact {
@@ -16,8 +16,8 @@ export interface WebhookContact {
 export async function getAllWebhookContacts(): Promise<WebhookContact[]> {
     await requireOwner()
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
+    const db = getDb();
+    const { data, error } = await db
       .from("webhook_contact")
       .select("*")
       .order("created_at", { ascending: false });
@@ -40,10 +40,10 @@ export async function addWebhookContact(payload: {
 }): Promise<{ success?: string; error?: string }> {
     await requireOwner()
   try {
-    const supabase = await createClient();
+    const db = getDb();
 
     // Check for duplicate contact number
-    const { data: existing } = await supabase
+    const { data: existing } = await db
       .from("webhook_contact")
       .select("id")
       .eq("contact_number", payload.contact_number)
@@ -53,7 +53,7 @@ export async function addWebhookContact(payload: {
       return { error: "A contact with this number already exists." };
     }
 
-    const { error } = await supabase.from("webhook_contact").insert({
+    const { error } = await db.from("webhook_contact").insert({
       username: payload.username.trim(),
       contact_number: payload.contact_number.trim(),
     });
@@ -80,10 +80,10 @@ export async function updateWebhookContact(
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
   try {
-    const supabase = await createClient();
+    const db = getDb();
 
     // Check for duplicate contact number (exclude current record)
-    const { data: existing } = await supabase
+    const { data: existing } = await db
       .from("webhook_contact")
       .select("id")
       .eq("contact_number", payload.contact_number)
@@ -94,7 +94,7 @@ export async function updateWebhookContact(
       return { error: "A contact with this number already exists." };
     }
 
-    const { error } = await supabase
+    const { error } = await db
       .from("webhook_contact")
       .update({
         username: payload.username.trim(),
@@ -123,8 +123,8 @@ export async function deleteWebhookContact(
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
   try {
-    const supabase = await createClient();
-    const { error } = await supabase
+    const db = getDb();
+    const { error } = await db
       .from("webhook_contact")
       .delete()
       .eq("id", id);
@@ -148,8 +148,8 @@ export async function toggleWebhookContactStatus(
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
   try {
-    const supabase = await createClient();
-    const { error } = await supabase
+    const db = getDb();
+    const { error } = await db
       .from("webhook_contact")
       .update({ is_active })
       .eq("id", id);
@@ -176,8 +176,8 @@ export async function getActiveWebhookContactByPhone(
 ): Promise<WebhookContact | null> {
     await requireOwner()
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
+    const db = getDb();
+    const { data, error } = await db
       .from("webhook_contact")
       .select("*")
       .eq("contact_number", contact_number)

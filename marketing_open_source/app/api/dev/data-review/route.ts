@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { promises as fs } from "node:fs"
 import path from "node:path"
-import { Client } from "pg"
+import { getDb } from "@/lib/db"
+import { tableByName } from "@/lib/db/schema"
 import { requireOwner } from "@/lib/require-user"
 import { findReviewPage, isDataReviewEnabled } from "@/lib/data-review/pages"
 import { signWorkerToken } from "@/lib/worker-token"
@@ -29,51 +30,34 @@ async function readSelections(): Promise<Record<string, unknown>> {
   }
 }
 
-const ident = (s: string) => `"${s.replace(/"/g, '""')}"`
-
 export async function GET(request: NextRequest) {
   const user = await guard()
   if (user instanceof NextResponse) return user
   const pagePath = request.nextUrl.searchParams.get("path") ?? "/"
   const page = findReviewPage(pagePath)
   if (!page) return NextResponse.json({ page: null })
-  if (!process.env.DATABASE_URL) return NextResponse.json({ error: "Set DATABASE_URL in .env.local" }, { status: 500 })
-
-  const db = new Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 5000 })
-  try {
-    await db.connect()
-  } catch (e) {
-    return NextResponse.json(
-      { page, error: `Cannot reach the database at DATABASE_URL (${e instanceof Error ? e.message : String(e)}). Is the local Supabase running?` },
-      { status: 503 },
-    )
-  }
   try {
     const tables = []
     for (const table of page.tables) {
-      const meta = await db.query(
-        `select obj_description(c.oid) as comment, c.relkind from pg_class c join pg_namespace n on n.oid = c.relnamespace
-         where n.nspname = 'public' and c.relname = $1`,
-        [table],
-      )
-      if (!meta.rowCount) {
+      const def = tableByName.get(table)
+      if (!def) {
         tables.push({ table, missing: true, columns: [], rows: [], count: 0 })
         continue
       }
-      const cols = await db.query(
-        `select a.attname as name, format_type(a.atttypid, a.atttypmod) as type, not a.attnotnull as nullable,
-                col_description(a.attrelid, a.attnum) as comment
-         from pg_attribute a where a.attrelid = ('public.' || quote_ident($1))::regclass and a.attnum > 0 and not a.attisdropped
-         order by a.attnum`,
-        [table],
-      )
-      const names: string[] = cols.rows.map((c) => c.name)
-      const order = ["updated_at", "created_at", "sent_at", "last_message_at"].find((c) => names.includes(c))
-      const count = await db.query(`select count(*)::int as n from public.${ident(table)}`)
-      const rows = await db.query(
-        `select * from public.${ident(table)} ${order ? `order by ${ident(order)} desc nulls last` : ""} limit 3`,
-      )
-      tables.push({ table, comment: meta.rows[0].comment, columns: cols.rows, rows: rows.rows, count: count.rows[0].n })
+      const columns = Object.entries(def.columns).map(([name, c]) => ({
+        name,
+        type: c.type,
+        nullable: !c.notNull && !c.pk,
+        comment: c.oneOf ? `one of: ${c.oneOf.join(", ")}` : c.references ? `→ ${c.references.table}.${c.references.column}` : null,
+      }))
+      const order = ["updated_at", "created_at", "sent_at", "last_message_at"].find((c) => c in def.columns)
+      const counted = await getDb().from(table).select("*", { count: "exact", head: true })
+      let q = getDb().from(table).select("*").limit(3)
+      if (order) q = q.order(order, { ascending: false, nullsFirst: false })
+      const rows = await q
+      if (counted.error || rows.error) throw new Error((counted.error ?? rows.error)!.message)
+      const safe = table === "app_owner" ? (rows.data ?? []).map((r: Record<string, unknown>) => ({ ...r, password_hash: "(hidden)" })) : rows.data ?? []
+      tables.push({ table, comment: def.comment, columns, rows: safe, count: counted.count ?? 0 })
     }
 
     const live: Record<string, unknown> = {}
@@ -94,8 +78,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ page, tables, live, selection: selections[page.route] ?? null })
   } catch (e) {
     return NextResponse.json({ page, error: `Database query failed: ${e instanceof Error ? e.message : String(e)}` }, { status: 500 })
-  } finally {
-    await db.end().catch(() => undefined)
   }
 }
 

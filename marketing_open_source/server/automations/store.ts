@@ -1,4 +1,4 @@
-import { supabaseAdmin as supabase, log } from "../config";
+import { db, log } from "../config";
 import { isChannel, type Channel } from "../channels/types";
 
 export interface AutomationRow {
@@ -10,7 +10,7 @@ export interface AutomationRow {
 }
 
 export const getAutomation = async (key: string): Promise<AutomationRow | null> => {
-    const { data, error } = await supabase.from("automations").select("key, enabled, channel, config").eq("key", key).maybeSingle();
+    const { data, error } = await db.from("automations").select("key, enabled, channel, config").eq("key", key).maybeSingle();
     if (error) {
         log.error(`[Automations] Failed to load ${key}: ${error.message}`);
         return null;
@@ -21,7 +21,7 @@ export const getAutomation = async (key: string): Promise<AutomationRow | null> 
 };
 
 export const getAutomationState = async <T>(key: string, stateKey: string): Promise<T | null> => {
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from("automation_state")
         .select("data")
         .eq("automation_key", key)
@@ -35,7 +35,7 @@ export const getAutomationState = async <T>(key: string, stateKey: string): Prom
 };
 
 export const setAutomationState = async (key: string, stateKey: string, value: unknown): Promise<void> => {
-    const { error } = await supabase
+    const { error } = await db
         .from("automation_state")
         .upsert({ automation_key: key, state_key: stateKey, data: value, updated_at: new Date().toISOString() });
     if (error) log.error(`[Automations] setState ${key}/${stateKey}: ${error.message}`);
@@ -45,7 +45,7 @@ const likePrefix = (prefix: string) => `${prefix.replace(/[\\%_]/g, "\\$&")}%`;
 
 /** Every state row whose key starts with `prefix` (e.g. all counts of one group). */
 export const listAutomationState = async <T>(key: string, prefix: string): Promise<Array<{ state_key: string; data: T }>> => {
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from("automation_state")
         .select("state_key, data")
         .eq("automation_key", key)
@@ -59,7 +59,7 @@ export const listAutomationState = async <T>(key: string, prefix: string): Promi
 };
 
 export const deleteAutomationState = async (key: string, prefix: string): Promise<void> => {
-    const { error } = await supabase
+    const { error } = await db
         .from("automation_state")
         .delete()
         .eq("automation_key", key)

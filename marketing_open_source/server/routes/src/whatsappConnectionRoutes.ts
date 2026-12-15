@@ -9,7 +9,7 @@ import {
     getCurrentQR,
     log,
 } from "../../config";
-import { getConnection, updateConnection } from "../../supabase";
+import { getConnection, updateConnection } from "../../data";
 
 // The WhatsApp number this server runs. The session itself lives in config/src/whatsapp.ts; these routes let
 // the dashboard start it, stop it and read how it is doing.

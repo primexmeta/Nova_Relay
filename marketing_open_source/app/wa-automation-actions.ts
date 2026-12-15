@@ -5,8 +5,8 @@
 //  - anything that runs automation logic (status, preview) is a call to the worker API
 // No automation logic lives here.
 
-import { createClient, SupabaseClient } from "@supabase/supabase-js"
-import { supabaseAdmin } from "@/lib/supabase/admin"
+import type { Db } from "@/lib/db"
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache"
 import { requireOwner } from "@/lib/require-user"
 import { getAuthToken, internalApiUrl } from "@/lib/whatsapp-auth"
@@ -65,8 +65,7 @@ import { withAutoTranslationDefaults, type AutoTranslationConfig } from "@/lib/a
 import { withReEngagementDefaults, type ReEngagementConfig } from "@/lib/automations/re-engagement"
 import { withWeeklyDigestDefaults, type WeeklyDigestConfig } from "@/lib/automations/weekly-digest"
 
-// Service-role client: see lib/supabase/admin.ts
-const adminClient = (): SupabaseClient => supabaseAdmin()
+const adminClient = (): Db => getDb()
 
 // The /v1 API runs in this same process: call it over loopback.
 const workerUrl = internalApiUrl
@@ -99,10 +98,10 @@ const channelOf = (_v: unknown): AutomationChannel => "web"
 
 export async function getAutomationSummaries(): Promise<AutomationSummary[]> {
     await requireOwner()
-    const supabase = adminClient()
+    const db = adminClient()
     const [{ data: rows }, { data: settings }] = await Promise.all([
-        supabase.from("automations").select("key, enabled, channel, updated_at"),
-        supabase.from("automation_settings").select("conditional_enabled, updated_at").eq("platform", "whatsapp").maybeSingle(),
+        db.from("automations").select("key, enabled, channel, updated_at"),
+        db.from("automation_settings").select("conditional_enabled, updated_at").eq("platform", "whatsapp").maybeSingle(),
     ])
     const list = ((rows ?? []) as Array<{ key: string; enabled: boolean; channel: unknown; updated_at: string | null }>)
         .filter(r => !!getCatalogItem(r.key))
@@ -120,12 +119,12 @@ export async function setAutomationEnabled(key: string, enabled: boolean, channe
     if (!item) return { error: "Unknown automation" }
     if (item.status !== "ready") return { error: `${item.title} is coming soon` }
 
-    const supabase = adminClient()
+    const db = adminClient()
     const patch: Record<string, unknown> = channel ? { channel } : {}
     const { error } = key === "conditions_based"
-        ? await supabase.from("automation_settings").update({ conditional_enabled: enabled, updated_at: new Date().toISOString() }).eq("platform", "whatsapp")
-        : await supabase.from("automations").update({ enabled, ...patch }).eq("key", key)
-    if (!error && key === "conditions_based" && channel) await supabase.from("automations").update({ channel }).eq("key", key)
+        ? await db.from("automation_settings").update({ conditional_enabled: enabled, updated_at: new Date().toISOString() }).eq("platform", "whatsapp")
+        : await db.from("automations").update({ enabled, ...patch }).eq("key", key)
+    if (!error && key === "conditions_based" && channel) await db.from("automations").update({ channel }).eq("key", key)
 
     if (error) return { error: error.message }
     revalidatePath(PAGE)
@@ -136,10 +135,10 @@ export async function setAutomationEnabled(key: string, enabled: boolean, channe
 /** Conditional flows predate the cards -- enabled lives in automation_settings, not automations.enabled. */
 export async function getConditionsBasedState(): Promise<{ enabled: boolean; channel: AutomationChannel }> {
     await requireOwner()
-    const supabase = adminClient()
+    const db = adminClient()
     const [{ data: row }, { data: settings }] = await Promise.all([
-        supabase.from("automations").select("channel").eq("key", "conditions_based").maybeSingle(),
-        supabase.from("automation_settings").select("conditional_enabled").eq("platform", "whatsapp").maybeSingle(),
+        db.from("automations").select("channel").eq("key", "conditions_based").maybeSingle(),
+        db.from("automation_settings").select("conditional_enabled").eq("platform", "whatsapp").maybeSingle(),
     ])
     return { enabled: !!settings?.conditional_enabled, channel: channelOf(row?.channel) }
 }

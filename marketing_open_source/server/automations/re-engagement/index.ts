@@ -1,5 +1,5 @@
 import { log } from "../../config";
-import { getDormantContacts, insertAutoReplyLog } from "../../supabase";
+import { getDormantContacts, insertAutoReplyLog } from "../../data";
 import { senderForChannel } from "../../channels";
 import type { Channel } from "../../channels/types";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";

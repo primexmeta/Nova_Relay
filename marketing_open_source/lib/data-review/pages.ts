@@ -42,8 +42,8 @@ export const REVIEW_PAGES: ReviewPage[] = [
   { route: "/logs/whatsapp", title: "WhatsApp logs", tables: ["whatsapp_sending_log", "whatsapp_inbox_messages"] },
   { route: "/logs/ai", title: "AI logs", tables: ["ai_interaction_log"] },
   { route: "/mcp", title: "MCP", tables: ["mcp_tool_log"] },
-  { route: "/profile", title: "Profile", tables: ["users_profile"] },
-  { route: "/system-settings", title: "System settings", tables: ["system_settings", "app_config", "settings"] },
+  { route: "/profile", title: "Profile", tables: ["app_owner"] },
+  { route: "/system-settings", title: "System settings", tables: ["system_settings", "settings"] },
 ]
 
 function matches(route: string, path: string): boolean {

@@ -7,7 +7,7 @@ import { log } from "./logger";
 import { resolveChromePath } from "./chrome";
 import { processWhatsAppAutomation, processWhatsAppPollVote, processWhatsAppGroupMessage, processWhatsAppGroupMembership, processWhatsAppReaction } from "../../helpers";
 import { downloadWithTimeout, ensureConversation, isSystemMessage, recordWebAck, recordWebMessage, refreshContact, setMessageDeleted, setMessageEdited, setMessageReaction, conversationByChatId, patchConversation as patchInboxConversation } from "../../inbox";
-import { insertInboxMessage, updateSendingLogByMessageId, getConnection, updateConnection } from "../../supabase";
+import { insertInboxMessage, updateSendingLogByMessageId, getConnection, updateConnection } from "../../data";
 
 /**
  * Force reload the WhatsApp Web page to recover from detached frame errors
@@ -213,6 +213,7 @@ export const initializeWhatsAppClient = (): Client => {
     // Client ready event
     client.on("ready", async () => {
         log.success("WhatsApp client is ready!");
+        clearReadyWatchdog(true);
         watchPage(client);
         startHealthCheck();
 
@@ -266,6 +267,7 @@ export const initializeWhatsAppClient = (): Client => {
         log.success("WhatsApp authenticated successfully!");
         broadcastStatus("authenticated", "WhatsApp authenticated successfully");
         void recordStatus("authenticated");
+        armReadyWatchdog(client);
     });
 
     // Authentication failure
@@ -304,6 +306,7 @@ export const initializeWhatsAppClient = (): Client => {
     client.on("loading_screen", (percent: string, message: string) => {
         log.info(`Loading WhatsApp: ${percent}% - ${message}`);
         if (session.isReady) return;
+        extendReadyWatchdog(client);
         const firstSignal = !session.linking;
         session.linking = true;
         session.currentQR = null;
@@ -651,6 +654,44 @@ export const isBrokenPageError = (error: unknown): boolean => {
 let recovering: Promise<void> | null = null;
 
 /**
+ * Logged in but never ready: WhatsApp Web can hang after "authenticated" (seen after an abrupt restart). If the client
+ * is not ready READY_TIMEOUT after logging in (the timer restarts while the loading screen still reports progress),
+ * restart the session with the saved login. After MAX_STUCK such restarts in a row, stop and show an error instead.
+ */
+const READY_TIMEOUT = 4 * 60_000;
+const MAX_STUCK = 3;
+let readyTimer: NodeJS.Timeout | null = null;
+let readyClient: Client | null = null;
+let stuckRestarts = 0;
+const clearReadyWatchdog = (ready = false) => {
+    if (readyTimer) clearTimeout(readyTimer);
+    readyTimer = null;
+    readyClient = null;
+    if (ready) stuckRestarts = 0;
+};
+const armReadyWatchdog = (client: Client) => {
+    clearReadyWatchdog();
+    readyClient = client;
+    readyTimer = setTimeout(() => {
+        readyTimer = null;
+        if (session.client !== client || session.isReady || recovering) return;
+        stuckRestarts++;
+        if (stuckRestarts > MAX_STUCK) {
+            log.error(`WhatsApp logged in but did not finish loading after ${MAX_STUCK} restarts; giving up`);
+            broadcastStatus("error", "WhatsApp did not finish loading. Disconnect and connect again.");
+            void recordStatus("error", "WhatsApp logged in but did not finish loading");
+            return;
+        }
+        void recoverWhatsAppSession(`not ready ${READY_TIMEOUT / 60_000} minutes after logging in (try ${stuckRestarts} of ${MAX_STUCK})`);
+    }, READY_TIMEOUT);
+    readyTimer.unref?.();
+};
+/** Loading progress after login means it is still working: give it the full time again. */
+const extendReadyWatchdog = (client: Client) => {
+    if (readyTimer && readyClient === client) armReadyWatchdog(client);
+};
+
+/**
  * The WhatsApp Web page broke (a network drop or WhatsApp reloading itself can do this) but the client still
  * looks connected. Restart the browser and keep the saved login, so it comes back on its own without a QR code.
  * Calls while a recovery is running share it.
@@ -658,6 +699,7 @@ let recovering: Promise<void> | null = null;
 export const recoverWhatsAppSession = (reason: string): Promise<void> => {
     if (recovering) return recovering;
     if (!session.client || session.starting) return Promise.resolve();
+    clearReadyWatchdog();
     log.warning(`WhatsApp page broke (${reason}); restarting the session with the saved login...`);
     session.isReady = false;
     broadcastStatus("restarting", "Reconnecting WhatsApp...");

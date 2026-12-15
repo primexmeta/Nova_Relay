@@ -356,7 +356,7 @@ function DetailTile({
       </span>
       <div className="min-w-0">
         <dt className="text-xs text-muted-foreground">{label}</dt>
-        <dd className={cn('truncate text-sm font-medium', mono && 'tabular-nums', !value && 'font-normal text-muted-foreground')} title={title}>
+        <dd suppressHydrationWarning className={cn('truncate text-sm font-medium', mono && 'tabular-nums', !value && 'font-normal text-muted-foreground')} title={title}>
           {value || empty || '—'}
         </dd>
       </div>

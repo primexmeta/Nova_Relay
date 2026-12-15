@@ -3,7 +3,7 @@
  * stdio ↔ HTTP MCP bridge.
  * ------------------------
  * Lets any stdio-based MCP client (Claude Code, Cursor, Claude Desktop) plug
- * into this backend's MCP suite the same way the Supabase MCP is added — via a
+ * into this backend's MCP suite the same way any stdio MCP server is added — via a
  * `command`/`args` entry — without the client needing native HTTP-MCP support.
  *
  * It connects to the running backend's HTTP MCP endpoint (`/mcp/<server>`) and

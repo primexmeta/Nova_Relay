@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { recordAiUsage } from "../../automations/lib/aiUsage";
 import { env, log } from "../../config";
-import { getConversationSummary, upsertConversationSummary } from "../../supabase";
+import { getConversationSummary, upsertConversationSummary } from "../../data";
 import type { ChatHistoryMessage } from "./chatHistory";
 
 const SUMMARY_MODEL = env.anthropicModel;

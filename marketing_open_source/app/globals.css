@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* light only: nothing sets the .dark class, so dark: utilities never apply (without this line they would follow the OS) */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -45,7 +46,7 @@
 
 /*
  * Marketing AI design system: white and WhatsApp green.
- *   Primary #128C7E (dark mode #25D366), accent green #25D366, text #111B21, muted #6B7280.
+ *   Primary #128C7E, accent green #25D366, text #111B21, muted #6B7280.
  */
 
 :root {
@@ -97,51 +98,6 @@
   --sidebar-ring: #128C7E;
 }
 
-/* Dark - WhatsApp's own dark palette */
-.dark {
-  --background: #0B141A;
-  --foreground: #E9EDEF;
-
-  --card: #111B21;
-  --card-foreground: #E9EDEF;
-
-  --popover: #111B21;
-  --popover-foreground: #E9EDEF;
-
-  /* bright green with dark text (white on this green would fail contrast) */
-  --primary: #25D366;
-  --primary-foreground: #0B141A;
-
-  --secondary: #202C33;
-  --secondary-foreground: #E9EDEF;
-
-  --muted: #202C33;
-  --muted-foreground: #8696A0;
-
-  --accent: #123A33;
-  --accent-foreground: #25D366;
-
-  --destructive: #F15C6D;
-
-  --border: #222E35;
-  --input: #2A3942;
-  --ring: #25D366;
-
-  --chart-1: #25D366;
-  --chart-2: #25D366;
-  --chart-3: #53BDEB;
-  --chart-4: #F59E0B;
-  --chart-5: #8696A0;
-
-  --sidebar: #111B21;
-  --sidebar-foreground: #E9EDEF;
-  --sidebar-primary: #25D366;
-  --sidebar-primary-foreground: #0B141A;
-  --sidebar-accent: #123A33;
-  --sidebar-accent-foreground: #25D366;
-  --sidebar-border: #222E35;
-  --sidebar-ring: #25D366;
-}
 
 @layer base {
   * {
@@ -183,13 +139,7 @@
   background: #D1D5DB;
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: #202C33;
-}
 
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #6B7280;
-}
 
 /* Brand gradient */
 .brand-gradient {
@@ -220,10 +170,6 @@
   border: 1px solid rgba(235, 235, 237, 0.8);
 }
 
-.dark .glass-card {
-  background: rgba(13, 11, 46, 0.8);
-  border: 1px solid rgba(35, 36, 85, 0.8);
-}
 
 /* =============================================
    Modern Sidebar Styles
@@ -239,14 +185,6 @@
   --sidebar-active-bg: #F4F7FA;
 }
 
-.dark {
-  --fg: #F8F9FC;
-  --muted-fg: #9CA3AF;
-  --muted-fg-light: #8B93A6;
-  --sidebar-border-color: #202C33;
-  --sidebar-hover-bg: rgba(255, 255, 255, 0.04);
-  --sidebar-active-bg: rgba(255, 255, 255, 0.08);
-}
 
 /* Root container */
 .sidebar-root {
@@ -285,9 +223,6 @@
   background: #eaf5ff;
 }
 
-.dark .sidebar-compact-logo {
-  background: rgba(27, 164, 229, 0.15);
-}
 
 /* Scrollable Nav */
 .sidebar-nav-scroll {
@@ -592,10 +527,6 @@
   color: #EF4444;
 }
 
-.dark .sidebar-logout-btn:hover {
-  background: rgba(239, 68, 68, 0.15);
-  color: #F87171;
-}
 
 /* Hide scrollbar in sidebar but keep it scrollable */
 .sidebar-nav-scroll::-webkit-scrollbar {
@@ -611,9 +542,6 @@
   background: #E5E7EB;
 }
 
-.dark .sidebar-nav-scroll:hover::-webkit-scrollbar-thumb {
-  background: #374151;
-}
 
 /* Compact sidebar mode for inboxx route */
 .sidebar-root-compact .sidebar-logo-area {
@@ -657,17 +585,11 @@
 }
 
 
-/* WhatsApp chat wallpaper: the familiar beige with a faint doodle-like dot pattern; deep slate in dark mode */
+/* WhatsApp chat wallpaper: the familiar beige with a faint doodle-like dot pattern */
 .wa-chat-bg {
   background-color: #efeae2;
   background-image: radial-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px);
   background-size: 18px 18px;
 }
-.dark .wa-chat-bg {
-  background-color: #0b141a;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-}
-/* a chosen chat theme (inline --chat-bg / --chat-bg-dark) */
-.dark .wa-chat-bg[style*="--chat-bg"] {
-  background-color: var(--chat-bg-dark) !important;
-}
+
+

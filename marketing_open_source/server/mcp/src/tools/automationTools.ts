@@ -8,7 +8,7 @@ import {
     getConditionalFlows,
     upsertConditionalFlow,
     deleteConditionalFlow,
-} from "../../../supabase";
+} from "../../../data";
 import { run } from "../helpers";
 
 const platform = z.enum(["whatsapp"]);

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useSyncExternalStore } from "react"
-import { createClient } from "@/utils/supabase/client"
+import { createDbClient } from "@/lib/db/remote";
 import type { Conversation } from "@/lib/inbox/types"
 import { useInbox } from "./store"
 import { ConversationList } from "./conversation-list"
@@ -10,7 +10,7 @@ import { ContactInfo } from "./contact-info"
 import { PersonInfo } from "./person-info"
 
 /**
- * WhatsApp inbox. Conversations and messages are read straight from Supabase in the
+ * WhatsApp inbox. Conversations and messages are read straight from the database in the
  * browser (RLS) and kept live with Realtime; sends and read receipts go through server
  * actions to the worker. No polling anywhere.
  */
@@ -23,7 +23,7 @@ const useWide = () => useSyncExternalStore(
 )
 
 export function InboxClient({ initialConversations, webReady }: { initialConversations: Conversation[]; webReady: boolean }) {
-    const supabase = useMemo(() => createClient(), [])
+    const db = useMemo(() => createDbClient(), [])
     const setConversations = useInbox((s) => s.setConversations)
     const upsertConversation = useInbox((s) => s.upsertConversation)
     const selectedId = useInbox((s) => s.selectedId)
@@ -35,7 +35,7 @@ export function InboxClient({ initialConversations, webReady }: { initialConvers
 
     // one subscription for the whole list: new chats, unread counts, last-message previews
     useEffect(() => {
-        const channel = supabase
+        const channel = db
             .channel("wa-conversations")
             .on("postgres_changes", { event: "*", schema: "public", table: "wa_conversations" }, (payload) => {
                 if (payload.eventType === "DELETE") {
@@ -46,21 +46,21 @@ export function InboxClient({ initialConversations, webReady }: { initialConvers
                 upsertConversation(payload.new as Conversation)
             })
             .subscribe()
-        return () => { supabase.removeChannel(channel) }
-    }, [supabase, upsertConversation, removeConversation])
+        return () => { db.removeChannel(channel) }
+    }, [db, upsertConversation, removeConversation])
 
     const person = useInbox((s) => s.person)
     const wide = useWide()
     const showInfo = infoOpen && !!selected
     // a group member's profile replaces the group's info until you go back
-    const panel = showInfo ? (person ? <PersonInfo key={person} supabase={supabase} id={person} /> : <ContactInfo supabase={supabase} conversation={selected} />) : null
+    const panel = showInfo ? (person ? <PersonInfo key={person} db={db} id={person} /> : <ContactInfo db={db} conversation={selected} />) : null
     return (
         <div className={`grid h-[calc(100dvh-7.5rem)] min-h-[520px] overflow-hidden rounded-xl border border-border/60 bg-card md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] ${showInfo ? "xl:grid-cols-[340px_minmax(0,1fr)_360px]" : ""}`}>
             <div className={`min-h-0 border-r border-border/60 ${selectedId ? "max-md:hidden" : ""}`}>
                 <ConversationList webReady={webReady} />
             </div>
             <div className={`relative min-h-0 min-w-0 ${selectedId ? "" : "max-md:hidden"}`}>
-                <ChatWindow supabase={supabase} />
+                <ChatWindow db={db} />
                 {/* below xl the panel slides over the chat */}
                 {showInfo && !wide && (
                     <div className="absolute inset-0 z-30 border-l border-border/60">

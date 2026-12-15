@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import { env } from "./env";
-import { isPublicApiKey } from "../../supabase/src/whatsapp/apiCredentials";
+import { isPublicApiKey } from "../../data/src/whatsapp/apiCredentials";
 
 export interface JWTPayload {
     /** Set when the portal minted the token for the signed-in owner. */

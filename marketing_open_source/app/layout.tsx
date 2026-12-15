@@ -3,7 +3,6 @@ import { Inter } from 'next/font/google'
 import './globals.css'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeProvider } from '@/components/theme-provider'
-import { ModeProvider } from '@/components/mode-provider'
 import { getSystemSettings } from '@/app/actions'
 
 const inter = Inter({ 
@@ -30,15 +29,12 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={inter.variable}>
       <body className={`${inter.className} min-h-screen`}>
-        {/* class-based dark mode; the stored choice is applied before first paint by next-themes */}
-        <ModeProvider attribute="class" defaultTheme="system" enableSystem storageKey="web-theme" disableTransitionOnChange>
-          <ThemeProvider>
-            {children}
-            <Toaster richColors />
-          </ThemeProvider>
-        </ModeProvider>
+        <ThemeProvider>
+          {children}
+          <Toaster richColors />
+        </ThemeProvider>
       </body>
     </html>
   )

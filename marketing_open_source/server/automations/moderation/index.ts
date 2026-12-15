@@ -1,6 +1,6 @@
 import type { Client, GroupChat } from "whatsapp-web.js";
 import { env, log, sendMessageWithRetry } from "../../config";
-import { insertAutoReplyLog } from "../../supabase";
+import { insertAutoReplyLog } from "../../data";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
 import { botAdminStatus, groupInfo } from "../lib/group-admins";
 import { mentionOf, phoneOf, type GroupMessageEvent } from "../group-event";

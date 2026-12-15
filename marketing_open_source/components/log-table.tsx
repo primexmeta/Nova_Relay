@@ -107,7 +107,7 @@ export function LogTable({
                 );
             }
             case "campaign":
-                return row.campaign?.subject ?? <span className="text-muted-foreground/40">—</span>;
+                return row.campaign?.name ?? <span className="text-muted-foreground/40">—</span>;
             
             case "status":
                 return <StatusBadge value={value} />;

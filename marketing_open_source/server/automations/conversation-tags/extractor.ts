@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { recordAiUsage } from "../lib/aiUsage";
 import { env, log } from "../../config";
-import type { Intent, Sentiment } from "../../supabase";
+import type { Intent, Sentiment } from "../../data";
 import { loadPromptAutomation } from "../prompt-based";
 import type { ConversationTagsConfig } from "./config";
 

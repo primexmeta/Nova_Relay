@@ -1,5 +1,5 @@
-import { log, safeFetch, supabaseAdmin as supabase } from "../../config";
-import { insertAutoReplyLog } from "../../supabase";
+import { log, safeFetch, db } from "../../config";
+import { insertAutoReplyLog } from "../../data";
 import type { Channel, ChatSender } from "../../channels/types";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
 import { phoneOf } from "../group-event";
@@ -53,7 +53,7 @@ const runEffects = async (sender: ChatSender, msg: CommandMessage, effects: Comm
     for (const e of effects) {
         try {
             if (e.type === "save") {
-                const { error } = await supabase.from("automation_submissions").insert({
+                const { error } = await db.from("automation_submissions").insert({
                     automation_key: COMMANDS_KEY, ref: e.ref, source: e.command,
                     chat_id: msg.chatId, contact_id: msg.senderId, contact_name: msg.senderName ?? null, data: e.vars,
                 });
@@ -181,7 +181,7 @@ export const previewCommand = (req: CommandPreviewRequest) => {
 };
 
 export const listSubmissions = async (limit = 200) => {
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from("automation_submissions")
         .select("id, ref, source, chat_id, contact_id, contact_name, data, created_at")
         .eq("automation_key", COMMANDS_KEY)

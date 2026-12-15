@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { env, log } from "../../config";
-import { insertAiInteractionLog } from "../../supabase";
+import { insertAiInteractionLog } from "../../data";
 import { costFor } from "../lib/aiUsage";
 
 export const BUILDER_MODEL = "claude-haiku-5-5";

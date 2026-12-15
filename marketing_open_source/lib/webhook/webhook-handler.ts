@@ -12,15 +12,9 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
-import { createClient } from "@supabase/supabase-js";
+import { getDb } from "@/lib/db";
 import { safeFetch } from "@/lib/safe-fetch";
 
-// Helper to create admin Supabase client
-const createSupabaseAdminClient = () =>
-  createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!
-  );
 
 /** Shape of the payload sent to the external automation webhook */
 export interface WebhookPayload {
@@ -52,8 +46,8 @@ async function getWebhookSettings(): Promise<{
   webhook_password: string | null;
 }> {
   try {
-    const supabase = createSupabaseAdminClient();
-    const { data, error } = await supabase
+    const db = getDb();
+    const { data, error } = await db
       .from("system_settings")
       .select("webhook_url, webhook_password")
       .single();

@@ -9,7 +9,7 @@ import type { ConversationPatch, Quote } from "../../inbox";
 import type { MessageType } from "../../inbox";
 
 // Worker side of the inbox (all under /v1/inbox). The dashboard reads wa_conversations /
-// wa_messages straight from Supabase; only things that touch WhatsApp land here.
+// wa_messages straight from the database; only things that touch WhatsApp land here.
 
 const router = Router();
 

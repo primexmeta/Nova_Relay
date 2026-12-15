@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { recordAiUsage } from "../lib/aiUsage";
 import { env, log } from "../../config";
-import type { ExtractedLeadFields } from "../../supabase";
+import type { ExtractedLeadFields } from "../../data";
 import { loadPromptAutomation } from "../prompt-based";
 import type { LeadCaptureConfig } from "./config";
 

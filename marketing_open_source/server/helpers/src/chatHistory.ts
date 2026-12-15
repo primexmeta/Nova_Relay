@@ -1,5 +1,5 @@
 import { getWhatsAppClient, log } from "../../config";
-import { upsertWhatsAppChatMessage } from "../../supabase";
+import { upsertWhatsAppChatMessage } from "../../data";
 import { formatPhoneNumber } from "./templateUtils";
 
 export interface ChatHistoryMessage {

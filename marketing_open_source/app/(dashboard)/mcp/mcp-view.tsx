@@ -231,7 +231,7 @@ export default function McpPage() {
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
           Model Context Protocol servers exposed by the backend — one per channel. Plug any of them
           into Claude Code, Cursor or Claude Desktop over HTTP or the stdio bridge, the same way you
-          add the Supabase MCP. {MCP_SERVERS.length} servers · {totalTools} tools.
+          add any MCP server. {MCP_SERVERS.length} servers · {totalTools} tools.
         </p>
       </div>
 
@@ -282,7 +282,7 @@ export default function McpPage() {
         <CardHeader>
           <CardTitle className="text-base">How to connect</CardTitle>
           <CardDescription>
-            Add any server to Claude Code, Cursor or Claude Desktop — the same way you add the Supabase
+            Add any server to Claude Code, Cursor or Claude Desktop — the same way you add any other
             MCP.
           </CardDescription>
         </CardHeader>

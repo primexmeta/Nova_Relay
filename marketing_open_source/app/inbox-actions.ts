@@ -1,7 +1,7 @@
 "use server"
 
 // Inbox server actions: anything that touches WhatsApp goes to the app's own /v1 API.
-// Reads (conversations, messages, realtime) happen straight from the browser via Supabase.
+// Reads (conversations, messages, live updates) happen straight from the browser through /api/db and /api/realtime.
 
 import { requireOwner } from "@/lib/require-user"
 import { getAuthToken, internalApiUrl } from "@/lib/whatsapp-auth"

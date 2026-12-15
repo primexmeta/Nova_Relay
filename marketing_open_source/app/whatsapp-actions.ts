@@ -1,15 +1,13 @@
 "use server"
 
-import { createClient, SupabaseClient } from "@supabase/supabase-js"
-import { supabaseAdmin } from "@/lib/supabase/admin"
+import type { Db } from "@/lib/db"
+import { getDb } from "@/lib/db";
 import { randomBytes } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { requireOwner } from "@/lib/require-user"
 import { uploadToMediaBucket } from '@/lib/media/storage'
 
 // Helper to create the admin client to avoid repetition
-// Service-role client: see lib/supabase/admin.ts
-const createSupabaseAdminClient = (): SupabaseClient => supabaseAdmin()
 
 // Types
 export type WhatsAppAudience = {
@@ -60,9 +58,9 @@ export type WhatsAppCampaign = {
 
 export async function getWhatsAppAudiences() {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_audiences')
         .select('*')
         .order('created_at', { ascending: false })
@@ -73,8 +71,8 @@ export async function getWhatsAppAudiences() {
 
 export async function getWhatsAppAudienceById(id: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
-    const { data, error } = await supabase
+    const db = getDb()
+    const { data, error } = await db
         .from('whatsapp_audiences')
         .select('*')
         .eq('id', id)
@@ -86,13 +84,13 @@ export async function getWhatsAppAudienceById(id: string) {
 
 export async function createWhatsAppAudience(formData: FormData) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     const name = formData.get('name') as string
     const description = formData.get('description') as string
     const is_group = formData.get('is_group') === 'true'
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_audiences')
         .insert({ name, description, is_group })
         .select()
@@ -106,8 +104,8 @@ export async function createWhatsAppAudience(formData: FormData) {
 
 export async function deleteWhatsAppAudience(id: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
-    const { error } = await supabase
+    const db = getDb()
+    const { error } = await db
         .from('whatsapp_audiences')
         .delete()
         .eq('id', id)
@@ -122,8 +120,8 @@ export async function deleteWhatsAppAudience(id: string) {
 
 export async function getWhatsAppContacts(audienceId?: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
-    let query = supabase
+    const db = getDb()
+    let query = db
         .from('whatsapp_audience_contacts')
         .select('*')
         .order('created_at', { ascending: false })
@@ -140,14 +138,14 @@ export async function getWhatsAppContacts(audienceId?: string) {
 
 export async function createWhatsAppContact(formData: FormData) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     const phone_number = formData.get('phone_number') as string
     const name = formData.get('name') as string
     const company_name = formData.get('company_name') as string
     const audience_id = formData.get('audience_id') as string
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_audience_contacts')
         .insert({ 
             phone_number, 
@@ -169,7 +167,7 @@ export async function importWhatsAppContacts(
     contacts: Array<{ phone_number: string; name?: string; company_name?: string; source?: string }>
 ) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     // Deduplicate contacts by phone_number (keep the first occurrence)
     const uniqueContactsMap = new Map<string, typeof contacts[0]>()
@@ -190,7 +188,7 @@ export async function importWhatsAppContacts(
         source: contact.source || 'import'
     }))
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_audience_contacts')
         .upsert(contactsToInsert, { onConflict: 'phone_number' })
         .select()
@@ -208,13 +206,13 @@ export async function importWhatsAppContacts(
 
 export async function updateWhatsAppContact(id: string, formData: FormData) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     const phone_number = formData.get('phone_number') as string
     const name = formData.get('name') as string
     const company_name = formData.get('company_name') as string
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_audience_contacts')
         .update({ 
             phone_number, 
@@ -233,8 +231,8 @@ export async function updateWhatsAppContact(id: string, formData: FormData) {
 
 export async function deleteWhatsAppContact(id: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
-    const { error } = await supabase
+    const db = getDb()
+    const { error } = await db
         .from('whatsapp_audience_contacts')
         .delete()
         .eq('id', id)
@@ -247,11 +245,11 @@ export async function deleteWhatsAppContact(id: string) {
 
 export async function unsubscribeWhatsAppContact(contactId: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     if (!contactId) return { error: "Invalid request. Contact ID is missing." }
     
-    const { error } = await supabase
+    const { error } = await db
         .from('whatsapp_audience_contacts')
         .update({ subscription_status: 'unsubscribed' })
         .eq('id', contactId)
@@ -262,13 +260,13 @@ export async function unsubscribeWhatsAppContact(contactId: string) {
 
 export async function bulkDeleteWhatsAppContacts(contactIds: string[]) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     if (!contactIds || contactIds.length === 0) {
         return { error: "No contacts selected." }
     }
     
-    const { error } = await supabase
+    const { error } = await db
         .from('whatsapp_audience_contacts')
         .delete()
         .in('id', contactIds)
@@ -281,13 +279,13 @@ export async function bulkDeleteWhatsAppContacts(contactIds: string[]) {
 
 export async function bulkUnsubscribeWhatsAppContacts(contactIds: string[]) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     if (!contactIds || contactIds.length === 0) {
         return { error: "No contacts selected." }
     }
     
-    const { error } = await supabase
+    const { error } = await db
         .from('whatsapp_audience_contacts')
         .update({ subscription_status: 'unsubscribed' })
         .in('id', contactIds)
@@ -302,14 +300,9 @@ export async function bulkUnsubscribeWhatsAppContacts(contactIds: string[]) {
 
 export async function getWhatsAppTemplates() {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    // Try RPC first (workaround for schema cache issue)
-    const { data: rpcData, error: rpcError } = await supabase.rpc('get_whatsapp_templates')
-    if (!rpcError && rpcData) return rpcData as WhatsAppTemplate[]
-    
-    // Fallback to direct query
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_templates')
         .select('*')
         .order('created_at', { ascending: false })
@@ -320,8 +313,8 @@ export async function getWhatsAppTemplates() {
 
 export async function getWhatsAppTemplateById(id: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
-    const { data, error } = await supabase
+    const db = getDb()
+    const { data, error } = await db
         .from('whatsapp_templates')
         .select('*')
         .eq('id', id)
@@ -333,14 +326,14 @@ export async function getWhatsAppTemplateById(id: string) {
 
 export async function createWhatsAppTemplate(formData: FormData) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     const name = formData.get('name') as string
     const description = formData.get('description') as string
     const message_body = formData.get('message_body') as string
     const media_url = formData.get('media_url') as string
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_templates')
         .insert({ 
             name, 
@@ -360,14 +353,14 @@ export async function createWhatsAppTemplate(formData: FormData) {
 
 export async function updateWhatsAppTemplate(id: string, formData: FormData) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     const name = formData.get('name') as string
     const description = formData.get('description') as string
     const message_body = formData.get('message_body') as string
     const media_url = formData.get('media_url') as string
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_templates')
         .update({ 
             name,
@@ -388,8 +381,8 @@ export async function updateWhatsAppTemplate(id: string, formData: FormData) {
 
 export async function deleteWhatsAppTemplate(id: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
-    const { error } = await supabase
+    const db = getDb()
+    const { error } = await db
         .from('whatsapp_templates')
         .delete()
         .eq('id', id)
@@ -426,7 +419,7 @@ export async function uploadWhatsAppMedia(formData: FormData) {
             return { error: 'Invalid file type' }
         }
 
-        // Upload to the public Supabase Storage media bucket (WHATSAPP_MEDIA_BUCKET)
+        // Save to the files folder (DATA_DIR/files/whatsapp-media)
         const url = await uploadToMediaBucket(file, 'templates')
 
         return { success: 'File uploaded successfully!', url }
@@ -440,29 +433,20 @@ export async function uploadWhatsAppMedia(formData: FormData) {
 
 export async function getWhatsAppCampaignsWithStats() {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    // Try RPC first (workaround for schema cache issue)
-    const { data: rpcCampaigns, error: rpcError } = await supabase.rpc('get_whatsapp_campaigns')
-    const campaigns = (!rpcError && rpcCampaigns) ? rpcCampaigns : null
-    
-    // Fallback to direct query if RPC fails
-    let finalCampaigns: WhatsAppCampaign[] | null = campaigns as WhatsAppCampaign[] | null
-    if (!finalCampaigns) {
-        const { data, error } = await supabase
-            .from('whatsapp_campaigns')
-            .select('*')
-            .order('created_at', { ascending: false })
-        
-        if (error) throw error
-        finalCampaigns = data as WhatsAppCampaign[]
-    }
+    const { data, error } = await db
+        .from('whatsapp_campaigns')
+        .select('*')
+        .order('created_at', { ascending: false })
+    if (error) throw error
+    const finalCampaigns = data as WhatsAppCampaign[] | null
     
     if (!finalCampaigns) return []
     
     const campaignsWithStats = await Promise.all(
         finalCampaigns.map(async (campaign: WhatsAppCampaign) => {
-            const { data: logs } = await supabase
+            const { data: logs } = await db
                 .from('whatsapp_sending_log')
                 .select('status, delivered_at, read_at')
                 .eq('campaign_id', campaign.id)
@@ -485,21 +469,30 @@ export async function getWhatsAppCampaignsWithStats() {
 
 export async function getWhatsAppCampaignDetails(campaignId: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { data: campaign, error: campaignError } = await supabase
+    const { data: row, error: campaignError } = await db
         .from('whatsapp_campaigns')
-        .select('*, whatsapp_audiences(name), whatsapp_templates(name, message_body)')
+        .select('*')
         .eq('id', campaignId)
         .single()
     
     if (campaignError) throw campaignError
-    
-    const { data: logs } = await supabase
-        .from('whatsapp_sending_log')
-        .select('*, whatsapp_contacts(phone_number, name)')
-        .eq('campaign_id', campaignId)
-        .order('created_at', { ascending: false })
+
+    // the campaign's audience and template names, and each log row's recipient
+    const [{ data: audience }, { data: template }, { data: logRows }] = await Promise.all([
+        row.audience_id ? db.from('whatsapp_audiences').select('name').eq('id', row.audience_id).maybeSingle() : Promise.resolve({ data: null }),
+        row.template_id ? db.from('whatsapp_templates').select('name, message_body').eq('id', row.template_id).maybeSingle() : Promise.resolve({ data: null }),
+        db.from('whatsapp_sending_log').select('*').eq('campaign_id', campaignId).order('created_at', { ascending: false }),
+    ])
+    const campaign = { ...row, whatsapp_audiences: audience, whatsapp_templates: template }
+    const contactIds = [...new Set((logRows ?? []).map((l: { contact_id: string }) => l.contact_id))]
+    const contacts = new Map<string, { phone_number: string; name: string | null }>()
+    for (let i = 0; i < contactIds.length; i += 500) {
+        const { data: cs } = await db.from('whatsapp_audience_contacts').select('id, phone_number, name').in('id', contactIds.slice(i, i + 500))
+        for (const c of cs ?? []) contacts.set(c.id, { phone_number: c.phone_number, name: c.name })
+    }
+    const logs = (logRows ?? []).map((l: any) => ({ ...l, whatsapp_contacts: contacts.get(l.contact_id) ?? null }))
     
     const stats = {
         total: logs?.length || 0,
@@ -529,13 +522,13 @@ export async function scheduleWhatsAppCampaign({
     campaignName?: string
 }) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     if (!contactIdsToSchedule || contactIdsToSchedule.length === 0) {
         return { error: "No contacts were selected to be scheduled." }
     }
 
-    const { data: template, error: templateError } = await supabase
+    const { data: template, error: templateError } = await db
         .from('whatsapp_templates')
         .select('name')
         .eq('id', templateId)
@@ -543,7 +536,7 @@ export async function scheduleWhatsAppCampaign({
         
     if (templateError) return { error: `Database error: ${templateError.message}` }
 
-    const { data: campaign, error: campaignError } = await supabase
+    const { data: campaign, error: campaignError } = await db
         .from('whatsapp_campaigns')
         .insert({
             name: campaignName || template.name,
@@ -564,7 +557,7 @@ export async function scheduleWhatsAppCampaign({
         status: 'pending'
     }))
 
-    const { error: logError } = await supabase
+    const { error: logError } = await db
         .from('whatsapp_sending_log')
         .insert(messagesToSchedule)
         
@@ -576,9 +569,9 @@ export async function scheduleWhatsAppCampaign({
 
 export async function checkWhatsAppAudienceForCampaign(audienceId: string, templateId: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
 
-    const { data: contacts, error: contactsError } = await supabase
+    const { data: contacts, error: contactsError } = await db
         .from('whatsapp_audience_contacts')
         .select('id, phone_number')
         .eq('audience_id', audienceId)
@@ -591,7 +584,7 @@ export async function checkWhatsAppAudienceForCampaign(audienceId: string, templ
 
     const contactIds = contacts.map(c => c.id)
 
-    const { data: campaignsWithTemplate, error: campaignsError } = await supabase
+    const { data: campaignsWithTemplate, error: campaignsError } = await db
         .from('whatsapp_campaigns')
         .select('id')
         .eq('template_id', templateId)
@@ -602,7 +595,7 @@ export async function checkWhatsAppAudienceForCampaign(audienceId: string, templ
 
     if (campaignsWithTemplate.length > 0) {
         const campaignIds = campaignsWithTemplate.map(c => c.id)
-        const { data: sentLogs, error: logError } = await supabase
+        const { data: sentLogs, error: logError } = await db
             .from('whatsapp_sending_log')
             .select('contact_id')
             .in('campaign_id', campaignIds)
@@ -626,9 +619,9 @@ export async function checkWhatsAppAudienceForCampaign(audienceId: string, templ
 
 export async function pauseWhatsAppCampaign(campaignId: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { error } = await supabase
+    const { error } = await db
         .from('whatsapp_campaigns')
         .update({ status: 'paused' })
         .eq('id', campaignId)
@@ -641,9 +634,9 @@ export async function pauseWhatsAppCampaign(campaignId: string) {
 
 export async function resumeWhatsAppCampaign(campaignId: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { error } = await supabase
+    const { error } = await db
         .from('whatsapp_campaigns')
         .update({ status: 'scheduled' })
         .eq('id', campaignId)
@@ -656,9 +649,9 @@ export async function resumeWhatsAppCampaign(campaignId: string) {
 
 export async function deleteWhatsAppCampaign(campaignId: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { error } = await supabase
+    const { error } = await db
         .from('whatsapp_campaigns')
         .delete()
         .eq('id', campaignId)
@@ -671,10 +664,10 @@ export async function deleteWhatsAppCampaign(campaignId: string) {
 
 export async function resendWhatsAppCampaign(campaignId: string, campaignName: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     // Get the original campaign details
-    const { data: originalCampaign, error: campaignError } = await supabase
+    const { data: originalCampaign, error: campaignError } = await db
         .from('whatsapp_campaigns')
         .select('audience_id, template_id, delay_min_minutes, delay_max_minutes')
         .eq('id', campaignId)
@@ -687,7 +680,7 @@ export async function resendWhatsAppCampaign(campaignId: string, campaignName: s
     }
     
     // Get all contacts from the audience that are subscribed
-    const { data: contacts, error: contactsError } = await supabase
+    const { data: contacts, error: contactsError } = await db
         .from('whatsapp_audience_contacts')
         .select('id, phone_number')
         .eq('audience_id', originalCampaign.audience_id)
@@ -700,7 +693,7 @@ export async function resendWhatsAppCampaign(campaignId: string, campaignName: s
     }
     
     // Create a new campaign
-    const { data: newCampaign, error: newCampaignError } = await supabase
+    const { data: newCampaign, error: newCampaignError } = await db
         .from('whatsapp_campaigns')
         .insert({
             name: `${campaignName} (Resend)`,
@@ -722,7 +715,7 @@ export async function resendWhatsAppCampaign(campaignId: string, campaignName: s
         status: 'pending'
     }))
     
-    const { error: logError } = await supabase
+    const { error: logError } = await db
         .from('whatsapp_sending_log')
         .insert(messagesToSchedule)
     
@@ -739,7 +732,7 @@ export async function resendWhatsAppCampaign(campaignId: string, campaignName: s
 
 export async function updateWhatsAppCampaignStatus(campaignId: string, status: string) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     // Validate status
     const validStatuses = ['active', 'inactive', 'completed', 'paused']
@@ -747,7 +740,7 @@ export async function updateWhatsAppCampaignStatus(campaignId: string, status: s
         return { error: 'Invalid status value' }
     }
     
-    const { error } = await supabase
+    const { error } = await db
         .from('whatsapp_campaigns')
         .update({ status })
         .eq('id', campaignId)
@@ -763,9 +756,9 @@ export async function updateWhatsAppCampaignStatus(campaignId: string, status: s
 
 export async function getWhatsAppInboxMessages() {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_inbox_messages')
         .select('*')
         .order('timestamp', { ascending: false })
@@ -806,9 +799,9 @@ export type WhatsAppApiSettings = {
  */
 export async function getWhatsAppSettings(): Promise<WhatsAppSettings> {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_settings')
         .select('*')
         .limit(1)
@@ -851,7 +844,7 @@ export async function getWhatsAppSettings(): Promise<WhatsAppSettings> {
 export async function saveWhatsAppSettings(formData: FormData) {
     // credentials, branding and rate limits: owner only
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     const messageCount = parseInt(formData.get('message_count') as string)
     const timeFrameMinutes = parseInt(formData.get('time_frame_minutes') as string)
@@ -880,7 +873,7 @@ export async function saveWhatsAppSettings(formData: FormData) {
     }
     
     // Check if settings exist
-    const { data: existingSettings } = await supabase
+    const { data: existingSettings } = await db
         .from('whatsapp_settings')
         .select('id')
         .limit(1)
@@ -897,7 +890,7 @@ export async function saveWhatsAppSettings(formData: FormData) {
     let error
     if (existingSettings) {
         // Update existing settings
-        const { error: updateError } = await supabase
+        const { error: updateError } = await db
             .from('whatsapp_settings')
             .update(settingsData)
             .eq('id', existingSettings.id)
@@ -905,7 +898,7 @@ export async function saveWhatsAppSettings(formData: FormData) {
         error = updateError
     } else {
         // Insert new settings
-        const { error: insertError } = await supabase
+        const { error: insertError } = await db
             .from('whatsapp_settings')
             .insert(settingsData)
         
@@ -927,9 +920,9 @@ export async function saveWhatsAppSettings(formData: FormData) {
  */
 export async function getWhatsAppApiSettings(): Promise<WhatsAppApiSettings> {
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_api_settings')
         .select('*')
         .limit(1)
@@ -980,7 +973,7 @@ export async function getWhatsAppApiSettings(): Promise<WhatsAppApiSettings> {
 export async function saveWhatsAppApiSettings(formData: FormData) {
     // credentials, branding and rate limits: owner only
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     const messageCount = parseInt(formData.get('message_count') as string)
     const timeFrameMinutes = parseInt(formData.get('time_frame_minutes') as string)
@@ -1023,7 +1016,7 @@ export async function saveWhatsAppApiSettings(formData: FormData) {
     }
     
     // Check if settings exist
-    const { data: existingSettings } = await supabase
+    const { data: existingSettings } = await db
         .from('whatsapp_api_settings')
         .select('id')
         .limit(1)
@@ -1042,7 +1035,7 @@ export async function saveWhatsAppApiSettings(formData: FormData) {
     let error
     if (existingSettings) {
         // Update existing settings
-        const { error: updateError } = await supabase
+        const { error: updateError } = await db
             .from('whatsapp_api_settings')
             .update(settingsData)
             .eq('id', existingSettings.id)
@@ -1050,7 +1043,7 @@ export async function saveWhatsAppApiSettings(formData: FormData) {
         error = updateError
     } else {
         // Insert new settings
-        const { error: insertError } = await supabase
+        const { error: insertError } = await db
             .from('whatsapp_api_settings')
             .insert(settingsData)
         
@@ -1071,7 +1064,7 @@ export async function saveWhatsAppApiSettings(formData: FormData) {
 export async function regeneratePhoneSecret(phoneNumber?: string) {
     // the API secret: owner only
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     // Validate phone number
     if (!phoneNumber || phoneNumber.trim() === '') {
@@ -1082,7 +1075,7 @@ export async function regeneratePhoneSecret(phoneNumber?: string) {
     const newSecret = randomBytes(24).toString('base64url') // 32 characters, from a cryptographic source
     
     // Check if settings exist
-    const { data: existingSettings } = await supabase
+    const { data: existingSettings } = await db
         .from('whatsapp_api_settings')
         .select('id')
         .limit(1)
@@ -1091,7 +1084,7 @@ export async function regeneratePhoneSecret(phoneNumber?: string) {
     let error
     if (existingSettings) {
         // Update existing settings
-        const { error: updateError } = await supabase
+        const { error: updateError } = await db
             .from('whatsapp_api_settings')
             .update({ 
                 phone_secret: newSecret,
@@ -1102,7 +1095,7 @@ export async function regeneratePhoneSecret(phoneNumber?: string) {
         error = updateError
     } else {
         // Insert new settings with the new secret
-        const { error: insertError } = await supabase
+        const { error: insertError } = await db
             .from('whatsapp_api_settings')
             .insert({ 
                 phone_secret: newSecret,
@@ -1131,7 +1124,7 @@ export async function regeneratePhoneSecret(phoneNumber?: string) {
 export async function savePhoneNumber(phoneNumber: string) {
     // the API secret: owner only
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
     // Validate phone number
     if (!phoneNumber || phoneNumber.trim() === '') {
@@ -1139,7 +1132,7 @@ export async function savePhoneNumber(phoneNumber: string) {
     }
     
     // Check if settings exist
-    const { data: existingSettings } = await supabase
+    const { data: existingSettings } = await db
         .from('whatsapp_api_settings')
         .select('id')
         .limit(1)
@@ -1148,7 +1141,7 @@ export async function savePhoneNumber(phoneNumber: string) {
     let error
     if (existingSettings) {
         // Update existing settings
-        const { error: updateError } = await supabase
+        const { error: updateError } = await db
             .from('whatsapp_api_settings')
             .update({ 
                 phone_number: phoneNumber,
@@ -1159,7 +1152,7 @@ export async function savePhoneNumber(phoneNumber: string) {
         error = updateError
     } else {
         // Insert new settings with phone number
-        const { error: insertError } = await supabase
+        const { error: insertError } = await db
             .from('whatsapp_api_settings')
             .insert({ 
                 phone_number: phoneNumber,
@@ -1191,9 +1184,9 @@ export async function savePhoneNumber(phoneNumber: string) {
 export async function getPhoneSecret(): Promise<string> {
     // the API secret: owner only
     await requireOwner()
-    const supabase = createSupabaseAdminClient()
+    const db = getDb()
     
-    const { data, error } = await supabase
+    const { data, error } = await db
         .from('whatsapp_api_settings')
         .select('phone_secret')
         .limit(1)

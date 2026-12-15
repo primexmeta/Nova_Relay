@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { generateToken, log } from "../../config";
-import { checkApiCredentials } from "../../supabase";
+import { checkApiCredentials } from "../../data";
 import { rateLimit } from "../../config/src/rateLimit";
 
 const router = Router();

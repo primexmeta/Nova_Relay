@@ -1,7 +1,7 @@
 import { log } from "../../config";
 import {
     createFeedbackRequest, getPendingFeedbackRequest, getTicketsDueForFeedback, insertAutoReplyLog, recordFeedbackResponse,
-} from "../../supabase";
+} from "../../data";
 import { senderForChannel } from "../../channels";
 import type { Channel, ChatSender } from "../../channels/types";
 import { getAutomation } from "../store";

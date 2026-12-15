@@ -4,6 +4,7 @@ import cors from "cors";
 import routes from "./routes";
 import { log, getWhatsAppClient, getIsClientReady } from "./config";
 import { mountMcpServers } from "./mcp";
+import dbRoutes from "./routes/src/dbRoutes";
 
 const app = express();
 
@@ -22,6 +23,9 @@ app.use(express.json());
 app.get("/health", (_req: Request, res: Response) => {
     res.json({ status: "ok" });
 });
+
+// Files, and the dashboard's database queries and live updates (owner session cookie)
+app.use(dbRoutes);
 
 // Mount API routes
 app.use("/v1", routes);

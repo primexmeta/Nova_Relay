@@ -1,7 +1,7 @@
-// Chat media lives in Supabase Storage (bucket whatsapp-media); rows only keep the public URL.
+// Chat media lives in the files folder (DATA_DIR/files/whatsapp-media); rows only keep its /files/... URL.
 
 import { randomBytes } from "node:crypto";
-import { supabaseAdmin as supabase, log } from "../config";
+import { db, log } from "../config";
 
 const BUCKET = "whatsapp-media";
 
@@ -23,12 +23,12 @@ export const uploadMedia = async (bytes: Uint8Array, mime: string, keyHint: stri
     // The bucket is public, so the link is the only protection: the random part makes the address impossible to
     // guess. Never overwrite.
     const path = `inbox/${new Date().toISOString().slice(0, 10)}/${safe}-${randomBytes(8).toString("hex")}.${extOf(mime, filename)}`;
-    const { error } = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: mime.split(";")[0], upsert: false });
+    const { error } = await db.storage.from(BUCKET).upload(path, bytes, { contentType: mime.split(";")[0], upsert: false });
     if (error) {
         log.error(`[Inbox] media upload ${path}: ${error.message}`);
         return null;
     }
-    return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    return db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 };
 
 export const uploadBase64 = (data: string, mime: string, keyHint: string, filename?: string | null) =>

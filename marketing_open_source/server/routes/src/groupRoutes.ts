@@ -2,7 +2,7 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { MessageMedia } from "whatsapp-web.js";
 import { authenticateJWT, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
-import { getWhatsappLogs } from "../../supabase";
+import { getWhatsappLogs } from "../../data";
 
 const router = Router();
 

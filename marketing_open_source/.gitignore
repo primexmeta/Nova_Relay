@@ -51,3 +51,6 @@ next-env.d.ts
 # WhatsApp session data (whatsapp-web.js)
 .wwebjs_auth/
 .wwebjs_cache/
+
+# app data: the SQLite database, uploaded files and generated secrets
+/data/

@@ -1,7 +1,7 @@
 "use server";
 
 import { requireOwner } from "@/lib/require-user"
-import { createClient } from "@/utils/supabase/server";
+import { getDb } from "@/lib/db";
 
 // Interfaces for WhatsAppContact
 export interface WhatsAppContact {
@@ -19,8 +19,8 @@ export interface WhatsAppContact {
 export async function getAllAudienceData() {
     await requireOwner()
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
+    const db = getDb();
+    const { data, error } = await db
       .from("whatsapp_audiences")
       .select("*")
       .eq("is_group", false)
@@ -41,8 +41,8 @@ export async function getAllAudienceData() {
 export async function getAllWhatsAppContacts() {
     await requireOwner()
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
+    const db = getDb();
+    const { data, error } = await db
       .from("whatsapp_contacts")
       .select("*");
 
@@ -62,8 +62,8 @@ export async function getAllWhatsAppContacts() {
 export async function toogleOnAiReply(contactId: string, enabled: boolean) {
     await requireOwner()
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
+    const db = getDb();
+    const { data, error } = await db
       .from("whatsapp_contacts")
       .update({ ai_auto_reply: enabled })
       .eq("id", contactId);
@@ -86,8 +86,8 @@ export async function addWhatsAppContact(
 ) {
     await requireOwner()
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
+    const db = getDb();
+    const { data, error } = await db
       .from("whatsapp_contacts")
       .insert(contact)
       .select()

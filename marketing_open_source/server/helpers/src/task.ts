@@ -7,7 +7,7 @@ import {
     updateSendingLogStatus,
     updateGroupSendingLogStatus,
     getWhatsappLogs
-} from "../../supabase";
+} from "../../data";
 import { getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { replaceTemplateVariables, formatPhoneNumber } from "./templateUtils";
 import { updateDelayRange } from "./schedulerState";

@@ -1,48 +1,49 @@
 "use server";
 
 import { requireOwner } from "@/lib/require-user"
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { supabaseAdmin } from "@/lib/supabase/admin"
+import type { Db } from "@/lib/db"
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-
-// Lazy, not module-level: Next's build collects page data for every route (even
-// force-dynamic ones) by importing this module, and a clean release build has no
-// SUPABASE_SERVICE_ROLE_KEY at all (only the self-hoster's runtime does) -- supabase-js
-// throws on a missing key before any query runs, so eager client creation crashes the build.
-const createSupabaseAdminClient = (): SupabaseClient => supabaseAdmin()
 
 // ─── WhatsApp Sending Log ──────────────────────────────────────────────────
 
 export async function getWhatsAppSendingLog(page = 1, pageSize = 50) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient();
+    const db = getDb();
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
  
-    const { data, error, count } = await supabase
+    const { data, error, count } = await db
         .from("whatsapp_sending_log")
-        .select(
-            `id, status, sent_at, delivered_at, read_at, error_message, message_id, created_at,
-             campaign:campaign_id(id, name),
-             contact:contact_id(id, phone_number, name)`,
-            { count: "exact" }
-        )
+        .select("id, status, sent_at, delivered_at, read_at, error_message, message_id, created_at, campaign_id, contact_id", { count: "exact" })
         .order("created_at", { ascending: false })
         .range(from, to);
- 
+
     if (error) throw new Error(error.message);
-    return { rows: data ?? [], total: count ?? 0 };
+    const rows = data ?? [];
+    // each row's campaign and contact, read separately
+    const ids = (k: "campaign_id" | "contact_id") => [...new Set(rows.map((r: any) => r[k]).filter(Boolean))] as string[];
+    const [campaigns, contacts] = await Promise.all([
+        ids("campaign_id").length ? db.from("whatsapp_campaigns").select("id, name").in("id", ids("campaign_id")) : Promise.resolve({ data: [] }),
+        ids("contact_id").length ? db.from("whatsapp_audience_contacts").select("id, phone_number, name").in("id", ids("contact_id")) : Promise.resolve({ data: [] }),
+    ]);
+    const byId = (list: any[] | null) => new Map((list ?? []).map((x) => [x.id, x]));
+    const c1 = byId(campaigns.data), c2 = byId(contacts.data);
+    return {
+        rows: rows.map((r: any) => ({ ...r, campaign: c1.get(r.campaign_id) ?? null, contact: c2.get(r.contact_id) ?? null })),
+        total: count ?? 0,
+    };
 }
 
 // ─── WhatsApp Automation Log ───────────────────────────────────────────────
 
 export async function getWhatsAppAutomationLog(page = 1, pageSize = 50) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient();
+    const db = getDb();
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
-    const { data, error, count } = await supabase
+    const { data, error, count } = await db
         .from("auto_reply_log")
         .select("*", { count: "exact" })
         .eq("platform", "whatsapp")
@@ -61,11 +62,11 @@ export async function getAiInteractionLog(
     pageSize = 50
 ) {
     await requireOwner()
-    const supabase = createSupabaseAdminClient();
+    const db = getDb();
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
-    const { data, error, count } = await supabase
+    const { data, error, count } = await db
         .from("ai_interaction_log")
         .select("*", { count: "exact" })
         .eq("platform", platform)
@@ -100,8 +101,8 @@ const addTo = (b: AiCostBucket, r: { cost_usd: number | null; input_tokens: numb
 export async function getAiCostSummary(): Promise<AiCostSummary> {
     await requireOwner()
     const LIMIT = 20000
-    const supabase = createSupabaseAdminClient()
-    const { data, error } = await supabase
+    const db = getDb()
+    const { data, error } = await db
         .from("ai_interaction_log")
         .select("feature, contact_identifier, platform, cost_usd, input_tokens, output_tokens, created_at")
         .order("created_at", { ascending: false })

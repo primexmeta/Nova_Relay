@@ -1,12 +1,11 @@
 "use server"
 
 import { requireOwner } from "@/lib/require-user"
-import { createClient, SupabaseClient } from "@supabase/supabase-js"
-import { supabaseAdmin } from "@/lib/supabase/admin"
+import type { Db } from "@/lib/db"
+import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache"
 
-// Service-role client: see lib/supabase/admin.ts
-const adminClient = (): SupabaseClient => supabaseAdmin()
+const adminClient = (): Db => getDb()
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -60,8 +59,8 @@ export type ConditionalFlow = {
 
 export async function getAutomationSettings(platform: AutomationPlatform): Promise<AutomationSettings | null> {
     await requireOwner()
-    const supabase = adminClient()
-    const { data } = await supabase
+    const db = adminClient()
+    const { data } = await db
         .from("automation_settings")
         .select("*")
         .eq("platform", platform)
@@ -74,8 +73,8 @@ export async function saveAutomationSettings(
     formData: FormData
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const supabase = adminClient()
-    const { error } = await supabase
+    const db = adminClient()
+    const { error } = await db
         .from("automation_settings")
         .update({
             ai_enabled: formData.get("ai_enabled") === "true",
@@ -94,8 +93,8 @@ export async function saveAutomationSettings(
 
 export async function getAiPromptConfig(platform: AutomationPlatform): Promise<AiPromptConfig | null> {
     await requireOwner()
-    const supabase = adminClient()
-    const { data } = await supabase
+    const db = adminClient()
+    const { data } = await db
         .from("ai_prompt_config")
         .select("*")
         .eq("platform", platform)
@@ -108,7 +107,7 @@ export async function saveAiPromptConfig(
     formData: FormData
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const supabase = adminClient()
+    const db = adminClient()
 
     const allowedRaw = formData.get("allowed_topics") as string
     const restrictedRaw = formData.get("restricted_topics") as string
@@ -120,7 +119,7 @@ export async function saveAiPromptConfig(
         ? restrictedRaw.split("\n").map(s => s.trim()).filter(Boolean)
         : []
 
-    const { error } = await supabase
+    const { error } = await db
         .from("ai_prompt_config")
         .update({
             general_prompt: formData.get("general_prompt") as string,
@@ -143,8 +142,8 @@ export async function saveAiPromptConfig(
 
 export async function getConditionalFlows(platform: AutomationPlatform): Promise<ConditionalFlow[]> {
     await requireOwner()
-    const supabase = adminClient()
-    const { data } = await supabase
+    const db = adminClient()
+    const { data } = await db
         .from("conditional_flows")
         .select("*")
         .eq("platform", platform)
@@ -157,14 +156,14 @@ export async function createConditionalFlow(
     formData: FormData
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const supabase = adminClient()
+    const db = adminClient()
 
     const keywordsRaw = formData.get("trigger_keywords") as string
     const trigger_keywords = keywordsRaw
         ? keywordsRaw.split(",").map(s => s.trim()).filter(Boolean)
         : []
 
-    const { error } = await supabase.from("conditional_flows").insert({
+    const { error } = await db.from("conditional_flows").insert({
         platform,
         name: formData.get("name") as string,
         description: (formData.get("description") as string) || null,
@@ -184,8 +183,8 @@ export async function toggleConditionalFlow(
     is_active: boolean
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const supabase = adminClient()
-    const { error } = await supabase
+    const db = adminClient()
+    const { error } = await db
         .from("conditional_flows")
         .update({ is_active, updated_at: new Date().toISOString() })
         .eq("id", id)
@@ -200,8 +199,8 @@ export async function deleteConditionalFlow(
     platform: AutomationPlatform
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const supabase = adminClient()
-    const { error } = await supabase.from("conditional_flows").delete().eq("id", id)
+    const db = adminClient()
+    const { error } = await db.from("conditional_flows").delete().eq("id", id)
     if (error) return { error: error.message }
     revalidatePath(`/${platform}/automation`)
     return { success: "Flow deleted" }
@@ -213,8 +212,8 @@ export async function saveFlowSteps(
     steps: ConditionalFlowStep[]
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const supabase = adminClient()
-    const { error } = await supabase
+    const db = adminClient()
+    const { error } = await db
         .from("conditional_flows")
         .update({ steps, updated_at: new Date().toISOString() })
         .eq("id", id)

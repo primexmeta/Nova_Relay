@@ -19,7 +19,7 @@ export interface McpServerDeps {
  * A single MCP server in the suite. Each entry is mounted independently at
  * `${basePath}/${name}` over HTTP and can also be served over stdio via the
  * bridge (src/mcp/stdio.ts), so the suite is integrable anywhere — Claude Code,
- * Cursor, Claude Desktop — the same way the Supabase MCP is.
+ * Cursor, Claude Desktop — the same way any HTTP MCP server is.
  */
 export interface McpServerDef {
     /** URL slug + identifier, e.g. "whatsapp". */

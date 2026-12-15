@@ -3,13 +3,13 @@
 Model Context Protocol servers for the Marketing AI WhatsApp backend. Each
 **area is its own MCP server**, mounted at `/mcp/<name>` and registered in
 `src/registry.ts`. They are pluggable anywhere — Claude Code, Cursor, Claude
-Desktop — over HTTP or via the stdio bridge, the same way the Supabase MCP is.
+Desktop — over HTTP or via the stdio bridge, the same way any MCP server is.
 
 | Server | Endpoint | Backed by |
 |---|---|---|
 | `whatsapp` | `/mcp/whatsapp` | `whatsapp-web.js` live session (previously-unused methods) |
-| `analytics` | `/mcp/analytics` | Supabase stats / logs / automation settings (read-only) |
-| `crm` | `/mcp/crm` | Supabase audiences / contacts / opt-out registry |
+| `analytics` | `/mcp/analytics` | Stats / logs / automation settings (read-only) |
+| `crm` | `/mcp/crm` | Audiences / contacts / opt-out registry |
 | `automation` | `/mcp/automation` | AI auto-reply config: settings / prompt / conditional flows |
 
 Discovery: `GET /mcp` lists the mounted servers. A frontend page
@@ -23,7 +23,7 @@ Every tool call is audited to `mcp_tool_log` (migration `00010`) via
 | File | Role |
 |---|---|
 | `index.ts` | Public exports (`mountMcpServers`, registry, `whatsappService`). |
-| `stdio.ts` | stdio↔HTTP bridge entrypoint (the Supabase-style plug-in). |
+| `stdio.ts` | stdio↔HTTP bridge entrypoint (for clients without HTTP support). |
 | `src/registry.ts` | `MCP_SERVERS[]` — one entry per server. Add new servers here. |
 | `src/server.ts` | `buildMcpServer()` (WhatsApp) + `buildAnalytics/Crm/AutomationMcpServer()`. |
 | `src/transport.ts` | `mountMcpServers()` — `/mcp/<name>` per server + `/mcp` discovery. |

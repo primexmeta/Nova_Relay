@@ -6,7 +6,7 @@ import {
     getAutoReplyLogs,
     getWhatsappLogs,
     getAutomationSettings,
-} from "../../../supabase";
+} from "../../../data";
 import { run } from "../helpers";
 
 /**

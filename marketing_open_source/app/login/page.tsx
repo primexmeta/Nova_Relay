@@ -56,8 +56,8 @@ export default function LoginPage() {
   return (
     <AuthShell
       tagline="WhatsApp marketing and automation"
-      title={setup ? "Set the owner password" : "Sign in"}
-      subtitle={setup ? "First run: choose the password for an email listed in OWNER_EMAILS." : "Only the owner of this install can sign in."}
+      title={setup ? "Create the owner account" : "Sign in"}
+      subtitle={setup ? "First run: choose the email and password you will sign in with. Only this account can use the app." : "Only the owner of this install can sign in."}
     >
       {error && (
         <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">

@@ -8,7 +8,7 @@
 // which changes when the photo does, so an unchanged photo is not downloaded again.
 
 import type { Client } from "whatsapp-web.js";
-import { log, supabaseAdmin as supabase } from "../config";
+import { log, db } from "../config";
 import { uploadMedia } from "./media";
 import { conversationsDueForAvatar, patchConversation, realName, setConversationAvatar, type ConversationPatch, type ConversationRow } from "./store";
 
@@ -24,7 +24,7 @@ const sourceOf = (url: string) => {
 };
 
 const storagePathOf = (publicUrl: string | null) => {
-    const marker = `/storage/v1/object/public/${BUCKET}/`;
+    const marker = `/files/${BUCKET}/`;
     const i = publicUrl?.indexOf(marker) ?? -1;
     return publicUrl && i >= 0 ? decodeURIComponent(publicUrl.slice(i + marker.length)) : null;
 };
@@ -130,7 +130,7 @@ export const refreshContact = async (client: Client, conv: ConversationRow, minA
             // no photo, or hidden from us: drop the old one
             if (conv.avatar_url) {
                 const old = storagePathOf(conv.avatar_url);
-                if (old) await supabase.storage.from(BUCKET).remove([old]).catch(() => undefined);
+                if (old) await db.storage.from(BUCKET).remove([old]).catch(() => undefined);
             }
             await setConversationAvatar(conv.id, { avatar_url: null, avatar_source: null });
             return;
@@ -151,7 +151,7 @@ export const refreshContact = async (client: Client, conv: ConversationRow, minA
         if (!stored) return;
         const old = storagePathOf(conv.avatar_url);
         await setConversationAvatar(conv.id, { avatar_url: stored, avatar_source: source });
-        if (old) await supabase.storage.from(BUCKET).remove([old]).catch(() => undefined);
+        if (old) await db.storage.from(BUCKET).remove([old]).catch(() => undefined);
     } catch (e) {
         log.error(`[Inbox] contact refresh ${conv.chat_id}: ${e instanceof Error ? e.message : e}`);
     } finally {
@@ -194,7 +194,7 @@ const senderNames = new Map<string, string | null>();
 export const groupSenderName = async (client: Client | null, authorId: string, notifyName?: string | null): Promise<string | null> => {
     if (senderNames.has(authorId)) return senderNames.get(authorId) ?? notifyName ?? null;
     let name: string | null = null;
-    const { data } = await supabase.from("wa_conversations").select("custom_name, name, push_name, phone").eq("chat_id", authorId).maybeSingle();
+    const { data } = await db.from("wa_conversations").select("custom_name, name, push_name, phone").eq("chat_id", authorId).maybeSingle();
     if (data) name = data.custom_name || data.name || (data.push_name ? `~${data.push_name}` : null) || (data.phone ? `+${data.phone}` : null);
     if (!name && client) {
         const c = await withTimeout(client.getContactById(authorId), 5_000);
@@ -214,14 +214,14 @@ export const groupSenderName = async (client: Client | null, authorId: string, n
 
 /** Fixes group messages stored with a private id as the sender name (older syncs). */
 export const backfillGroupSenders = async (client: Client): Promise<number> => {
-    const { data } = await supabase.from("wa_messages").select("sender_id").like("sender_id", "%@lid").like("sender_name", "+%").limit(5000);
+    const { data } = await db.from("wa_messages").select("sender_id").like("sender_id", "%@lid").like("sender_name", "+%").limit(5000);
     const ids = [...new Set((data ?? []).map((r: { sender_id: string }) => r.sender_id))];
     let fixed = 0;
     for (const id of ids) {
         const name = await groupSenderName(client, id);
-        const { error } = await supabase.from("wa_messages").update({ sender_name: name }).eq("sender_id", id).like("sender_name", "+%");
+        const { error } = await db.from("wa_messages").update({ sender_name: name }).eq("sender_id", id).like("sender_name", "+%");
         // the chat list preview ("Name: message") follows
-        await supabase.from("wa_conversations").update({ last_message_sender: name }).eq("is_group", true).eq("last_message_sender", `+${id.split("@")[0]}`);
+        await db.from("wa_conversations").update({ last_message_sender: name }).eq("is_group", true).eq("last_message_sender", `+${id.split("@")[0]}`);
         if (!error) fixed++;
     }
     if (ids.length) log.info(`[Inbox] group sender names fixed for ${fixed} people`);
@@ -239,7 +239,7 @@ export const lookupSenders = async (client: Client | null, ids: string[]): Promi
     const out: Record<string, SenderInfo> = {};
     const todo = ids.filter((id) => { const c = senderInfo.get(id); if (c && Date.now() - c.at < SENDER_TTL) { out[id] = c.info; return false } return true });
     if (!todo.length) return out;
-    const { data } = await supabase.from("wa_conversations").select("chat_id, custom_name, name, push_name, phone, avatar_url").in("chat_id", todo);
+    const { data } = await db.from("wa_conversations").select("chat_id, custom_name, name, push_name, phone, avatar_url").in("chat_id", todo);
     const known = new Map((data ?? []).map((r: { chat_id: string }) => [r.chat_id, r as { chat_id: string; custom_name: string | null; name: string | null; push_name: string | null; phone: string | null; avatar_url: string | null }]));
     let phones = new Map<string, string>();
     const lids = todo.filter((id) => id.endsWith("@lid") && !known.get(id)?.phone);
@@ -296,7 +296,7 @@ export const lookupPerson = async (client: Client | null, id: string): Promise<{
         if (pair?.lid) lid = pair.lid;
     }
     const ids = [...new Set([id, lid, phone ? `${phone}@c.us` : null].filter(Boolean) as string[])];
-    let q = supabase.from("wa_conversations").select("id, chat_id").eq("is_group", false);
+    let q = db.from("wa_conversations").select("id, chat_id").eq("is_group", false);
     q = phone ? q.or(`chat_id.in.(${ids.join(",")}),phone.eq.${phone}`) : q.in("chat_id", ids);
     const { data } = await q.limit(1);
     if (data?.[0]) return { conversation_id: (data[0] as { id: string }).id };

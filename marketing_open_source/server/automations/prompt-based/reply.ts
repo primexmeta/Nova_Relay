@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { env, log } from "../../config";
-import { insertAiInteractionLog } from "../../supabase";
+import { insertAiInteractionLog } from "../../data";
 import { costFor, recordAiUsage } from "../lib/aiUsage";
 import type { PromptAutomationConfig } from "./config";
 import { GOVERNANCE_FRAMEWORK, buildBusinessPrompt, buildSummaryBlock } from "./prompt";
