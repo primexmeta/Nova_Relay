@@ -5,6 +5,7 @@ import { appSecret } from "./secret"
 // the app secret (APP_SECRET or DATA_DIR/secrets.json), so a copied database alone does not reveal them.
 // Changing the app secret makes stored values unreadable: they then read as "not set" and must be entered again.
 
+// "marketing-ai" is the app's old name; it stays here because it is part of the key, so saved secrets keep opening.
 const key = () => Buffer.from(crypto.hkdfSync("sha256", appSecret(), "marketing-ai", "secret-box v1", 32))
 
 export const seal = (plain: string): string => {

@@ -16,7 +16,7 @@ const APPS: { key: AppKey; label: string; sub: string }[] = [
   { key: "local", label: "Local", sub: "This computer, no sign-in" },
 ]
 
-const SERVER_NAME = "marketing-ai"
+const SERVER_NAME = "nova-relay"
 
 /** Numbered steps, ending where the Allow page takes over. */
 function Steps({ items }: { items: React.ReactNode[] }) {
@@ -35,7 +35,7 @@ function Steps({ items }: { items: React.ReactNode[] }) {
 const Code = ({ children }: { children: React.ReactNode }) => <code className="rounded bg-muted px-1 py-0.5 text-xs">{children}</code>
 
 /**
- * How to add Marketing AI to each app: pick the app, then the quickest way in. Every remote way ends the same:
+ * How to add Nova Relay to each app: pick the app, then the quickest way in. Every remote way ends the same:
  * the app opens the Allow page, you tick the tools it may use and press Allow.
  */
 export function ConnectPanel({ url }: { url: string }) {
@@ -43,7 +43,7 @@ export function ConnectPanel({ url }: { url: string }) {
   const current = APPS.find((a) => a.key === app)!
   const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/i.test(url)
 
-  const claudeLink = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent("Marketing AI")}&connectorUrl=${encodeURIComponent(url)}`
+  const claudeLink = `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent("Nova Relay")}&connectorUrl=${encodeURIComponent(url)}`
   const cursorLink = `cursor://anysphere.cursor-deeplink/mcp/install?name=${encodeURIComponent(SERVER_NAME)}&config=${encodeURIComponent(
     typeof btoa === "function" ? btoa(JSON.stringify({ url })) : "",
   )}`
@@ -85,7 +85,7 @@ export function ConnectPanel({ url }: { url: string }) {
 
       <div role="tabpanel" id="connect-panel" aria-labelledby={`connect-tab-${app}`} className="grid min-w-0 gap-4 rounded-lg border bg-muted/20 p-4 sm:p-5">
         <div className="min-w-0">
-          <p className="font-medium text-foreground">{app === "local" ? "Run it on this computer" : `Add Marketing AI to ${current.label}`}</p>
+          <p className="font-medium text-foreground">{app === "local" ? "Run it on this computer" : `Add Nova Relay to ${current.label}`}</p>
           <p className="text-sm text-muted-foreground">
             {app === "local"
               ? "A local server for the owner: every tool, no sign-in, no limits. It works only on the machine that runs the app."
@@ -141,7 +141,7 @@ export function ConnectPanel({ url }: { url: string }) {
               <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Button did nothing? Add it by hand</summary>
               <div className="mt-3 grid gap-3">
                 <p className="text-foreground">
-                  In Claude open <b>Settings &gt; Connectors &gt; Add custom connector</b>, name it Marketing AI and paste:
+                  In Claude open <b>Settings &gt; Connectors &gt; Add custom connector</b>, name it Nova Relay and paste:
                 </p>
                 <CopyBox label="MCP URL" value={url} />
               </div>
@@ -161,7 +161,7 @@ export function ConnectPanel({ url }: { url: string }) {
             </div>
             <Steps
               items={[
-                <>Press the button. Cursor opens with Marketing AI ready to install.</>,
+                <>Press the button. Cursor opens with Nova Relay ready to install.</>,
                 <>Confirm, then choose to sign in.</>,
                 <>
                   The Allow page opens here: tick the tools, review, press <b>Allow</b>.

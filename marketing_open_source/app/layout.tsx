@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const settings = await getSystemSettings()
   
   return {
-    title: settings.company_name ? `${settings.company_name} - Marketing AI` : 'Marketing AI',
+    title: settings.company_name && settings.company_name !== 'Nova Relay' ? `${settings.company_name} - Nova Relay` : 'Nova Relay',
     description: settings.tagline || 'Import contacts and manage campaigns',
     icons: {
       icon: settings.favicon_url || '/favicon.ico',

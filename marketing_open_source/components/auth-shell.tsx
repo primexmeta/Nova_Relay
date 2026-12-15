@@ -8,9 +8,9 @@ export function AuthShell({ tagline, title, subtitle, children, footer, wide = f
                 <div className="flex flex-col items-center mb-8">
                     <div className="flex items-center gap-3 mb-4">
                         <div className="relative h-12 w-12">
-                            <Image src="/logo.svg" alt="Marketing AI logo" width={48} height={48} className="object-contain" priority />
+                            <Image src="/logo.svg" alt="Nova Relay logo" width={48} height={48} className="object-contain" priority />
                         </div>
-                        <h1 className="text-2xl font-bold text-foreground">Marketing AI</h1>
+                        <h1 className="text-2xl font-bold text-foreground">Nova Relay</h1>
                     </div>
                     <p className="text-sm text-muted-foreground text-center">{tagline}</p>
                 </div>

@@ -158,7 +158,7 @@ const BRANDING_COLS = "company_name, tagline, support_email, logo_url, favicon_u
 export const getSystemBranding = async (): Promise<ServiceResult<Row>> => {
     const { data, error } = await getDb().from("system_settings").select(BRANDING_COLS).limit(1).maybeSingle();
     if (error) return errResult("internal", error.message);
-    return okResult((data as Row | null) ?? { company_name: "Marketing AI" });
+    return okResult((data as Row | null) ?? { company_name: "Nova Relay" });
 };
 
 // ─── AI ──────────────────────────────────────────────────────────────────────────────────────────────────────────

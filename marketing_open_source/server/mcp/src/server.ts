@@ -8,7 +8,7 @@ import { registerAutomationListTools } from "./tools/automationListTools";
 import { enableAudit } from "./audit";
 import type { McpContext } from "./helpers";
 
-export const MCP_SERVER_NAME = "marketing-ai";
+export const MCP_SERVER_NAME = "nova-relay";
 export const MCP_SERVER_VERSION = "1.0.0";
 
 export interface BuildMcpServerOptions {

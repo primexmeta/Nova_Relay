@@ -63,14 +63,14 @@ export function SidebarNav({
     company_name: string;
   }>({
     logo_url: "",
-    company_name: "Marketing AI",
+    company_name: "Nova Relay",
   });
 
   // Initialize branding from passed `user` (prefer user's company logo/name)
   useEffect(() => {
     setBranding({
       logo_url: user?.company_logo || "",
-      company_name: user?.company_name || "Marketing AI",
+      company_name: user?.company_name || "Nova Relay",
     });
   }, [user]);
 

@@ -1,6 +1,6 @@
 # MCP (`server/mcp`)
 
-One Model Context Protocol server with every Marketing AI tool, at **one URL: `/mcp`** (Streamable HTTP, OAuth
+One Model Context Protocol server with every Nova Relay tool, at **one URL: `/mcp`** (Streamable HTTP, OAuth
 sign-in), and over stdio for the local owner. Works with Claude Code, Cursor, Claude Desktop and claude.ai.
 
 Anything under `/mcp/...` (the old per-server URLs `/mcp/whatsapp`, `/mcp/crm`, `/mcp/analytics`, `/mcp/automation`)

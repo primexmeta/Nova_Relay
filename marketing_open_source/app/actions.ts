@@ -13,7 +13,7 @@ import { requireOwner } from "@/lib/require-user";
  * Gets system branding settings
  */
 const DEFAULT_SYSTEM_SETTINGS = {
-  company_name: "Marketing AI",
+  company_name: "Nova Relay",
   tagline: "WhatsApp marketing and automation",
   support_email: "",
   logo_url: "",

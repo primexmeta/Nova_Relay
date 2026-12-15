@@ -264,7 +264,7 @@ function GuidePage({ id, props, onOpen }: { id: string; props: ApiDocsProps; onO
   return (
     <article className="max-w-4xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Marketing AI API</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Nova Relay API</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Send WhatsApp messages and work with your contacts, templates, campaigns, inbox and automations from your own code. {routes.length} endpoints, all JSON over HTTPS. Pick one from the list to see its request, response and errors.
         </p>

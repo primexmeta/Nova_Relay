@@ -71,7 +71,7 @@ export const TABLES: Table[] = [
         comment: "Always one row: dashboard branding (name, logo, colours) and the outgoing webhook used by the webhook automation.",
         columns: {
             id,
-            company_name: { type: "text", notNull: true, default: "Marketing AI" },
+            company_name: { type: "text", notNull: true, default: "Nova Relay" },
             tagline: { type: "text" },
             support_email: { type: "text" },
             logo_url: { type: "text" },

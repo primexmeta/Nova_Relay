@@ -89,7 +89,7 @@ export const buildOpenApiSpec = (serverUrl?: string) => {
   return {
     openapi: "3.1.0",
     info: {
-      title: "Marketing AI API",
+      title: "Nova Relay API",
       version: "1.0.0",
       description: [
         "Authentication:", ...AUTH_TEXT.map((t) => `- ${t}`),

@@ -9,7 +9,7 @@ type WhatsAppPreviewProps = {
     senderName?: string
 }
 
-export function WhatsAppPhonePreview({ message, mediaUrl, senderName = "Marketing AI" }: WhatsAppPreviewProps) {
+export function WhatsAppPhonePreview({ message, mediaUrl, senderName = "Nova Relay" }: WhatsAppPreviewProps) {
     const [currentTime, setCurrentTime] = useState("")
     const [messageTime, setMessageTime] = useState("")
 

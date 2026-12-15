@@ -117,7 +117,7 @@ export const EXAMPLES: ExampleMap = {
         body: `{
   "openapi": "3.1.0",
   "info": {
-    "title": "Marketing AI API",
+    "title": "Nova Relay API",
     "version": "1.0.0",
     "description": "Authentication: ..."
   },

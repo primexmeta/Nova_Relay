@@ -82,7 +82,7 @@ export const protectedResourceMetadata = () => ({
     authorization_servers: [issuer()],
     scopes_supported: TOKEN_SCOPES,
     bearer_methods_supported: ["header"],
-    resource_name: "Marketing AI MCP",
+    resource_name: "Nova Relay MCP",
 });
 
 export const authorizationServerMetadata = () => {

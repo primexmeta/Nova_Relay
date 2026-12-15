@@ -234,7 +234,7 @@ export function SystemSettingsForm({
             id="company_name"
             name="company_name"
             type="text"
-            placeholder="Marketing AI"
+            placeholder="Nova Relay"
             defaultValue={initialSettings.company_name}
             required
           />

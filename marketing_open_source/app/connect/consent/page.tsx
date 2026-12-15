@@ -19,7 +19,7 @@ const PROBLEMS: Record<string, string> = {
   used: "This sign-in request was already answered.",
 }
 
-const TAGLINE = "Connect an AI app to Marketing AI"
+const TAGLINE = "Connect an AI app to Nova Relay"
 
 function Problem({ message }: { message: string }) {
   return (
@@ -52,7 +52,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
     <AuthShell
       wide
       tagline={TAGLINE}
-      title={existing ? `Update what ${appName} can use` : `Allow ${appName} to use Marketing AI?`}
+      title={existing ? `Update what ${appName} can use` : `Allow ${appName} to use Nova Relay?`}
       subtitle={
         existing
           ? `Already connected since ${day(existing.connected_at)} with ${existing.tools.length} ${existing.tools.length === 1 ? "tool" : "tools"}. Allow updates that connection.`

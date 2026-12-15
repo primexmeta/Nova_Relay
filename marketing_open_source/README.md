@@ -1,4 +1,4 @@
-# Marketing AI
+# Nova Relay
 
 Self-hosted WhatsApp marketing and automation: link a number by QR code, then run audiences, campaigns, a live inbox,
 AI and rule-based automations, a public REST API and MCP from one dashboard.
