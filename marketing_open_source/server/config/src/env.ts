@@ -1,7 +1,5 @@
 type EnvKey =
     | "APP_SECRET"
-    | "ANTHROPIC_API_KEY"
-    | "ANTHROPIC_MODEL"
     | "MCP_API_KEY"
     | "DEBUG_MODE_ON";
 
@@ -19,8 +17,6 @@ export const env = {
     // Signs and verifies the HS256 tokens the portal sends to /v1 and /mcp (and the ones POST /v1/auth hands out)
     // (generated into DATA_DIR on first run when not set; see lib/secret.ts)
     appSecret: readEnv("APP_SECRET"),
-    anthropicApiKey: readEnv("ANTHROPIC_API_KEY", false),
-    anthropicModel: readEnv("ANTHROPIC_MODEL", false) || "claude-opus-5-5",
     mcpApiKey: readEnv("MCP_API_KEY", false), // Optional - API key for MCP clients (x-api-key header)
     debugModeOn: sourceEnv["DEBUG_MODE_ON"]?.toLowerCase() === "true",
 };

@@ -2,6 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { env, log } from "../../config";
 import { insertAiInteractionLog } from "../../data";
 import { costFor, recordAiUsage } from "../lib/aiUsage";
+import { lowEffort } from "../lib/aiCall";
+import { getAi } from "../../../lib/ai/config";
 import type { PromptAutomationConfig } from "./config";
 import { GOVERNANCE_FRAMEWORK, buildBusinessPrompt, buildSummaryBlock } from "./prompt";
 
@@ -25,8 +27,6 @@ export interface GeneratedReply {
     error?: string;
 }
 
-let client: Anthropic | null = null;
-const getClient = () => (client ??= new Anthropic({ apiKey: env.anthropicApiKey }));
 
 const toMessages = (history: ChatTurn[], incoming: string): Anthropic.MessageParam[] => {
     const messages: Anthropic.MessageParam[] = history
@@ -50,17 +50,19 @@ export const generateReply = async (input: GenerateReplyInput): Promise<Generate
     if (input.summary) system.push({ type: "text", text: buildSummaryBlock(input.summary) });
     const systemPrompt = system.map((b) => b.text).join("\n\n");
 
-    if (!env.anthropicApiKey) {
-        log.error("ANTHROPIC_API_KEY not set — cannot generate AI reply");
-        return { text: null, systemPrompt, error: "ANTHROPIC_API_KEY is not set in the worker .env" };
+    const ai = await getAi();
+    if (!ai) {
+        log.error("No AI key saved — cannot generate AI reply");
+        return { text: null, systemPrompt, error: "Add an Anthropic API key on the AI page to turn on AI replies" };
     }
+    const model = ai.mainModel;
 
     const messages = toMessages(input.history, input.incoming);
     const started = Date.now();
     const logBase = {
         platform: "whatsapp" as const,
         contact_identifier: input.contactIdentifier ?? "",
-        model: env.anthropicModel,
+        model,
         final_prompt: JSON.stringify({ system: systemPrompt, messages }, null, 2),
         system_prompt: systemPrompt,
         user_input: input.incoming,
@@ -68,11 +70,11 @@ export const generateReply = async (input: GenerateReplyInput): Promise<Generate
     };
 
     try {
-        const response = await getClient().messages.create({
-            model: env.anthropicModel,
+        const response = await ai.client.messages.create({
+            model,
             max_tokens: 16000,
-            // chat replies: low effort keeps latency and cost down
-            output_config: { effort: "low" },
+            // chat replies: low effort keeps latency and cost down (on models that take an effort setting)
+            ...lowEffort(model),
             system,
             messages,
         });
@@ -90,11 +92,11 @@ export const generateReply = async (input: GenerateReplyInput): Promise<Generate
                 latency_ms: Date.now() - started,
                 feature: "ai_reply",
                 ...usage,
-                cost_usd: costFor(env.anthropicModel, usage.input_tokens, usage.output_tokens),
+                cost_usd: costFor(model, usage.input_tokens, usage.output_tokens),
             });
         } else {
             // dashboard preview chat: no contact, but the tokens are real and billed
-            recordAiUsage({ feature: "ai_reply_preview", model: env.anthropicModel, usage, startedAt: started });
+            recordAiUsage({ feature: "ai_reply_preview", model, usage, startedAt: started });
         }
         return { text, systemPrompt, error: text ? undefined : `No reply generated (stop_reason: ${response.stop_reason})` };
     } catch (error) {

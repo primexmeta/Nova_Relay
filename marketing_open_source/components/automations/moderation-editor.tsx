@@ -263,7 +263,7 @@ function TestPanel({ config }: { config: ModerationConfig }) {
                     {result.words.length > 0 && <p>Blocked word(s): {result.words.join(", ")}</p>}
                     {result.ai?.flagged && <p>AI: {result.ai.category ?? "flagged"} — {result.ai.reason}</p>}
                     {result.ai && !result.ai.flagged && <p>AI: looks fine</p>}
-                    {result.ai_status === "unavailable" && <p className="text-amber-700">AI check unavailable — add a valid ANTHROPIC_API_KEY to the worker.</p>}
+                    {result.ai_status === "unavailable" && <p className="text-amber-700">AI check unavailable — add a working Anthropic API key on the <a href="/ai-settings" className="underline">AI page</a>.</p>}
                     {result.ai_status === "skipped" && <p className="opacity-70">AI not needed — a blocked word already matched.</p>}
                 </div>
             )}

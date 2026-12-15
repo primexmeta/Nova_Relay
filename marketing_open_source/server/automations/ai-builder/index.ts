@@ -1,1 +1,1 @@
-export { generateFlow, proposalSchema, BUILDER_MODEL, type FlowProposal, type BuilderResult } from "./generate";
+export { generateFlow, proposalSchema, type FlowProposal, type BuilderResult } from "./generate";

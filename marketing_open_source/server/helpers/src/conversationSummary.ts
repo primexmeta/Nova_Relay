@@ -1,10 +1,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { recordAiUsage } from "../../automations/lib/aiUsage";
+import { getAi } from "../../../lib/ai/config";
 import { env, log } from "../../config";
 import { getConversationSummary, upsertConversationSummary } from "../../data";
 import type { ChatHistoryMessage } from "./chatHistory";
 
-const SUMMARY_MODEL = env.anthropicModel;
 
 /**
  * Scales the summary token budget based on total message count.
@@ -114,8 +114,9 @@ export const refreshConversationSummary = async (
 ): Promise<void> => {
     if (messages.length === 0) return;
 
-    const apiKey = env.anthropicApiKey;
-    if (!apiKey) return; // silently skip — don't spam logs, AI key not set
+    const ai = await getAi();
+    if (!ai) return; // silently skip: no AI key saved
+    const model = ai.fastModel;
 
     try {
         const existing = await getConversationSummary(contactNumber);
@@ -127,16 +128,15 @@ export const refreshConversationSummary = async (
         const totalCount = Math.max(existing?.message_count ?? 0, messages.length);
         const maxTokens = summaryMaxTokens(totalCount);
 
-        const client = new Anthropic({ apiKey });
         const prompt = buildSummaryPrompt(existing?.summary ?? null, messages, totalCount);
 
         const startedAt = Date.now();
-        const response = await client.messages.create({
-            model: SUMMARY_MODEL,
+        const response = await ai.client.messages.create({
+            model,
             max_tokens: maxTokens,
             messages: [{ role: "user", content: prompt }],
         });
-        recordAiUsage({ feature: "wa_summary", model: SUMMARY_MODEL, usage: response.usage, contact: contactNumber, platform: "whatsapp", startedAt });
+        recordAiUsage({ feature: "wa_summary", model, usage: response.usage, contact: contactNumber, platform: "whatsapp", startedAt });
 
         const textBlock = response.content.find((b) => b.type === "text");
         if (!textBlock || textBlock.type !== "text") return;

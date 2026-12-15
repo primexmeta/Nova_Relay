@@ -12,6 +12,7 @@ import { moderationGroupStatus, testModeration } from "../../automations/moderat
 import { automodGroupStatus, testAutomod } from "../../automations/automod";
 import { listSubmissions, loadCommands, previewCommand } from "../../automations/commands";
 import { loadEngagement } from "../../automations/engagement";
+import { getAiStatus } from "../../../lib/ai/config";
 import { channelUnavailableMessage, senderForChannel, isChannel } from "../../channels";
 
 // Worker side of the web ↔ worker automation interface (all under /v1/automations).
@@ -25,15 +26,15 @@ const router = Router();
  * Whether the worker can actually run automations right now.
  */
 router.get("/status", authenticateJWT, async (_req: Request, res: Response) => {
-    const [prompt, faq, commands, engagement] = await Promise.all([
-        loadPromptAutomation(), loadFaqAutomation(), loadCommands(), loadEngagement(),
+    const [prompt, faq, commands, engagement, ai] = await Promise.all([
+        loadPromptAutomation(), loadFaqAutomation(), loadCommands(), loadEngagement(), getAiStatus(),
     ]);
     const card = (a: { enabled: boolean; channel: string }) => ({ enabled: a.enabled, channel: a.channel });
     res.json({
         worker: "online",
         whatsapp_ready: getIsClientReady(),
-        ai_configured: !!env.anthropicApiKey,
-        model: env.anthropicModel,
+        ai_configured: ai.configured,
+        model: ai.mainModel,
         automations: { prompt_based: card(prompt), faq: card(faq), command_based: card(commands), quiz_poll_challenge: card(engagement) },
     });
 });

@@ -3,8 +3,9 @@ import { z } from "zod";
 import { env, log } from "../../config";
 import { insertAiInteractionLog } from "../../data";
 import { costFor } from "../lib/aiUsage";
+import { lowEffort } from "../lib/aiCall";
+import { getAi } from "../../../lib/ai/config";
 
-export const BUILDER_MODEL = "claude-haiku-5-5";
 
 
 // The flow the builder produces: a keyword-triggered conversation, one step per message,
@@ -81,16 +82,16 @@ const SYSTEM = `You design WhatsApp conversation flows for a small business. Cal
 
 A flow is started by a trigger keyword. Its first step sends a message. Each step may offer options: when the customer's reply contains one of an option's match keywords, the flow moves to that option's next_step (or ends if next_step is null). fallback_step handles replies that match nothing. Keep flows short; every step id referenced must exist in steps. Write the actual customer-facing message copy, warm and specific.`;
 
-let client: Anthropic | null = null;
-const getClient = () => (client ??= new Anthropic({ apiKey: env.anthropicApiKey }));
 
 export type BuilderResult =
     | { ok: true; proposal: FlowProposal; inputTokens: number; outputTokens: number; costUsd: number }
     | { ok: false; error: string; inputTokens: number; outputTokens: number; costUsd: number };
 
-/** One Haiku call with the forced tool; the result is validated before it is returned. Usage is logged either way. */
+/** One call with the fast model from the AI page; the result is validated before it is returned. Usage is logged either way. */
 export const generateFlow = async (prompt: string, currentFlow?: unknown): Promise<BuilderResult> => {
-    if (!env.anthropicApiKey) return { ok: false, error: "AI is not configured on this worker", inputTokens: 0, outputTokens: 0, costUsd: 0 };
+    const ai = await getAi();
+    if (!ai) return { ok: false, error: "Add an Anthropic API key on the AI page to use the AI builder", inputTokens: 0, outputTokens: 0, costUsd: 0 };
+    const model = ai.fastModel;
 
     const userContent = currentFlow
         ? `${prompt}\n\nThe flow as it is now (change only what I ask, keep the rest):\n${JSON.stringify(currentFlow)}`
@@ -100,18 +101,19 @@ export const generateFlow = async (prompt: string, currentFlow?: unknown): Promi
     let inputTokens = 0;
     let outputTokens = 0;
     try {
-        const response = await getClient().messages.create({
-            model: BUILDER_MODEL,
-            max_tokens: 4000,
-            thinking: { type: "disabled" },
+        // no forced tool_choice or thinking setting: the newest models reject both (see lib/aiCall.ts)
+        const response = await ai.client.messages.create({
+            model,
+            max_tokens: 16000,
+            ...lowEffort(model),
             system: SYSTEM,
             messages: [{ role: "user", content: userContent }],
             tools: [PROPOSE_TOOL],
-            tool_choice: { type: "tool", name: "propose_flow" },
+            tool_choice: { type: "auto" },
         });
         inputTokens = response.usage.input_tokens;
         outputTokens = response.usage.output_tokens;
-        const costUsd = (costFor(BUILDER_MODEL, inputTokens, outputTokens) ?? 0);
+        const costUsd = (costFor(model, inputTokens, outputTokens) ?? 0);
 
         const call = response.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
         const parsed = call ? proposalSchema.safeParse(call.input) : null;
@@ -121,7 +123,7 @@ export const generateFlow = async (prompt: string, currentFlow?: unknown): Promi
         await insertAiInteractionLog({
             platform: "whatsapp",
             contact_identifier: "ai_builder",
-            model: BUILDER_MODEL,
+            model: model,
             status: ok ? "success" : "error",
             feature: "ai_builder",
             user_input: prompt,
@@ -139,6 +141,6 @@ export const generateFlow = async (prompt: string, currentFlow?: unknown): Promi
     } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         log.error(`[AiBuilder] generation failed: ${message}`);
-        return { ok: false, error: message, inputTokens, outputTokens, costUsd: (costFor(BUILDER_MODEL, inputTokens, outputTokens) ?? 0) };
+        return { ok: false, error: message, inputTokens, outputTokens, costUsd: (costFor(model, inputTokens, outputTokens) ?? 0) };
     }
 };

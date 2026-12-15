@@ -14,9 +14,9 @@ import { sessionFromCookieHeader } from "../../../lib/auth/session";
 
 const router = Router();
 
-// The browser may read every table except the owner's password hash, and change only what the owner could change
+// The browser may read every table except the owner's password hash and saved credentials, and change only what the owner could change
 // before (the server writes the inbox, the connection state and the audit logs).
-const HIDDEN = new Set(["app_owner"]);
+const HIDDEN = new Set(["app_owner", "credentials", "ai_settings"]);
 const READ_ONLY = new Set(["whatsapp_connections", "wa_conversations", "wa_messages", "ai_interaction_log", "mcp_tool_log"]);
 
 const MIME: Record<string, string> = {

@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Eye, EyeOff, Key, Loader2, LogOut, Mail, Save } from "lucide-react";
+import { Key, Loader2, LogOut, Mail, Save } from "lucide-react";
+import { PasswordInput } from "@/components/password-input";
 import { updateOwnerName, updateOwnerPassword } from "@/app/profile-actions";
 import { logout } from "@/lib/auth.actions";
 
@@ -14,20 +15,6 @@ const MIN_PASSWORD = 10;
 interface ProfileFormProps {
     userEmail?: string;
     userName?: string | null;
-}
-
-/** A password input with a show/hide eye. The icon shows the state: open eye = readable now, struck eye = hidden. */
-function PasswordInput({ id, value, onChange, placeholder, autoComplete, disabled }: { id: string; value: string; onChange: (v: string) => void; placeholder: string; autoComplete: string; disabled?: boolean }) {
-    const [show, setShow] = useState(false);
-    return (
-        <div className="relative">
-            <Input id={id} type={show ? "text" : "password"} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete} disabled={disabled} className="pr-10" />
-            <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"}
-                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground">
-                {show ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-            </button>
-        </div>
-    );
 }
 
 export function ProfileForm({ userEmail, userName }: ProfileFormProps) {

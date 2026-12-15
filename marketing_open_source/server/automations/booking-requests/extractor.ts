@@ -1,11 +1,8 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { recordAiUsage } from "../lib/aiUsage";
-import { env, log } from "../../config";
+import type Anthropic from "@anthropic-ai/sdk";
+import { callAiTool } from "../lib/aiCall";
+import { log } from "../../config";
 import { loadPromptAutomation } from "../prompt-based";
 import type { BookingRequestsConfig } from "./config";
-
-let client: Anthropic | null = null;
-const getClient = () => (client ??= new Anthropic({ apiKey: env.anthropicApiKey }));
 
 const BOOKING_TOOL: Anthropic.Tool = {
     name: "record_booking_intent",
@@ -41,7 +38,7 @@ const businessProfile = async (): Promise<string> => {
 
 /** One Claude call: is this a booking request, and if so what do we already know? Never throws. */
 export const extractBookingIntent = async (config: BookingRequestsConfig, message: string, contact?: string): Promise<BookingIntent | null> => {
-    if (!env.anthropicApiKey || !message.trim()) return null;
+    if (!message.trim()) return null;
     try {
         const profile = await businessProfile();
         const system = [
@@ -50,19 +47,7 @@ export const extractBookingIntent = async (config: BookingRequestsConfig, messag
             config.business_context ? `Additional notes: ${config.business_context}` : "",
         ].filter(Boolean).join("\n\n");
 
-        const startedAt = Date.now();
-        const response = await getClient().messages.create({
-            model: "claude-haiku-5-5",
-            max_tokens: 300,
-            thinking: { type: "disabled" },
-            system,
-            messages: [{ role: "user", content: message }],
-            tools: [BOOKING_TOOL],
-            tool_choice: { type: "tool", name: "record_booking_intent" },
-        });
-        recordAiUsage({ feature: "booking_requests", model: "claude-haiku-5-5", usage: response.usage, contact, startedAt });
-
-        const toolUse = response.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+        const toolUse = await callAiTool({ feature: "booking_requests", system: system, message, tool: BOOKING_TOOL, contact });
         if (!toolUse) return null;
         return toolUse.input as BookingIntent;
     } catch (err) {

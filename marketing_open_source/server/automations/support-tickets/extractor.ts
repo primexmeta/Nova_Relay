@@ -1,11 +1,8 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { recordAiUsage } from "../lib/aiUsage";
-import { env, log } from "../../config";
+import type Anthropic from "@anthropic-ai/sdk";
+import { callAiTool } from "../lib/aiCall";
+import { log } from "../../config";
 import { loadPromptAutomation } from "../prompt-based";
 import type { SupportTicketsConfig } from "./config";
-
-let client: Anthropic | null = null;
-const getClient = () => (client ??= new Anthropic({ apiKey: env.anthropicApiKey }));
 
 const TICKET_TOOL: Anthropic.Tool = {
     name: "record_issue",
@@ -39,7 +36,7 @@ const businessProfile = async (): Promise<string> => {
 
 /** One Claude call: is this a support issue, and is there enough detail to log it? Never throws. */
 export const extractIssue = async (config: SupportTicketsConfig, message: string, contact?: string): Promise<IssueIntent | null> => {
-    if (!env.anthropicApiKey || !message.trim()) return null;
+    if (!message.trim()) return null;
     try {
         const profile = await businessProfile();
         const system = [
@@ -48,19 +45,7 @@ export const extractIssue = async (config: SupportTicketsConfig, message: string
             config.business_context ? `Additional notes: ${config.business_context}` : "",
         ].filter(Boolean).join("\n\n");
 
-        const startedAt = Date.now();
-        const response = await getClient().messages.create({
-            model: "claude-haiku-5-5",
-            max_tokens: 300,
-            thinking: { type: "disabled" },
-            system,
-            messages: [{ role: "user", content: message }],
-            tools: [TICKET_TOOL],
-            tool_choice: { type: "tool", name: "record_issue" },
-        });
-        recordAiUsage({ feature: "support_tickets", model: "claude-haiku-5-5", usage: response.usage, contact, startedAt });
-
-        const toolUse = response.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+        const toolUse = await callAiTool({ feature: "support_tickets", system: system, message, tool: TICKET_TOOL, contact });
         if (!toolUse) return null;
         return toolUse.input as IssueIntent;
     } catch (err) {

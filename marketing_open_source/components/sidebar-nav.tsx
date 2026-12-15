@@ -20,6 +20,7 @@ import {
   Sparkles,
   ClipboardList,
   Webhook,
+  BrainCircuit,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { logout } from "@/lib/auth.actions";
@@ -42,6 +43,7 @@ const whatsappLinks: NavLink[] = [
   { href: "/whatsapp/automation", label: "Automation", icon: Bot },
   { href: "/whatsapp/webhook-automation", label: "Webhook Automation", icon: Webhook },
   { href: "/whatsapp/settings", label: "Settings", icon: Settings },
+  { href: "/ai-settings", label: "AI", icon: BrainCircuit },
   { href: "/whatsapp-api/documentation", label: "API", icon: Code2 },
   { href: "/logs/whatsapp", label: "WhatsApp Logs", icon: MessageCircle },
   { href: "/logs/ai", label: "AI Logs", icon: ClipboardList },

@@ -124,6 +124,39 @@ export const TABLES: Table[] = [
         seed: [{}],
     },
     {
+        name: "credentials",
+        comment: "Saved credentials for outside services (like n8n's): one row per account, its secret fields encrypted with the app secret and never sent to the browser.",
+        columns: {
+            id,
+            /** what it is for, e.g. "anthropic" */
+            type: { type: "text", notNull: true, oneOf: ["anthropic"] },
+            name: { type: "text", notNull: true },
+            /** JSON of the secret fields, AES-256-GCM sealed (lib/secret-box.ts) */
+            data_enc: { type: "text", notNull: true },
+            /** safe to show: e.g. the key's last 4 characters */
+            hint: { type: "text" },
+            created_at: nowNN,
+            updated_at: nowNN,
+        },
+        indexes: [{ name: "credentials_type_idx", columns: ["type", "created_at desc"] }],
+    },
+    {
+        name: "ai_settings",
+        comment: "Always one row: which saved credential the AI features use and which models they call.",
+        columns: {
+            id,
+            credential_id: { type: "uuid", references: { table: "credentials", column: "id", onDelete: "set null" } },
+            /** replies and moderation */
+            main_model: { type: "text", notNull: true, default: "claude-opus-5-5" },
+            /** summaries, extraction, tags, translation, the AI builder */
+            fast_model: { type: "text", notNull: true, default: "claude-haiku-5-5" },
+            created_at: now,
+            updated_at: now,
+        },
+        indexes: [{ name: "ai_settings_credential_idx", columns: ["credential_id"] }],
+        seed: [{}],
+    },
+    {
         name: "whatsapp_api_settings",
         comment: "Always one row: the public REST API key plus the rate limit, per-message cooldown and break for messages sent through the API and automations.",
         columns: {
