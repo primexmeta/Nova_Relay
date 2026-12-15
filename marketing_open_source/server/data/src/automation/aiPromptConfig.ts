@@ -42,10 +42,10 @@ export const upsertAiPromptConfig = async (
     payload: Partial<Omit<AiPromptConfig, "id" | "platform" | "created_at" | "updated_at">>
 ): Promise<boolean> => {
     try {
+        // upsert: the row may not exist yet (F2)
         const { error } = await db
             .from("ai_prompt_config")
-            .update({ ...payload, updated_at: new Date().toISOString() })
-            .eq("platform", platform);
+            .upsert({ ...payload, platform, updated_at: new Date().toISOString() }, { onConflict: "platform" });
 
         if (error) {
             log.error(`Error updating AI prompt config: ${error.message}`);

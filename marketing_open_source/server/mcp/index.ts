@@ -14,6 +14,7 @@ export {
     buildAnalyticsMcpServer,
     buildCrmMcpServer,
     buildAutomationMcpServer,
+    buildAllMcpServer,
     MCP_SERVER_NAME,
     MCP_SERVER_VERSION,
 } from "./src/server";

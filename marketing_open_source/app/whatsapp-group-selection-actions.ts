@@ -1,7 +1,7 @@
 "use server"
 
 import { requireOwner } from "@/lib/require-user"
-import { getDb } from "@/lib/db";
+import { listAudienceGroups, linkAudienceGroup, unlinkAudienceGroup } from "@/server/data/src/audiences/audiences";
 import { revalidatePath } from "next/cache"
 
 
@@ -11,89 +11,38 @@ export interface SelectedGroup {
   group_name: string | null
 }
 
-// Get selected groups for an audience
+// Get selected groups for an audience (logic shared with /v1/audience/:id/groups and the crm MCP tools)
 export async function getSelectedGroups(audienceId: string) {
     await requireOwner()
-  try {
-    const db = getDb()
-    
-    const { data, error } = await db
-      .from("whatsapp_groups")
-      .select("id, group_id, group_name")
-      .eq("audience_id", audienceId)
-    
-    if (error) {
-      console.error("Error fetching selected groups:", error)
-      return { success: false, error: error.message, data: [] }
-    }
-    
-    return { success: true, data: data as SelectedGroup[] }
-  } catch (error) {
-    console.error("Error in getSelectedGroups:", error)
-    return { 
-      success: false, 
-      error: error instanceof Error ? error.message : "Unknown error",
-      data: []
-    }
+  const result = await listAudienceGroups(audienceId)
+  if (result.error !== undefined) {
+    console.error("Error fetching selected groups:", result.message)
+    return { success: false, error: result.message, data: [] }
   }
+  return { success: true, data: result.data as SelectedGroup[] }
 }
 
 // Add a group to an audience
 export async function addGroupToAudience(audienceId: string, groupId: string, groupName: string) {
     await requireOwner()
-  try {
-    const db = getDb()
-    
-    const { data, error } = await db
-      .from("whatsapp_groups")
-      .insert({
-        audience_id: audienceId,
-        group_id: groupId,
-        group_name: groupName
-      })
-      .select()
-      .single()
-    
-    if (error) {
-      console.error("Error adding group:", error)
-      return { success: false, error: error.message }
-    }
-    
-    revalidatePath(`/whatsapp/audiences/${audienceId}`)
-    return { success: true, data }
-  } catch (error) {
-    console.error("Error in addGroupToAudience:", error)
-    return { 
-      success: false, 
-      error: error instanceof Error ? error.message : "Unknown error"
-    }
+  const result = await linkAudienceGroup(audienceId, groupId, groupName)
+  if (result.error !== undefined) {
+    console.error("Error adding group:", result.message)
+    return { success: false, error: result.message }
   }
+  revalidatePath(`/whatsapp/audiences/${audienceId}`)
+  return { success: true, data: result.data }
 }
 
 // Remove a group from an audience
 export async function removeGroupFromAudience(audienceId: string, groupId: string) {
     await requireOwner()
-  try {
-    const db = getDb()
-    
-    const { error } = await db
-      .from("whatsapp_groups")
-      .delete()
-      .eq("audience_id", audienceId)
-      .eq("group_id", groupId)
-    
-    if (error) {
-      console.error("Error removing group:", error)
-      return { success: false, error: error.message }
-    }
-    
-    revalidatePath(`/whatsapp/audiences/${audienceId}`)
-    return { success: true }
-  } catch (error) {
-    console.error("Error in removeGroupFromAudience:", error)
-    return { 
-      success: false, 
-      error: error instanceof Error ? error.message : "Unknown error"
-    }
+  const result = await unlinkAudienceGroup(audienceId, groupId)
+  // removing a group that is already gone counts as done, as before
+  if (result.error && result.error !== "not_found") {
+    console.error("Error removing group:", result.message)
+    return { success: false, error: result.message }
   }
+  revalidatePath(`/whatsapp/audiences/${audienceId}`)
+  return { success: true }
 }

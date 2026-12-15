@@ -1,6 +1,7 @@
 import type { Client } from "whatsapp-web.js";
 import { log, sendMessageWithRetry } from "../../config";
 import { insertAutoReplyLog } from "../../data";
+import { isOptedOut } from "../../data/src/optOuts/optOuts";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
 import { zonedNow } from "../lib/time";
 import { normalizeScheduledConfig, type ScheduledActionsConfig, type ScheduledItem } from "./config";
@@ -43,6 +44,11 @@ export const sendItem = async (
     const errors: string[] = [];
     for (const [i, chatId] of recipients.entries()) {
         if (i > 0) await new Promise((r) => setTimeout(r, cfg.gap_seconds * 1000));
+        // groups are exempt; a person who opted out is skipped
+        if (await isOptedOut(chatId)) {
+            errors.push(`${chatId}: opted out, not sent`);
+            continue;
+        }
         try {
             await sendMessageWithRetry(client, chatId, text);
             sent++;

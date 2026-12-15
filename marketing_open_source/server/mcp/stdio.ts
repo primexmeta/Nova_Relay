@@ -1,66 +1,52 @@
 #!/usr/bin/env -S npx tsx
 /**
- * stdio ↔ HTTP MCP bridge.
- * ------------------------
- * Lets any stdio-based MCP client (Claude Code, Cursor, Claude Desktop) plug
- * into this backend's MCP suite the same way any stdio MCP server is added — via a
- * `command`/`args` entry — without the client needing native HTTP-MCP support.
+ * Local stdio MCP server.
+ * -----------------------
+ * Builds one of the MCP servers inside this process and serves it over stdio, for clients that start a local
+ * command (Claude Desktop, Cursor, Claude Code with `command`/`args`). It reads the same database as the app
+ * (DATA_DIR or DATABASE_URL from .env), so it must run on the machine that hosts the app.
  *
- * It connects to the running backend's HTTP MCP endpoint (`/mcp/<server>`) and
- * transparently forwards `tools/list` and `tools/call` over stdio. This also
- * means the WhatsApp server keeps using the single live Puppeteer session in the
- * backend instead of trying to start its own.
+ * No key and no HTTP: whoever can start this process can already read the app's data folder, so it runs as the
+ * owner with every scope. Remote clients use the HTTP endpoint /mcp/<server> and sign in with OAuth instead.
+ *
+ * WhatsApp tools that need the live WhatsApp session (it lives in the app process) answer "not ready" here.
+ * Database tools work, and queued sends (wa_send_text, wa_send_media) are picked up by the running app's outbox.
  *
  * Usage:
- *   npm run --silent mcp:stdio -- <server> # e.g. whatsapp
+ *   npm run --silent mcp:stdio -- <server>   # whatsapp | analytics | crm | automation | all
  *
- * Env:
- *   MCP_BACKEND_URL   Base URL of the backend (default http://localhost:3000)
- *   MCP_API_KEY       Sent as `x-api-key` (or use MCP_BEARER_TOKEN for a JWT)
- *   MCP_BEARER_TOKEN  Sent as `Authorization: Bearer <token>` (alternative auth)
- *
- * NOTE: stdout is the MCP channel — all diagnostics go to stderr only.
+ * stdout is the MCP channel, so every log line is sent to stderr.
  */
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { ListToolsRequestSchema, CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import dotenv from "dotenv";
 
-const serverName = process.argv[2] ?? "whatsapp";
-const backendUrl = (process.env.MCP_BACKEND_URL ?? "http://localhost:3000").replace(/\/+$/, "");
-const apiKey = process.env.MCP_API_KEY;
-const bearer = process.env.MCP_BEARER_TOKEN;
+// keep stdout clean for JSON-RPC: app logs go to stderr
+console.log = console.error;
+console.info = console.error;
+console.debug = console.error;
 
-const headers: Record<string, string> = {};
-if (bearer) headers["Authorization"] = `Bearer ${bearer}`;
-else if (apiKey) headers["x-api-key"] = apiKey;
+dotenv.config({ path: ".env.local", quiet: true });
+dotenv.config({ path: ".env", quiet: true });
 
 const main = async (): Promise<void> => {
-    const endpoint = `${backendUrl}/mcp/${serverName}`;
-    console.error(`[mcp-bridge] connecting to ${endpoint} …`);
+    const { ensureSecrets } = await import("../../lib/secret");
+    ensureSecrets();
+    const { StdioServerTransport } = await import("@modelcontextprotocol/sdk/server/stdio.js");
+    const { MCP_SERVERS, getMcpServerDef } = await import("./src/registry");
 
-    const remote = new Client({ name: `${serverName}-stdio-bridge`, version: "1.0.0" });
-    const httpTransport = new StreamableHTTPClientTransport(new URL(endpoint), {
-        requestInit: { headers },
-    });
-    await remote.connect(httpTransport);
-    console.error(`[mcp-bridge] connected to ${serverName} MCP server`);
+    const name = process.argv[2] ?? "all";
+    const def = getMcpServerDef(name);
+    if (!def) {
+        console.error(`[mcp-stdio] unknown server "${name}". Use one of: ${MCP_SERVERS.map((s) => s.name).join(", ")}`);
+        process.exit(1);
+    }
 
-    const local = new Server(
-        { name: `marketing-ai-${serverName}`, version: "1.0.0" },
-        { capabilities: { tools: {} } }
-    );
-
-    // Forward tool discovery and invocation straight through to the backend.
-    local.setRequestHandler(ListToolsRequestSchema, async () => remote.listTools());
-    local.setRequestHandler(CallToolRequestSchema, async (request) => remote.callTool(request.params));
-
-    await local.connect(new StdioServerTransport());
-    console.error(`[mcp-bridge] stdio bridge ready for "${serverName}"`);
+    // no live WhatsApp client in this process
+    const server = def.build({ getClient: () => null });
+    await server.connect(new StdioServerTransport());
+    console.error(`[mcp-stdio] "${name}" ready on stdio`);
 
     const shutdown = async () => {
-        await Promise.allSettled([local.close(), remote.close()]);
+        await server.close().catch(() => undefined);
         process.exit(0);
     };
     process.on("SIGINT", shutdown);
@@ -68,6 +54,6 @@ const main = async (): Promise<void> => {
 };
 
 main().catch((error) => {
-    console.error(`[mcp-bridge] fatal: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`[mcp-stdio] fatal: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
 });

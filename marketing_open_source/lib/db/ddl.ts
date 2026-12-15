@@ -75,6 +75,14 @@ export const createTable = (t: Table, d: Dialect): string[] => {
     const head = d === "sqlite" ? `-- ${t.comment}\n` : ""
     const out = [`${head}CREATE TABLE IF NOT EXISTS ${quoteIdent(t.name)} (\n    ${lines.join(",\n    ")}\n)`]
     if (d === "postgres") out.push(`COMMENT ON TABLE ${quoteIdent(t.name)} IS '${t.comment.replace(/'/g, "''")}'`)
+    if (d === "postgres" && t.rls === "server_only") {
+        // only the role this server connects as may read or write the table
+        const policy = quoteIdent(`${t.name}_server_only`)
+        out.push(`ALTER TABLE ${quoteIdent(t.name)} ENABLE ROW LEVEL SECURITY`)
+        out.push(`ALTER TABLE ${quoteIdent(t.name)} FORCE ROW LEVEL SECURITY`)
+        out.push(`DROP POLICY IF EXISTS ${policy} ON ${quoteIdent(t.name)}`)
+        out.push(`CREATE POLICY ${policy} ON ${quoteIdent(t.name)} TO CURRENT_USER USING (true) WITH CHECK (true)`)
+    }
     for (const i of t.indexes ?? []) {
         out.push(`CREATE ${i.unique ? "UNIQUE " : ""}INDEX IF NOT EXISTS ${quoteIdent(i.name)} ON ${quoteIdent(t.name)} (${i.columns.map(indexColumn).join(", ")})${i.where ? ` WHERE ${indexWhere(i.where, t, d)}` : ""}`)
     }

@@ -2,6 +2,7 @@
  * The whole app in one Node process.
  *
  *   /v1/*, /mcp, /mcp/*, /health  -> the Express API (server/app.ts)
+ *   /oauth/*, /.well-known/oauth-* -> MCP OAuth (server/oauth)
  *   /files/*, /api/db, /api/realtime -> files and the dashboard's database access (server/routes/src/dbRoutes.ts)
  *   everything else               -> Next.js (the dashboard, /api routes, static files)
  *
@@ -19,9 +20,16 @@ dotenv.config({ path: ".env", quiet: true });
 // APP_SECRET and MCP_API_KEY: from the environment, or generated once into DATA_DIR on first run
 ensureSecrets();
 
-const API_PREFIXES = ["/v1", "/mcp", "/health", "/files", "/api/db", "/api/realtime"];
+const API_PREFIXES = ["/v1", "/mcp", "/health", "/files", "/api/db", "/api/realtime",
+    // MCP OAuth (server/oauth); the consent screen itself is the Next page /connect/consent
+    "/oauth", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"];
 const isApiPath = (pathname: string) =>
     API_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+// "/mcp" is both the API's server list (JSON) and the dashboard's MCP page: a browser page load, a Next client
+// navigation (RSC header) or a server action (Next-Action header) goes to Next, everything else to the API.
+const isDashboardMcpPage = (pathname: string, req: import("node:http").IncomingMessage) =>
+    pathname === "/mcp" &&
+    Boolean(req.headers["next-action"] || req.headers["rsc"] || (req.method === "GET" && String(req.headers.accept ?? "").includes("text/html")));
 
 const main = async () => {
     const dev = process.env.NODE_ENV !== "production";
@@ -39,10 +47,12 @@ const main = async () => {
 
     const server = createServer((req, res) => {
         const { pathname } = parse(req.url ?? "/");
-        if (isApiPath(pathname ?? "/")) {
+        if (isApiPath(pathname ?? "/") && !isDashboardMcpPage(pathname ?? "/", req)) {
             api(req, res);
             return;
         }
+        // the visitor's address for Next server actions (owner sign-in limit); a client cannot set it
+        req.headers["x-mkt-socket-ip"] = req.socket.remoteAddress ?? "unknown";
         handleNext(req, res).catch((error: unknown) => {
             log.error(`Next request failed: ${error instanceof Error ? error.message : String(error)}`);
             if (!res.headersSent) res.statusCode = 500;

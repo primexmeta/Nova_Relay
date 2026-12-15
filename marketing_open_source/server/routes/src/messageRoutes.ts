@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
-import { authenticateJWT, log } from "../../config";
+import { requireAuth, log } from "../../config";
 import { insertInboxMessage } from "../../data";
 
 const router = Router();
@@ -9,7 +9,7 @@ const router = Router();
  * POST /message
  * Queue WhatsApp message for sending (requires authentication)
  */
-router.post("/", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/", requireAuth("write"), async (req: Request, res: Response) => {
     try {
         const { phone_number, message, media_url } = req.body;
 

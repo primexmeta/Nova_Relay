@@ -5,6 +5,7 @@ import {
     buildAnalyticsMcpServer,
     buildCrmMcpServer,
     buildAutomationMcpServer,
+    buildAllMcpServer,
 } from "./server";
 
 /**
@@ -47,20 +48,26 @@ export const MCP_SERVERS: McpServerDef[] = [
     {
         name: "analytics",
         title: "Analytics",
-        description: "WhatsApp rate-limit/stats, auto-reply logs and automation settings (read-only).",
+        description: "Send limits, automation replies, campaign sending log, AI calls, cost and status, MCP audit (read-only).",
         build: () => buildAnalyticsMcpServer(),
     },
     {
         name: "crm",
         title: "CRM",
-        description: "WhatsApp audiences, contact upload and the opt-out registry.",
+        description: "Audiences, contacts, opt-outs, templates, media, campaigns, leads, bookings, tickets, feedback, tags and webhook contacts.",
         build: () => buildCrmMcpServer(),
     },
     {
         name: "automation",
         title: "Automation",
-        description: "AI auto-reply automation config: feature toggles, prompt config and conditional flows.",
+        description: "The 21 automation cards (config, on/off, previews, send-now actions), master settings and conditional flows.",
         build: () => buildAutomationMcpServer(),
+    },
+    {
+        name: "all",
+        title: "All tools",
+        description: "Every tool from the four servers above on one endpoint, for one sign-in.",
+        build: ({ getClient }) => buildAllMcpServer({ getClient }),
     },
 ];
 

@@ -120,15 +120,17 @@ export async function fetchWhatsAppGroups() {
 }
 
 /**
- * What the browser needs to open the QR stream: a short-lived token for the signed-in owner. The browser calls the
- * same origin (relative /v1/...). An EventSource cannot send headers, so the token travels in the URL; it is good for
- * minutes.
+ * What the browser needs to open the QR stream: a one-time ticket, good for 60 seconds (F12). An EventSource cannot
+ * send headers, so the ticket travels in the URL (/v1/qr/stream?ticket=...); the real token never does.
  */
-export async function getWhatsAppStreamAuth() {
+export async function getWhatsAppStreamAuth(): Promise<{ ticket: string } | null> {
     await requireOwner()
-  const token = await getAuthToken()
-  if (!token) return null
-  return { token }
+  try {
+    const data = await makeWhatsAppRequest("/v1/qr/ticket", { method: "POST", body: "{}" })
+    return typeof data?.ticket === "string" ? { ticket: data.ticket } : null
+  } catch {
+    return null
+  }
 }
 
 /** Starts the WhatsApp session. Safe to call when it is already running. */

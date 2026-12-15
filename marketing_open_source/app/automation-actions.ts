@@ -4,6 +4,8 @@ import { requireOwner } from "@/lib/require-user"
 import type { Db } from "@/lib/db"
 import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache"
+import { saveAutomationMasterSettings } from "@/server/data/src/automation/masterSettings"
+import { listFlows, createFlow, updateFlow, deleteFlow } from "@/server/data/src/automation/flows"
 
 const adminClient = (): Db => getDb()
 
@@ -73,18 +75,13 @@ export async function saveAutomationSettings(
     formData: FormData
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const db = adminClient()
-    const { error } = await db
-        .from("automation_settings")
-        .update({
-            ai_enabled: formData.get("ai_enabled") === "true",
-            conditional_enabled: formData.get("conditional_enabled") === "true",
-            ai_reply_delay_seconds: Number(formData.get("ai_reply_delay_seconds") ?? 30),
-            updated_at: new Date().toISOString(),
-        })
-        .eq("platform", platform)
-
-    if (error) return { error: error.message }
+    // shared with /v1/automations/settings and the automation MCP server; upserts (F2)
+    const r = await saveAutomationMasterSettings({
+        ai_enabled: formData.get("ai_enabled") === "true",
+        conditional_enabled: formData.get("conditional_enabled") === "true",
+        ai_reply_delay_seconds: Number(formData.get("ai_reply_delay_seconds") ?? 30),
+    })
+    if (r.error !== undefined) return { error: r.message }
     revalidatePath(`/${platform}/automation`)
     return { success: "Settings saved" }
 }
@@ -121,7 +118,8 @@ export async function saveAiPromptConfig(
 
     const { error } = await db
         .from("ai_prompt_config")
-        .update({
+        .upsert({
+            platform,
             general_prompt: formData.get("general_prompt") as string,
             allowed_topics,
             restricted_topics,
@@ -130,8 +128,7 @@ export async function saveAiPromptConfig(
             tone: formData.get("tone") as string,
             response_length: formData.get("response_length") as string,
             updated_at: new Date().toISOString(),
-        })
-        .eq("platform", platform)
+        }, { onConflict: "platform" })
 
     if (error) return { error: error.message }
     revalidatePath(`/${platform}/automation`)
@@ -139,16 +136,12 @@ export async function saveAiPromptConfig(
 }
 
 // ─── Conditional Flows ────────────────────────────────────────────────────────
+// Shared with /v1/flows and the automation MCP server (server/data/src/automation/flows.ts).
 
-export async function getConditionalFlows(platform: AutomationPlatform): Promise<ConditionalFlow[]> {
+export async function getConditionalFlows(_platform: AutomationPlatform): Promise<ConditionalFlow[]> {
     await requireOwner()
-    const db = adminClient()
-    const { data } = await db
-        .from("conditional_flows")
-        .select("*")
-        .eq("platform", platform)
-        .order("created_at", { ascending: false })
-    return data ?? []
+    const r = await listFlows()
+    return r.error === undefined ? (r.data as ConditionalFlow[]) : []
 }
 
 export async function createConditionalFlow(
@@ -156,23 +149,18 @@ export async function createConditionalFlow(
     formData: FormData
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const db = adminClient()
-
     const keywordsRaw = formData.get("trigger_keywords") as string
     const trigger_keywords = keywordsRaw
         ? keywordsRaw.split(",").map(s => s.trim()).filter(Boolean)
         : []
-
-    const { error } = await db.from("conditional_flows").insert({
-        platform,
+    const r = await createFlow({
         name: formData.get("name") as string,
         description: (formData.get("description") as string) || null,
         trigger_keywords,
         steps: [],
         is_active: true,
     })
-
-    if (error) return { error: error.message }
+    if (r.error !== undefined) return { error: r.message }
     revalidatePath(`/${platform}/automation`)
     return { success: "Flow created" }
 }
@@ -183,13 +171,8 @@ export async function toggleConditionalFlow(
     is_active: boolean
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const db = adminClient()
-    const { error } = await db
-        .from("conditional_flows")
-        .update({ is_active, updated_at: new Date().toISOString() })
-        .eq("id", id)
-
-    if (error) return { error: error.message }
+    const r = await updateFlow(id, { is_active })
+    if (r.error !== undefined) return { error: r.message }
     revalidatePath(`/${platform}/automation`)
     return { success: "Flow updated" }
 }
@@ -199,9 +182,8 @@ export async function deleteConditionalFlow(
     platform: AutomationPlatform
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const db = adminClient()
-    const { error } = await db.from("conditional_flows").delete().eq("id", id)
-    if (error) return { error: error.message }
+    const r = await deleteFlow(id)
+    if (r.error !== undefined) return { error: r.message }
     revalidatePath(`/${platform}/automation`)
     return { success: "Flow deleted" }
 }
@@ -212,13 +194,8 @@ export async function saveFlowSteps(
     steps: ConditionalFlowStep[]
 ): Promise<{ success?: string; error?: string }> {
     await requireOwner()
-    const db = adminClient()
-    const { error } = await db
-        .from("conditional_flows")
-        .update({ steps, updated_at: new Date().toISOString() })
-        .eq("id", id)
-
-    if (error) return { error: error.message }
+    const r = await updateFlow(id, { steps })
+    if (r.error !== undefined) return { error: r.message }
     revalidatePath(`/${platform}/automation`)
     return { success: "Flow steps saved" }
 }

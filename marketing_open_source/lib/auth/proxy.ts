@@ -19,7 +19,12 @@ export const isPublicPath = (pathname: string) =>
 export function guard(request: NextRequest): NextResponse {
     const { pathname } = request.nextUrl
     if (isPublicPath(pathname)) return NextResponse.next()
-    if (readSessionToken(request.cookies.get(SESSION_COOKIE)?.value)) return NextResponse.next()
+    if (readSessionToken(request.cookies.get(SESSION_COOKIE)?.value)) {
+        const res = NextResponse.next()
+        // the OAuth consent screen must never be framed (a hidden frame could trick a click on Approve)
+        if (pathname.startsWith("/connect/")) res.headers.set("Content-Security-Policy", "frame-ancestors 'none'")
+        return res
+    }
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     const url = request.nextUrl.clone()
     url.pathname = "/login"

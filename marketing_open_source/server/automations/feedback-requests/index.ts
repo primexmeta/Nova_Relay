@@ -2,6 +2,7 @@ import { log } from "../../config";
 import {
     createFeedbackRequest, getPendingFeedbackRequest, getTicketsDueForFeedback, insertAutoReplyLog, recordFeedbackResponse,
 } from "../../data";
+import { isOptedOut } from "../../data/src/optOuts/optOuts";
 import { senderForChannel } from "../../channels";
 import type { Channel, ChatSender } from "../../channels/types";
 import { getAutomation } from "../store";
@@ -30,6 +31,7 @@ export const tickFeedbackRequests = async (now: Date): Promise<void> => {
     const due = await getTicketsDueForFeedback(cutoff);
     for (const ticket of due) {
         if (isExcludedNumber(ticket.chat_id, config.excluded_numbers)) continue;
+        if (await isOptedOut(ticket.chat_id)) continue;
         try {
             const message = config.question_message.replace(/\{\{ref\}\}/g, ticket.ref);
             await sender.sendText(ticket.chat_id, message);

@@ -1,5 +1,6 @@
 import { db } from "../../../config";
 import { log } from "../../../config";
+import { isOptedOut } from "../optOuts/optOuts";
 
 // Types
 export type CampaignStatus = "active" | "inactive" | "completed" | "paused";
@@ -165,48 +166,59 @@ export const getOldestActiveCampaignWithContact = async (): Promise<OldestActive
                 group,
             };
         } else {
-            // 2b. Get first pending sending log for this campaign (contact-based)
-            const { data: sendingLog, error: logError } = await db
-                .from("whatsapp_sending_log")
-                .select("*")
-                .eq("campaign_id", campaign.id)
-                .eq("status", "pending")
-                .order("created_at", { ascending: true })
-                .limit(1)
-                .single();
+            // 2b. First pending send whose contact may be messaged. Opted-out contacts (STOP or unsubscribed) are
+            // marked failed with a reason and skipped, so the campaign moves on (F25).
+            for (;;) {
+                const { data: sendingLog, error: logError } = await db
+                    .from("whatsapp_sending_log")
+                    .select("*")
+                    .eq("campaign_id", campaign.id)
+                    .eq("status", "pending")
+                    .order("created_at", { ascending: true })
+                    .limit(1)
+                    .maybeSingle();
 
-            if (logError || !sendingLog) {
-                // Only log if it's not a "no rows found" error
-                if (logError && logError.code !== "PGRST116") {
-                    log.error("Error fetching sending log");
+                if (logError || !sendingLog) {
+                    if (logError) log.error("Error fetching sending log");
+                    return { campaign, sendingLog: null, contact: null, template, audience, groupSendingLog: null, group: null };
                 }
-                return { campaign, sendingLog: null, contact: null, template, audience, groupSendingLog: null, group: null };
-            }
 
-            // 3b. Get full contact details
-            const { data: contact, error: fullContactError } = await db
-                .from("whatsapp_contacts")
-                .select("*")
-                .eq("id", sendingLog.contact_id)
-                .single();
+                // 3b. The recipient (sending_log.contact_id points at whatsapp_audience_contacts)
+                const { data: contact, error: fullContactError } = await db
+                    .from("whatsapp_audience_contacts")
+                    .select("*")
+                    .eq("id", sendingLog.contact_id)
+                    .maybeSingle();
 
-            if (fullContactError || !contact) {
-                // Only log if it's not a "no rows found" error
-                if (fullContactError && fullContactError.code !== "PGRST116") {
-                    log.error("Error fetching contact details");
+                if (fullContactError || !contact) {
+                    if (fullContactError) log.error("Error fetching contact details");
+                    return { campaign, sendingLog, contact: null, template, audience, groupSendingLog: null, group: null };
                 }
-                return { campaign, sendingLog, contact: null, template, audience, groupSendingLog: null, group: null };
-            }
 
-            return {
-                campaign,
-                sendingLog,
-                contact,
-                template,
-                audience,
-                groupSendingLog: null,
-                group: null,
-            };
+                // each skip marks one pending row failed, so the loop ends
+                if (contact.subscription_status === "unsubscribed" || (await isOptedOut(contact.phone_number))) {
+                    const { error: skipError } = await db
+                        .from("whatsapp_sending_log")
+                        .update({ status: "failed", error_message: "Not sent: the contact opted out" })
+                        .eq("id", sendingLog.id);
+                    if (skipError) {
+                        log.error(`Could not skip an opted-out contact: ${skipError.message}`);
+                        return { campaign, sendingLog, contact: null, template, audience, groupSendingLog: null, group: null };
+                    }
+                    log.info(`Skipped ${contact.phone_number}: opted out`);
+                    continue;
+                }
+
+                return {
+                    campaign,
+                    sendingLog,
+                    contact,
+                    template,
+                    audience,
+                    groupSendingLog: null,
+                    group: null,
+                };
+            }
         }
     } catch (error) {
         log.error("Unexpected error in getOldestActiveCampaignWithContact");

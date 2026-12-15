@@ -1,8 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 import jwt from "jsonwebtoken";
-import type { Request, Response, NextFunction } from "express";
+import type { Request, Response, NextFunction, RequestHandler } from "express";
 import { env } from "./env";
 import { isPublicApiKey } from "../../data/src/whatsapp/apiCredentials";
+import { ALL_SCOPES, refusePublicKeyOutsideAllowlist, requireScope, sendError, type RequestCaller, type Scope } from "./scopes";
+import { recordAuthFailure, refuseIfAuthBlocked } from "./rateLimit";
 
 export interface JWTPayload {
     /** Set when the portal minted the token for the signed-in owner. */
@@ -13,16 +15,15 @@ export interface JWTPayload {
     exp?: number;
 }
 
-/** Who a request acts as: the owner through the portal (token), or an API key holder. */
-export type Caller =
-    | { kind: "token"; payload: JWTPayload }
-    | { kind: "api-key"; source: "mcp" | "public" };
+/** Who a request acts as. Kept as an alias for older imports. */
+export type Caller = RequestCaller;
 
-// Extend Express Request type to include the caller
 export interface AuthenticatedRequest extends Request {
     user?: JWTPayload;
-    caller?: Caller;
 }
+
+/** Scopes for the public key and /v1/auth tokens. They are also held to PUBLIC_KEY_ROUTES. */
+const PUBLIC_SCOPES: Scope[] = ["read", "write"];
 
 /** Sign a 30-minute HS256 token with APP_SECRET (used by POST /auth). */
 export const generateToken = (claims: Omit<JWTPayload, "iat" | "exp">): string =>
@@ -49,24 +50,41 @@ const sameSecret = (a: string, b: string): boolean => {
     return x.length === y.length && timingSafeEqual(x, y);
 };
 
+/** MCP_API_KEY, read per request so a rotated key takes effect without a restart. */
+export const currentMcpApiKey = (): string => process.env.MCP_API_KEY?.trim() || env.mcpApiKey;
+
+/** True when `provided` is the owner key (MCP_API_KEY). */
+export const isOwnerApiKey = (provided: string): boolean => {
+    const key = currentMcpApiKey();
+    return Boolean(key && provided && sameSecret(provided, key));
+};
+
+/** The caller an HS256 token stands for: userId = owner (all scopes), phoneNumber = public key limits. */
+export const callerFromToken = (payload: JWTPayload): RequestCaller =>
+    payload.userId
+        ? { kind: "owner", scopes: [...ALL_SCOPES], subject: payload.userId }
+        : { kind: "public_key", scopes: [...PUBLIC_SCOPES], subject: payload.phoneNumber };
+
 /**
- * Work out who is calling. Accepts, in order:
- *  - `x-api-key: <key>` matching MCP_API_KEY, or the public WhatsApp API key stored in whatsapp_api_settings;
- *  - `Authorization: Bearer <token>`, an HS256 token signed with APP_SECRET.
- * Returns null when neither is present and valid.
+ * Work out who is calling /v1. Accepts, in order:
+ *  - `x-api-key: <key>`: MCP_API_KEY (owner key, all scopes) or the public API key (public routes only);
+ *  - `Authorization: Bearer <token>`: an HS256 token signed with APP_SECRET.
+ * Returns null when neither is present and valid. /mcp uses its own rules (server/mcp/src/auth.ts).
  */
-export const resolveCaller = async (req: Request): Promise<Caller | null> => {
+export const resolveCaller = async (req: Request): Promise<RequestCaller | null> => {
     const provided = req.headers["x-api-key"];
     if (typeof provided === "string" && provided) {
-        if (env.mcpApiKey && sameSecret(provided, env.mcpApiKey)) return { kind: "api-key", source: "mcp" };
-        if (await isPublicApiKey(provided)) return { kind: "api-key", source: "public" };
+        if (isOwnerApiKey(provided)) return { kind: "api_key", scopes: [...ALL_SCOPES] };
+        if (await isPublicApiKey(provided)) return { kind: "public_key", scopes: [...PUBLIC_SCOPES] };
     }
 
     const authHeader = req.headers.authorization;
     const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7).trim() : undefined;
     if (token) {
         try {
-            return { kind: "token", payload: verifyToken(token) };
+            const payload = verifyToken(token);
+            (req as AuthenticatedRequest).user = payload;
+            return callerFromToken(payload);
         } catch {
             return null;
         }
@@ -76,34 +94,34 @@ export const resolveCaller = async (req: Request): Promise<Caller | null> => {
 
 /**
  * Express middleware: the request must carry a valid token or API key (see resolveCaller).
+ * Sets req.caller. Public-key callers are refused outside the documented public routes.
+ * Add requireScope(scope) after it, or use requireAuth(scope).
  */
 export const authenticateJWT = (req: Request, res: Response, next: NextFunction): void => {
+    if (refuseIfAuthBlocked(req, res)) return;
     resolveCaller(req)
         .then((caller) => {
             if (!caller) {
                 const hasCredentials = Boolean(req.headers.authorization || req.headers["x-api-key"]);
-                res.status(hasCredentials ? 403 : 401).json({
-                    error: hasCredentials ? "Invalid or expired token" : "Authorization header missing",
-                });
+                if (hasCredentials) {
+                    recordAuthFailure(req);
+                    sendError(res, 401, "invalid_token", "The API key or token is invalid or expired.");
+                } else {
+                    sendError(res, 401, "unauthorized", "Send x-api-key or Authorization: Bearer <token>.");
+                }
                 return;
             }
+            req.caller = caller;
             const authed = req as AuthenticatedRequest;
-            authed.caller = caller;
-            authed.user = caller.kind === "token" ? caller.payload : {};
+            if (!authed.user) authed.user = {};
+            if (refusePublicKeyOutsideAllowlist(req, res)) return;
             next();
         })
         .catch(() => {
-            res.status(500).json({ error: "Could not check credentials" });
+            sendError(res, 500, "internal", "Could not check credentials.");
         });
 };
 
-/**
- * Like authenticateJWT, but also accepts `?token=` — for Server-Sent-Events streams opened by a browser
- * EventSource, which cannot set an Authorization header. Use it on GET streams only.
- */
-export const authenticateJWTOrQuery = (req: Request, res: Response, next: NextFunction): void => {
-    if (!req.headers.authorization && typeof req.query.token === "string") {
-        req.headers.authorization = `Bearer ${req.query.token}`;
-    }
-    authenticateJWT(req, res, next);
-};
+/** authenticateJWT + requireScope(scope), for one route: router.post("/x", requireAuth("write"), handler) */
+export const requireAuth = (scope: Scope): RequestHandler[] => [authenticateJWT, requireScope(scope)];
+

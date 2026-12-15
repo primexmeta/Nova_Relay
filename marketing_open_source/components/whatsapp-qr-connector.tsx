@@ -112,7 +112,7 @@ export function WhatsAppQRConnector({ initialRecord = null }: { initialRecord?: 
     }
     await startWhatsAppConnection().catch(() => undefined);
 
-    const source = new EventSource(`/v1/qr/stream?token=${encodeURIComponent(auth.token)}`);
+    const source = new EventSource(`/v1/qr/stream?ticket=${encodeURIComponent(auth.ticket)}`);
     sourceRef.current = source;
     source.onopen = () => setStreamUp(true);
     source.onmessage = (event) => {

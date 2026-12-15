@@ -1,31 +1,18 @@
-import { db } from "../../../config";
 import { log } from "../../../config";
+import { listAudiences, type AudienceWithCount } from "../audiences/audiences";
 
-export interface Audience {
-    id: string;
-    name: string;
-    description: string | null;
-}
+/** An audience with is_group and contact_count (phone contacts, or linked groups for a group audience) (F8). */
+export type Audience = AudienceWithCount;
 
 /**
- * Get all audiences from whatsapp_audiences table
- * @returns Array of audiences or empty array
+ * Every audience, newest first, for GET /v1/audience. Kept under its old name; the work is done by listAudiences.
+ * Returns [] (and logs) when the database cannot be read.
  */
 export const getAllAudiences = async (): Promise<Audience[]> => {
-    try {
-        const { data, error } = await db
-            .from("whatsapp_audiences")
-            .select("id, name, description")
-            .order("created_at", { ascending: false });
-
-        if (error) {
-            log.error(`Error fetching audiences: ${error.message}`);
-            return [];
-        }
-
-        return data || [];
-    } catch (error) {
-        log.error("Unexpected error in getAllAudiences");
+    const result = await listAudiences({ withCounts: true });
+    if (result.error !== undefined) {
+        log.error(`Error fetching audiences: ${result.message}`);
         return [];
     }
+    return result.data;
 };

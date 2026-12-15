@@ -2,6 +2,7 @@
 
 import { requireOwner } from "@/lib/require-user"
 import { getDb } from "@/lib/db";
+import { listSavedContacts, setSavedContactAiReply, addSavedContact } from "@/server/data/src/contacts/contacts";
 
 // Interfaces for WhatsAppContact
 export interface WhatsAppContact {
@@ -37,47 +38,26 @@ export async function getAllAudienceData() {
   }
 }
 
-// Get all WhatsApp contacts
+// Get all WhatsApp contacts (logic shared with /v1/contacts and the crm MCP tools)
 export async function getAllWhatsAppContacts() {
     await requireOwner()
-  try {
-    const db = getDb();
-    const { data, error } = await db
-      .from("whatsapp_contacts")
-      .select("*");
-
-    if (error) {
-      console.error("Error fetching WhatsApp contacts:", error);
-      return [];
-    }
-
-    return data || [];
-  } catch (error) {
-    console.error("Error fetching WhatsApp contacts:", error);
+  const result = await listSavedContacts();
+  if (result.error !== undefined) {
+    console.error("Error fetching WhatsApp contacts:", result.message);
     return [];
   }
+  return result.data.contacts;
 }
 
 // Toggle AI auto-reply for WhatsApp contact
 export async function toogleOnAiReply(contactId: string, enabled: boolean) {
     await requireOwner()
-  try {
-    const db = getDb();
-    const { data, error } = await db
-      .from("whatsapp_contacts")
-      .update({ ai_auto_reply: enabled })
-      .eq("id", contactId);
-
-    if (error) {
-      console.error("Error updating AI auto-reply setting:", error);
-      return null;
-    }
-
-    return data || null;
-  } catch (error) {
-    console.error("Error updating AI auto-reply setting:", error);
+  const result = await setSavedContactAiReply(contactId, enabled);
+  if (result.error !== undefined) {
+    console.error("Error updating AI auto-reply setting:", result.message);
     return null;
   }
+  return result.data;
 }
 
 // Add WhatsApp Contact
@@ -85,22 +65,10 @@ export async function addWhatsAppContact(
   contact: Omit<WhatsAppContact, "id" | "created_at" | "updated_at">,
 ) {
     await requireOwner()
-  try {
-    const db = getDb();
-    const { data, error } = await db
-      .from("whatsapp_contacts")
-      .insert(contact)
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Error adding WhatsApp contact:", error);
-      return { success: false, error: error.message };
-    }
-
-    return { success: true, data };
-  } catch (error) {
-    console.error("Error adding WhatsApp contact:", error);
-    return { success: false, error: "Failed to add WhatsApp contact" };
+  const result = await addSavedContact(contact);
+  if (result.error !== undefined) {
+    console.error("Error adding WhatsApp contact:", result.message);
+    return { success: false, error: result.message };
   }
+  return { success: true, data: result.data };
 }

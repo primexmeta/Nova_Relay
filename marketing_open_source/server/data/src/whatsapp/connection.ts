@@ -30,6 +30,16 @@ export const getConnection = async (): Promise<ConnectionRow | null> => {
     return created.data as ConnectionRow;
 };
 
+/** The connection row, read only: never creates it (status endpoints must not write, F16). Null when missing or unreadable. */
+export const readConnection = async (): Promise<ConnectionRow | null> => {
+    const { data, error } = await db.from("whatsapp_connections").select(COLUMNS).eq("id", 1).maybeSingle();
+    if (error) {
+        log.warning(`Could not read the WhatsApp connection: ${error.message}`);
+        return null;
+    }
+    return (data as ConnectionRow | null) ?? null;
+};
+
 export const updateConnection = async (
     patch: Partial<Pick<ConnectionRow, "status" | "status_detail" | "desired" | "phone_number" | "last_ready_at">>,
 ): Promise<void> => {

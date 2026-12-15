@@ -7,6 +7,8 @@ import type { Client } from "whatsapp-web.js";
 import { mcpAuth } from "./auth";
 import { log } from "../../config/src/logger";
 import { MCP_SERVERS, type McpServerDef } from "./registry";
+import { hostHeaderValidation } from "@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js";
+import { issuer } from "../../oauth/src/config";
 
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void;
 
@@ -16,51 +18,115 @@ interface MountEndpointOptions {
     authenticate: AuthMiddleware;
 }
 
+/** A session ends after 30 minutes without a request (F19). */
+export const MCP_SESSION_IDLE_MS = 30 * 60_000;
+
+interface Session {
+    transport: StreamableHTTPServerTransport;
+    /** who opened it; later requests must come from the same caller */
+    owner: string;
+    lastSeen: number;
+}
+
+/** The identity a session is bound to: caller kind plus OAuth client and grant, when there are any. */
+const ownerOf = (req: Request): string => {
+    const c = req.caller;
+    return c ? `${c.kind}:${c.clientId ?? ""}:${c.subject ?? ""}` : "anonymous";
+};
+
+const sessionNotFound = (res: Response): void => {
+    // 404 tells an MCP client to start a new session (spec: Streamable HTTP, session management)
+    res.status(404).json({ jsonrpc: "2.0", error: { code: -32001, message: "Session not found. Start a new session." }, id: null });
+};
+
+/**
+ * Host names /mcp answers to (DNS-rebinding guard): the public address (APP_PUBLIC_URL), loopback, and any extra
+ * names in MCP_ALLOWED_HOSTS (comma-separated, e.g. a LAN address).
+ */
+const allowedHosts = (): string[] => {
+    const extra = (process.env.MCP_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+    const hosts = ["localhost", "127.0.0.1", "[::1]", ...extra];
+    try {
+        hosts.push(new URL(issuer()).hostname);
+    } catch {
+        /* no public address configured */
+    }
+    return [...new Set(hosts)];
+};
+
+/** hostHeaderValidation from the SDK, with the list read per request so a changed APP_PUBLIC_URL applies. */
+const checkHost: AuthMiddleware = (req, res, next) => hostHeaderValidation(allowedHosts())(req, res, next);
+
 /**
  * Mount a single Streamable-HTTP MCP server at `path`.
  *
  * Stateful sessions: an `initialize` POST (no session id) spins up a transport +
- * server bound to a generated `mcp-session-id`; later requests carry that
- * header. GET drives the server→client SSE stream, DELETE terminates a session.
+ * server bound to a generated `mcp-session-id` and to the caller who opened it;
+ * later requests carry that header and must come from the same caller. GET drives
+ * the server->client SSE stream, DELETE terminates a session. An unknown or someone
+ * else's session gets 404; sessions idle for 30 minutes are closed.
  */
 const mountMcpEndpoint = (app: Express, { path, buildServer, authenticate }: MountEndpointOptions): void => {
-    const transports = new Map<string, StreamableHTTPServerTransport>();
+    const sessions = new Map<string, Session>();
 
-    const handleSessionRequest = async (req: Request, res: Response): Promise<void> => {
-        const sessionId = req.headers["mcp-session-id"] as string | undefined;
-        const transport = sessionId ? transports.get(sessionId) : undefined;
-        if (!transport) {
-            res.status(400).send("Invalid or missing session ID");
-            return;
+    const sweep = setInterval(() => {
+        const cutoff = Date.now() - MCP_SESSION_IDLE_MS;
+        for (const [sid, s] of sessions) {
+            if (s.lastSeen >= cutoff) continue;
+            sessions.delete(sid);
+            log.api(`MCP session expired (${path}): ${sid}`);
+            void s.transport.close().catch(() => undefined);
         }
-        await transport.handleRequest(req, res);
+    }, 60_000);
+    sweep.unref?.();
+
+    /** The caller's own live session, or undefined (unknown, expired or someone else's). */
+    const sessionFor = (req: Request): Session | undefined => {
+        const sid = req.headers["mcp-session-id"] as string | undefined;
+        const s = sid ? sessions.get(sid) : undefined;
+        if (!s || s.owner !== ownerOf(req)) return undefined;
+        s.lastSeen = Date.now();
+        return s;
     };
 
-    app.post(path, authenticate, async (req: Request, res: Response): Promise<void> => {
+    const handleSessionRequest = async (req: Request, res: Response): Promise<void> => {
+        if (!req.headers["mcp-session-id"]) {
+            res.status(400).json({ jsonrpc: "2.0", error: { code: -32000, message: "Bad Request: Mcp-Session-Id header is required" }, id: null });
+            return;
+        }
+        const s = sessionFor(req);
+        if (!s) return sessionNotFound(res);
+        await s.transport.handleRequest(req, res);
+    };
+
+    app.post(path, checkHost, authenticate, async (req: Request, res: Response): Promise<void> => {
         try {
             const sessionId = req.headers["mcp-session-id"] as string | undefined;
-            let transport: StreamableHTTPServerTransport | undefined = sessionId
-                ? transports.get(sessionId)
-                : undefined;
+            let transport: StreamableHTTPServerTransport | undefined;
 
-            if (!transport && !sessionId && isInitializeRequest(req.body)) {
-                transport = new StreamableHTTPServerTransport({
+            if (sessionId) {
+                transport = sessionFor(req)?.transport;
+                if (!transport) return sessionNotFound(res);
+            } else if (isInitializeRequest(req.body)) {
+                const owner = ownerOf(req);
+                const created: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
                     sessionIdGenerator: () => randomUUID(),
                     onsessioninitialized: (sid) => {
-                        transports.set(sid, transport!);
+                        sessions.set(sid, { transport: created, owner, lastSeen: Date.now() });
                         log.api(`MCP session initialized (${path}): ${sid}`);
                     },
                 });
-                transport.onclose = () => {
-                    const sid = transport!.sessionId;
-                    if (sid && transports.has(sid)) {
-                        transports.delete(sid);
+                created.onclose = () => {
+                    const sid = created.sessionId;
+                    if (sid && sessions.has(sid)) {
+                        sessions.delete(sid);
                         log.api(`MCP session closed (${path}): ${sid}`);
                     }
                 };
                 const server = buildServer();
-                await server.connect(transport);
-            } else if (!transport) {
+                await server.connect(created);
+                transport = created;
+            } else {
                 res.status(400).json({
                     jsonrpc: "2.0",
                     error: { code: -32000, message: "Bad Request: No valid session ID provided" },
@@ -82,8 +148,8 @@ const mountMcpEndpoint = (app: Express, { path, buildServer, authenticate }: Mou
         }
     });
 
-    app.get(path, authenticate, handleSessionRequest);
-    app.delete(path, authenticate, handleSessionRequest);
+    app.get(path, checkHost, authenticate, handleSessionRequest);
+    app.delete(path, checkHost, authenticate, handleSessionRequest);
 };
 
 export interface MountMcpServersOptions {
@@ -125,6 +191,10 @@ export const mountMcpServers = (app: Express, options: MountMcpServersOptions): 
                 endpoint: `${basePath}/${s.name}`,
             })),
         });
+    });
+    // Anything else on the bare path (a client pointed at /mcp instead of a server URL): JSON, not Express's HTML 404.
+    app.all(basePath, (_req: Request, res: Response) => {
+        res.status(404).json({ error: "not_found", message: `Use a server endpoint: ${servers.map((s) => `${basePath}/${s.name}`).join(", ")}` });
     });
 
     log.api(`MCP suite mounted: ${servers.map((s) => `${basePath}/${s.name}`).join(", ")}`);

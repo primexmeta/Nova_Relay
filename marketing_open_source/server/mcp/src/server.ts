@@ -4,6 +4,7 @@ import { registerWhatsAppTools } from "./tools";
 import { registerAnalyticsTools } from "./tools/analyticsTools";
 import { registerCrmTools } from "./tools/crmTools";
 import { registerAutomationTools } from "./tools/automationTools";
+import { registerAutomationListTools } from "./tools/automationListTools";
 import { enableAudit } from "./audit";
 import type { McpContext } from "./helpers";
 
@@ -14,6 +15,19 @@ export interface BuildMcpServerOptions {
     /** Returns the live, ready WhatsApp client, or null when it is unavailable. */
     getClient: () => Client | null;
 }
+
+/** Tools resolve the live WhatsApp client per call; a missing client becomes a friendly tool error. */
+const whatsappContext = (options: BuildMcpServerOptions): McpContext => ({
+    resolveClient: () => {
+        const client = options.getClient();
+        if (!client) {
+            throw new Error(
+                "WhatsApp client is not ready. Ensure the backend is running and the session is connected (scan the QR if needed)."
+            );
+        }
+        return client;
+    },
+});
 
 /**
  * Build the WhatsApp MCP server. The WhatsApp client is resolved lazily per tool
@@ -27,19 +41,7 @@ export const buildMcpServer = (options: BuildMcpServerOptions): McpServer => {
     });
     enableAudit(server, "whatsapp");
 
-    const ctx: McpContext = {
-        resolveClient: () => {
-            const client = options.getClient();
-            if (!client) {
-                throw new Error(
-                    "WhatsApp client is not ready. Ensure the backend is running and the session is connected (scan the QR if needed)."
-                );
-            }
-            return client;
-        },
-    };
-
-    registerWhatsAppTools(server, ctx);
+    registerWhatsAppTools(server, whatsappContext(options));
     return server;
 };
 
@@ -56,6 +58,7 @@ export const buildCrmMcpServer = (): McpServer => {
     const server = new McpServer({ name: "marketing-ai-crm", version: MCP_SERVER_VERSION });
     enableAudit(server, "crm");
     registerCrmTools(server);
+    registerAutomationListTools(server);
     return server;
 };
 
@@ -63,6 +66,21 @@ export const buildCrmMcpServer = (): McpServer => {
 export const buildAutomationMcpServer = (): McpServer => {
     const server = new McpServer({ name: "marketing-ai-automation", version: MCP_SERVER_VERSION });
     enableAudit(server, "automation");
+    registerAutomationTools(server);
+    return server;
+};
+
+/**
+ * Build the all-in-one MCP server (D2): every tool from the four servers on one endpoint, so one connector is one
+ * sign-in. Tool names are unique across the suite, so nothing clashes.
+ */
+export const buildAllMcpServer = (options: BuildMcpServerOptions): McpServer => {
+    const server = new McpServer({ name: "marketing-ai-all", version: MCP_SERVER_VERSION });
+    enableAudit(server, "all");
+    registerWhatsAppTools(server, whatsappContext(options));
+    registerAnalyticsTools(server);
+    registerCrmTools(server);
+    registerAutomationListTools(server);
     registerAutomationTools(server);
     return server;
 };

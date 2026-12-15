@@ -1,5 +1,6 @@
 import { log } from "../../config";
 import { getDormantContacts, insertAutoReplyLog } from "../../data";
+import { isOptedOut } from "../../data/src/optOuts/optOuts";
 import { senderForChannel } from "../../channels";
 import type { Channel } from "../../channels/types";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
@@ -45,6 +46,7 @@ export const tickReEngagement = async (now: Date): Promise<void> => {
     let sent = 0;
     for (const contact of dormant) {
         if (isExcludedNumber(contact.chat_id, config.excluded_numbers)) continue;
+        if (await isOptedOut(contact.chat_id)) continue;
 
         const lastSent = await getAutomationState<{ at: number }>(RE_ENGAGEMENT_KEY, sentKey(contact.chat_id));
         if (lastSent && now.getTime() - lastSent.at < config.cooldown_days * 86_400_000) continue;

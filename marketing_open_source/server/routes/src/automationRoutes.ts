@@ -1,302 +1,261 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
-import { authenticateJWT, env, getIsClientReady, getWhatsAppClient, log } from "../../config";
-import { loadPromptAutomation, previewPromptAutomation } from "../../automations/prompt-based";
-import { loadFaqAutomation, previewFaq } from "../../automations/faq";
-import { generateFlow } from "../../automations/ai-builder";
-import { getLeaderboards, previewInviteMessages, resetGroupInvites } from "../../automations/invite-tracker";
-import { previewScheduledActions, sendScheduledItemNow } from "../../automations/scheduled-actions";
-import { endGiveawayNow, previewGiveaways, rerollGiveaway } from "../../automations/giveaway";
-import { postActivityNow, previewEngagement } from "../../automations/engagement";
-import { moderationGroupStatus, testModeration } from "../../automations/moderation";
-import { automodGroupStatus, testAutomod } from "../../automations/automod";
-import { listSubmissions, loadCommands, previewCommand } from "../../automations/commands";
-import { loadEngagement } from "../../automations/engagement";
-import { getAiFor } from "../../../lib/ai/config";
-import { channelUnavailableMessage, senderForChannel, isChannel } from "../../channels";
+import { requireAuth } from "../../config/src/jwt";
+import { sendError } from "../../config/src/scopes";
+import { sendResult, isServiceError } from "../../config/src/apiResult";
+import { aiLimit } from "../../config/src/rateLimit";
+import { isCardKey, listAutomationCards, getAutomationCard, saveAutomationCard, setAutomationCardEnabled } from "../../data/src/automation/cards";
+import { getAutomationMasterSettings, saveAutomationMasterSettings } from "../../data/src/automation/masterSettings";
+import { listDripEnrollments, stopDripEnrollment, listUnansweredFaqQuestions } from "../../data/src/automation/lists";
+import {
+    getAutomationStatus,
+    previewCard,
+    testModerationCard,
+    moderationStatusCard,
+    sendScheduledNow,
+    postEngagementNow,
+    endGiveawayNowCard,
+    rerollGiveawayCard,
+    getInviteLeaderboard,
+    resetInviteCounts,
+    getCommandSubmissions,
+    generateFlowDraft,
+} from "../../data/src/automation/cardActions";
 
-// Worker side of the web ↔ worker automation interface (all under /v1/automations).
-// Config itself is saved by the dashboard into the `automations` table; these
-// endpoints cover what only the worker can do: status and running/previewing logic.
+// /v1/automations: the 21 cards (list, get, save, on/off), master settings, previews, tests and the "now" buttons.
+// Card keys use underscores (prompt_based); the older preview routes use hyphens (/prompt-based/preview).
+// Specific paths are registered before /:key, and /:key only accepts catalog keys, so "status" and
+// "settings" can never be read as a card.
 
 const router = Router();
 
-/**
- * GET /automations/status
- * Whether the worker can actually run automations right now.
- */
-router.get("/status", authenticateJWT, async (_req: Request, res: Response) => {
-    const [prompt, faq, commands, engagement, ai] = await Promise.all([
-        loadPromptAutomation(), loadFaqAutomation(), loadCommands(), loadEngagement(), getAiFor("ai_reply"),
-    ]);
-    const card = (a: { enabled: boolean; channel: string }) => ({ enabled: a.enabled, channel: a.channel });
-    res.json({
-        worker: "online",
-        whatsapp_ready: getIsClientReady(),
-        ai_configured: !!ai,
-        model: ai?.model ?? null,
-        automations: { prompt_based: card(prompt), faq: card(faq), command_based: card(commands), quiz_poll_challenge: card(engagement) },
-    });
-});
-
-/**
- * POST /automations/ai-builder/generate
- * Body: { prompt, current? } — turns a plain-English request into a validated conversation flow
- * (or edits `current`). Nothing is saved here; the dashboard applies the proposal.
- */
-router.post("/ai-builder/generate", authenticateJWT, async (req: Request, res: Response) => {
-    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
-    if (prompt.length < 3 || prompt.length > 2000) {
-        res.status(400).json({ error: "Describe the flow in 3–2000 characters" });
-        return;
+const limitFrom = (req: Request, res: Response, fallback: number, max = 500): number | null => {
+    const raw = req.query.limit;
+    const n = raw === undefined ? fallback : Number(raw);
+    if (!Number.isInteger(n) || n < 1 || n > max) {
+        sendError(res, 400, "invalid_input", `limit must be a whole number from 1 to ${max}`);
+        return null;
     }
-    const result = await generateFlow(prompt, req.body?.current ?? undefined);
-    if (!result.ok) {
-        res.status(422).json({ error: result.error, usage: { input_tokens: result.inputTokens, output_tokens: result.outputTokens, cost_usd: result.costUsd } });
-        return;
-    }
-    res.json({ proposal: result.proposal, usage: { input_tokens: result.inputTokens, output_tokens: result.outputTokens, cost_usd: result.costUsd } });
-});
-
-/**
- * POST /automations/prompt-based/preview
- * Body: { config, conversation: [{ from: "customer" | "business", text }], test_number? }
- * Runs the exact live decision + prompt against an unsaved config. Sends nothing.
- */
-router.post("/prompt-based/preview", authenticateJWT, async (req: Request, res: Response) => {
-    const { config, conversation, test_number } = req.body ?? {};
-    if (!Array.isArray(conversation) || conversation.length === 0) {
-        res.status(400).json({ error: "conversation must be a non-empty array" });
-        return;
-    }
-    try {
-        res.json(await previewPromptAutomation({ config, conversation, test_number }));
-    } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        log.error(`[Automations] Preview failed: ${message}`);
-        res.status(500).json({ error: message });
-    }
-});
-
-/**
- * POST /automations/faq/preview
- * Body: { config, session, input: { type: "text", text } | { type: "vote", label }, test_number? }
- * One step of the FAQ conversation against an unsaved config. Stateless — the
- * dashboard sends back the `session` it got from the previous step. Sends nothing.
- */
-router.post("/faq/preview", authenticateJWT, (req: Request, res: Response) => {
-    const { config, session, input, test_number } = req.body ?? {};
-    const validInput =
-        (input?.type === "text" && typeof input.text === "string") ||
-        (input?.type === "vote" && typeof input.label === "string");
-    if (!validInput) {
-        res.status(400).json({ error: "input must be { type: 'text', text } or { type: 'vote', label }" });
-        return;
-    }
-    res.json(previewFaq({ config, session: session ?? null, input, test_number }));
-});
-
-const fail = (res: Response, error: unknown, status = 500) => {
-    const message = error instanceof Error ? error.message : String(error);
-    log.error(`[Automations] ${message}`);
-    res.status(status).json({ error: message });
+    return n;
 };
 
-// ─── Invite Tracker ───────────────────────────────────────────────────────────
+const statusFrom = (req: Request): string | undefined => (typeof req.query.status === "string" && req.query.status ? req.query.status : undefined);
 
-/** GET /automations/invite-tracker/leaderboard — live counts per group. */
-router.get("/invite-tracker/leaderboard", authenticateJWT, async (_req: Request, res: Response) => {
-    try {
-        const client = getIsClientReady() ? getWhatsAppClient() : null;
-        res.json({ groups: await getLeaderboards(client) });
-    } catch (error) {
-        fail(res, error);
-    }
+// ─── Cards ────────────────────────────────────────────────────────────────────
+
+/** GET /automations: all 21 cards with enabled, channel, updated_at. */
+router.get("/", requireAuth("read"), async (_req: Request, res: Response) => {
+    sendResult(res, await listAutomationCards());
 });
 
-/** POST /automations/invite-tracker/reset  Body: { group_id } */
-router.post("/invite-tracker/reset", authenticateJWT, async (req: Request, res: Response) => {
-    const groupId = req.body?.group_id;
-    if (typeof groupId !== "string" || !groupId.endsWith("@g.us")) {
-        res.status(400).json({ error: "group_id must be a WhatsApp group id" });
+/** GET /automations/status: worker, WhatsApp and AI status, plus every card's on/off. */
+router.get("/status", requireAuth("read"), async (_req: Request, res: Response) => {
+    sendResult(res, await getAutomationStatus());
+});
+
+// ─── Master settings ──────────────────────────────────────────────────────────
+
+/** GET /automations/settings: AI replies on, conditional flows on, AI reply delay. */
+router.get("/settings", requireAuth("read"), async (_req: Request, res: Response) => {
+    sendResult(res, await getAutomationMasterSettings());
+});
+
+/** PUT /automations/settings  Body: { ai_enabled?, conditional_enabled?, ai_reply_delay_seconds? } */
+router.put("/settings", requireAuth("write"), async (req: Request, res: Response) => {
+    const { ai_enabled, conditional_enabled, ai_reply_delay_seconds } = req.body ?? {};
+    sendResult(res, await saveAutomationMasterSettings({ ai_enabled, conditional_enabled, ai_reply_delay_seconds }));
+});
+
+// ─── Lists owned by a card ────────────────────────────────────────────────────
+
+/** GET /automations/faq/unanswered?limit= : questions the FAQ menu could not match, most asked first. */
+router.get("/faq/unanswered", requireAuth("read"), async (req: Request, res: Response) => {
+    const limit = limitFrom(req, res, 10);
+    if (limit === null) return;
+    sendResult(res, await listUnansweredFaqQuestions(limit));
+});
+
+/** GET /automations/drip/enrollments?status=&limit= */
+router.get("/drip/enrollments", requireAuth("read"), async (req: Request, res: Response) => {
+    const limit = limitFrom(req, res, 50);
+    if (limit === null) return;
+    sendResult(res, await listDripEnrollments({ limit, status: statusFrom(req) }));
+});
+
+/** POST /automations/drip/enrollments/:id/stop */
+router.post("/drip/enrollments/:id/stop", requireAuth("write"), async (req: Request, res: Response) => {
+    sendResult(res, await stopDripEnrollment(String(req.params.id)));
+});
+
+// ─── AI builder ───────────────────────────────────────────────────────────────
+
+/**
+ * POST /automations/ai-builder/generate  Body: { prompt, current? }
+ * Turns a plain-English request into a validated flow (or edits `current`). Nothing is saved. Costs AI.
+ */
+router.post("/ai-builder/generate", aiLimit, requireAuth("write"), async (req: Request, res: Response) => {
+    const result = await generateFlowDraft(req.body?.prompt, req.body?.current);
+    if (isServiceError(result) && result.error === "generation_failed") {
+        res.status(422).json({ error: result.error, message: result.message, usage: result.usage });
         return;
     }
-    try {
-        await resetGroupInvites(groupId);
-        res.json({ success: true });
-    } catch (error) {
-        fail(res, error);
-    }
+    sendResult(res, result);
 });
 
-/** POST /automations/invite-tracker/preview  Body: { config } — messages with sample data. */
-router.post("/invite-tracker/preview", authenticateJWT, (req: Request, res: Response) => {
-    res.json(previewInviteMessages(req.body?.config));
+// ─── Previews (nothing is sent) ───────────────────────────────────────────────
+
+/** POST /automations/prompt-based/preview  Body: { config, conversation: [{ from, text }], test_number? }. Costs AI. */
+router.post("/prompt-based/preview", aiLimit, requireAuth("read"), async (req: Request, res: Response) => {
+    sendResult(res, await previewCard("prompt_based", req.body ?? {}));
 });
 
-// ─── Scheduled actions ────────────────────────────────────────────────────────
-
-/** POST /automations/scheduled-actions/preview  Body: { config } — next run times, nothing is sent. */
-router.post("/scheduled-actions/preview", authenticateJWT, async (req: Request, res: Response) => {
-    try {
-        res.json(await previewScheduledActions(req.body?.config));
-    } catch (error) {
-        fail(res, error);
-    }
+/** POST /automations/faq/preview  Body: { config, session, input: { type: "text", text } | { type: "vote", label }, test_number? } */
+router.post("/faq/preview", requireAuth("read"), async (req: Request, res: Response) => {
+    sendResult(res, await previewCard("faq", req.body ?? {}));
 });
 
-/** POST /automations/scheduled-actions/send-now  Body: { config, item_id } — really sends on WhatsApp. */
-router.post("/scheduled-actions/send-now", authenticateJWT, async (req: Request, res: Response) => {
-    const client = getIsClientReady() ? getWhatsAppClient() : null;
-    if (!client) {
-        res.status(503).json({ error: "WhatsApp is not connected" });
-        return;
-    }
-    try {
-        res.json(await sendScheduledItemNow(client, req.body?.config, String(req.body?.item_id ?? "")));
-    } catch (error) {
-        fail(res, error, 400);
-    }
+/** POST /automations/commands/preview  Body: { config, session, text, as_admin?, in_group? } */
+router.post("/commands/preview", requireAuth("read"), async (req: Request, res: Response) => {
+    sendResult(res, await previewCard("command_based", req.body ?? {}));
 });
 
-/** Runs `fn` with the connected WhatsApp client, or answers 503. */
-const withClient = (fn: (client: NonNullable<ReturnType<typeof getWhatsAppClient>>, req: Request) => Promise<unknown>) =>
-    async (req: Request, res: Response) => {
-        const client = getIsClientReady() ? getWhatsAppClient() : null;
-        if (!client) {
-            res.status(503).json({ error: "WhatsApp is not connected" });
-            return;
-        }
-        try {
-            res.json(await fn(client, req));
-        } catch (error) {
-            fail(res, error, 400);
-        }
-    };
-
-// ─── Giveaway ─────────────────────────────────────────────────────────────────
-
-/** POST /automations/giveaway/preview  Body: { config } — status, live entries, winners, rendered messages. */
-router.post("/giveaway/preview", authenticateJWT, async (req: Request, res: Response) => {
-    try {
-        res.json(await previewGiveaways(req.body?.config));
-    } catch (error) {
-        fail(res, error);
-    }
+/** POST /automations/invite-tracker/preview  Body: { config }: messages with sample data. */
+router.post("/invite-tracker/preview", requireAuth("read"), async (req: Request, res: Response) => {
+    sendResult(res, await previewCard("invite_tracker", req.body ?? {}));
 });
 
-/** POST /automations/giveaway/end-now  Body: { config, id } — draw winners now (really announces). */
-router.post("/giveaway/end-now", authenticateJWT, withClient((client, req) => endGiveawayNow(client, req.body?.config, String(req.body?.id ?? ""))));
+/** POST /automations/scheduled-actions/preview  Body: { config }: next run times. */
+router.post("/scheduled-actions/preview", requireAuth("read"), async (req: Request, res: Response) => {
+    sendResult(res, await previewCard("scheduled_actions", req.body ?? {}));
+});
 
-/** POST /automations/giveaway/reroll  Body: { config, id } — pick one extra winner (really announces). */
-router.post("/giveaway/reroll", authenticateJWT, withClient((client, req) => rerollGiveaway(client, req.body?.config, String(req.body?.id ?? ""))));
+/** POST /automations/giveaway/preview  Body: { config }: status, entries, winners, rendered messages. */
+router.post("/giveaway/preview", requireAuth("read"), async (req: Request, res: Response) => {
+    sendResult(res, await previewCard("giveaway", req.body ?? {}));
+});
 
-// ─── Quiz, Poll & Daily Challenge ─────────────────────────────────────────────
+/** POST /automations/engagement/preview  Body: { config, channel? }: next runs, sample post, boards. */
+router.post("/engagement/preview", requireAuth("read"), async (req: Request, res: Response) => {
+    sendResult(res, await previewCard("quiz_poll_challenge", req.body ?? {}));
+});
 
-/** POST /automations/engagement/preview  Body: { config, channel? } — next runs, sample post, live boards. */
-router.post("/engagement/preview", authenticateJWT, async (req: Request, res: Response) => {
-    try {
-        res.json(await previewEngagement(req.body?.config, isChannel(req.body?.channel) ? req.body.channel : undefined));
-    } catch (error) {
-        fail(res, error);
-    }
+// ─── Invite tracker ───────────────────────────────────────────────────────────
+
+/** GET /automations/invite-tracker/leaderboard: live counts per group. */
+router.get("/invite-tracker/leaderboard", requireAuth("read"), async (_req: Request, res: Response) => {
+    sendResult(res, await getInviteLeaderboard());
+});
+
+/** POST /automations/invite-tracker/reset  Body: { group_id }. Deletes that group's counts. */
+router.post("/invite-tracker/reset", requireAuth("admin"), async (req: Request, res: Response) => {
+    sendResult(res, await resetInviteCounts(req.body?.group_id));
+});
+
+// ─── Sends now ────────────────────────────────────────────────────────────────
+
+/** POST /automations/scheduled-actions/send-now  Body: { config?, item_id }. Really sends on WhatsApp. */
+router.post("/scheduled-actions/send-now", requireAuth("write"), async (req: Request, res: Response) => {
+    sendResult(res, await sendScheduledNow(req.body?.config, String(req.body?.item_id ?? "")));
+});
+
+/** POST /automations/giveaway/end-now  Body: { config?, id }. Draws winners now and announces them. */
+router.post("/giveaway/end-now", requireAuth("write"), async (req: Request, res: Response) => {
+    sendResult(res, await endGiveawayNowCard(req.body?.config, String(req.body?.id ?? "")));
+});
+
+/** POST /automations/giveaway/reroll  Body: { config?, id }. Picks one extra winner and announces it. */
+router.post("/giveaway/reroll", requireAuth("write"), async (req: Request, res: Response) => {
+    sendResult(res, await rerollGiveawayCard(req.body?.config, String(req.body?.id ?? "")));
+});
+
+/** POST /automations/engagement/post-now  Body: { config?, id, channel? }. Really posts in the groups. */
+router.post("/engagement/post-now", requireAuth("write"), async (req: Request, res: Response) => {
+    sendResult(res, await postEngagementNow(req.body?.config, String(req.body?.id ?? ""), req.body?.channel));
+});
+
+// ─── Moderation ───────────────────────────────────────────────────────────────
+
+/** POST /automations/moderation/test  Body: { config?, text }. Would this be removed? Nothing is deleted. May cost AI. */
+router.post("/moderation/test", aiLimit, requireAuth("read"), async (req: Request, res: Response) => {
+    sendResult(res, await testModerationCard("hate_speech_prevention", req.body?.config, { text: req.body?.text }));
+});
+
+/** POST /automations/moderation/status  Body: { config? }. Is the bot admin in each group, is AI available. */
+router.post("/moderation/status", requireAuth("read"), async (req: Request, res: Response) => {
+    sendResult(res, await moderationStatusCard("hate_speech_prevention", req.body?.config));
 });
 
 /**
- * POST /automations/engagement/post-now  Body: { config, id, channel? }
- * Really posts in the activity's groups.
+ * POST /automations/automod/test  Body: { config?, text?, type?, forwarded?, frequent?, times? }
+ * Would this be acted on? Nothing is deleted. `times` repeats the message, to try the flood and duplicate rules.
  */
-router.post("/engagement/post-now", authenticateJWT, async (req: Request, res: Response) => {
-    const channel = isChannel(req.body?.channel) ? req.body.channel : (await loadEngagement()).channel;
-    const sender = await senderForChannel(channel);
-    if (!sender) {
-        res.status(503).json({ error: channelUnavailableMessage(channel) });
-        return;
-    }
-    try {
-        res.json(await postActivityNow(sender, req.body?.config, String(req.body?.id ?? "")));
-    } catch (error) {
-        fail(res, error, 400);
-    }
-});
-
-// ─── Hate speech & violence prevention ────────────────────────────────────────
-
-/** POST /automations/moderation/test  Body: { config, text } — would this be removed? Nothing is deleted. */
-router.post("/moderation/test", authenticateJWT, async (req: Request, res: Response) => {
-    const text = req.body?.text;
-    if (typeof text !== "string" || !text.trim()) {
-        res.status(400).json({ error: "text is required" });
-        return;
-    }
-    try {
-        res.json(await testModeration(req.body?.config, text.slice(0, 4000)));
-    } catch (error) {
-        fail(res, error);
-    }
-});
-
-/** POST /automations/moderation/status  Body: { config } — is the bot admin in each group, is AI available. */
-router.post("/moderation/status", authenticateJWT, async (req: Request, res: Response) => {
-    try {
-        res.json(await moderationGroupStatus(getIsClientReady() ? getWhatsAppClient() : null, req.body?.config));
-    } catch (error) {
-        fail(res, error);
-    }
-});
-
-// ─── Automod in groups ────────────────────────────────────────────────────────
-
-/**
- * POST /automations/automod/test
- * Body: { config, text?, type?, forwarded?, frequent?, times? } — would this be acted on? Nothing is deleted.
- * `times` sends the same message that many times in a row, to try the flood / duplicate rules.
- */
-router.post("/automod/test", authenticateJWT, (req: Request, res: Response) => {
+router.post("/automod/test", requireAuth("read"), async (req: Request, res: Response) => {
     const { config, ...input } = req.body ?? {};
-    if (!String(input.text ?? "").trim() && (!input.type || input.type === "chat")) {
-        res.status(400).json({ error: "text or a media type is required" });
-        return;
-    }
-    try {
-        res.json(testAutomod(config, input));
-    } catch (error) {
-        fail(res, error);
-    }
+    sendResult(res, await testModerationCard("automod", config, input));
 });
 
-/** POST /automations/automod/status  Body: { config } — is the bot admin in each selected group. */
-router.post("/automod/status", authenticateJWT, async (req: Request, res: Response) => {
-    try {
-        res.json(await automodGroupStatus(getIsClientReady() ? getWhatsAppClient() : null, req.body?.config));
-    } catch (error) {
-        fail(res, error);
-    }
+/** POST /automations/automod/status  Body: { config? }. Is the bot admin in each selected group. */
+router.post("/automod/status", requireAuth("read"), async (req: Request, res: Response) => {
+    sendResult(res, await moderationStatusCard("automod", req.body?.config));
 });
 
 // ─── Command based ────────────────────────────────────────────────────────────
 
-/**
- * POST /automations/commands/preview
- * Body: { config, session, text, as_admin?, in_group? } — one chat step, stateless
- * (the dashboard sends back the session it got). Nothing is sent, saved or posted.
- */
-router.post("/commands/preview", authenticateJWT, (req: Request, res: Response) => {
-    const { config, session, text, as_admin, in_group } = req.body ?? {};
-    if (typeof text !== "string" || !text.trim()) {
-        res.status(400).json({ error: "text is required" });
-        return;
-    }
-    res.json(previewCommand({ config, session: session ?? null, text: text.slice(0, 2000), as_admin, in_group }));
+/** GET /automations/commands/submissions?limit= : data collected by command flows, newest first. */
+router.get("/commands/submissions", requireAuth("read"), async (req: Request, res: Response) => {
+    const limit = limitFrom(req, res, 200, 1000);
+    if (limit === null) return;
+    sendResult(res, await getCommandSubmissions(limit));
 });
 
-/** GET /automations/commands/submissions — data collected by command flows (newest first). */
-router.get("/commands/submissions", authenticateJWT, async (_req: Request, res: Response) => {
-    try {
-        res.json({ submissions: await listSubmissions() });
-    } catch (error) {
-        fail(res, error);
+// ─── One card (keep these last) ───────────────────────────────────────────────
+
+const cardKey = (req: Request, res: Response): string | null => {
+    const key = String(req.params.key);
+    if (!isCardKey(key)) {
+        sendError(res, 404, "not_found", `No automation card "${key}"`);
+        return null;
     }
+    return key;
+};
+
+const channelFrom = (req: Request, res: Response): "web" | undefined | null => {
+    const ch = req.body?.channel;
+    if (ch === undefined || ch === null) return undefined;
+    if (ch !== "web") {
+        sendError(res, 400, "invalid_input", "channel must be \"web\"");
+        return null;
+    }
+    return ch;
+};
+
+/** GET /automations/:key: the card's config (defaults filled in), enabled, channel. */
+router.get("/:key", requireAuth("read"), async (req: Request, res: Response) => {
+    const key = cardKey(req, res);
+    if (!key) return;
+    sendResult(res, await getAutomationCard(key));
+});
+
+/** PUT /automations/:key  Body: { config, enabled?, channel? }. Same checks as the dashboard editor. */
+router.put("/:key", requireAuth("write"), async (req: Request, res: Response) => {
+    const key = cardKey(req, res);
+    if (!key) return;
+    const channel = channelFrom(req, res);
+    if (channel === null) return;
+    const enabled = req.body?.enabled;
+    if (enabled !== undefined && typeof enabled !== "boolean") return sendError(res, 400, "invalid_input", "enabled must be true or false");
+    if (req.body?.config === undefined) return sendError(res, 400, "invalid_input", "config is required");
+    sendResult(res, await saveAutomationCard(key, req.body.config, enabled, channel));
+});
+
+/** POST /automations/:key/enabled  Body: { enabled, channel? }. Switching a card on makes the bot act on WhatsApp. */
+router.post("/:key/enabled", requireAuth("write"), async (req: Request, res: Response) => {
+    const key = cardKey(req, res);
+    if (!key) return;
+    const channel = channelFrom(req, res);
+    if (channel === null) return;
+    if (typeof req.body?.enabled !== "boolean") return sendError(res, 400, "invalid_input", "enabled must be true or false");
+    sendResult(res, await setAutomationCardEnabled(key, req.body.enabled, channel));
 });
 
 export default router;

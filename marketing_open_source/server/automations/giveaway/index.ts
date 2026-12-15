@@ -1,5 +1,6 @@
 import type { Client } from "whatsapp-web.js";
 import { log, sendMessageWithRetry } from "../../config";
+import { isOptedOut } from "../../data/src/optOuts/optOuts";
 import { deleteAutomationState, getAutomation, getAutomationState, listAutomationState, setAutomationState } from "../store";
 import { mentionOf, type GroupMessageEvent } from "../group-event";
 import { INVITE_TRACKER_KEY } from "../invite-tracker";
@@ -171,6 +172,7 @@ const draw = async (client: Client, cfg: GiveawayConfig, g: Giveaway, run: Givea
     })), ids);
     if (g.messages.winner_dm.enabled) {
         for (const w of winners) {
+            if (await isOptedOut(w.id)) continue;
             const groupName = g.groups.find((x) => x.id === entries.find((e) => e.id === w.id)?.chat_id)?.name || "the group";
             await sendMessageWithRetry(client, w.id, render(g.messages.winner_dm.text, varsFor(g, cfg, { group: groupName, name: w.name ?? "" })))
                 .catch((e) => log.error(`[Giveaway] DM ${w.id}: ${e instanceof Error ? e.message : e}`));
@@ -276,7 +278,7 @@ export const rerollGiveaway = async (client: Client, rawConfig: unknown, id: str
     const winner = { id: pick, name: entries.find((e) => e.id === pick)?.name };
     await setAutomationState(GIVEAWAY_KEY, runKey(g.id), { ...run, winners: [...(run.winners ?? []), winner] });
     await postToGroups(client, g, `🔁 *New winner* for *${g.prize}*: ${mentionOf(pick)} 🎉`, [pick]);
-    if (g.messages.winner_dm.enabled) {
+    if (g.messages.winner_dm.enabled && !(await isOptedOut(pick))) {
         await sendMessageWithRetry(client, pick, render(g.messages.winner_dm.text, varsFor(g, cfg, { group: g.groups[0]?.name ?? "the group", name: winner.name ?? "" }))).catch(() => {});
     }
     return winner;

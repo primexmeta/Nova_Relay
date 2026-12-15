@@ -1,97 +1,243 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { defineTool } from "../helpers";
 import {
-    getAllAudiences,
-    insertMultipleContacts,
-    isContactOptedOut,
-    markContactOptedOut,
-    type InsertContactData,
-} from "../../../data";
-import { run } from "../helpers";
+    listAudiences,
+    getAudienceWithContacts,
+    createAudience,
+    deleteAudience,
+    addAudienceContacts,
+    updateAudienceContact,
+    deleteAudienceContacts,
+    unsubscribeAudienceContacts,
+    listAudienceGroups,
+    linkAudienceGroups,
+    unlinkAudienceGroup,
+} from "../../../data/src/audiences/audiences";
+import { listSavedContacts, addSavedContact, setSavedContactAiReply } from "../../../data/src/contacts/contacts";
+import { checkOptOut, markOptedOut } from "../../../data/src/optOuts/optOuts";
+import { registerCampaignTools } from "./campaignTools";
 
-const PHONE_REGEX = /^\+?[1-9]\d{7,14}$/;
+const phone = z.string().regex(/^\+?[1-9]\d{7,14}$/, "8-15 digits, optionally starting with +");
+const contactInput = z.object({
+    phone_number: phone,
+    name: z.string().max(200).optional(),
+    company_name: z.string().max(200).optional(),
+    custom_fields: z.record(z.string(), z.unknown()).optional(),
+});
 
 /**
- * CRM MCP tools — WhatsApp contact/audience management plus the opt-out registry.
+ * crm server: audiences and their contacts and groups, the Contacts page, the opt-out list, plus templates, media and
+ * campaigns (campaignTools.ts). Every tool calls the same server/data functions as the dashboard and /v1.
  */
 export const registerCrmTools = (server: McpServer): void => {
-    // ── Audiences ────────────────────────────────────────────────────────
-    server.registerTool(
-        "crm_list_whatsapp_audiences",
-        {
-            title: "List WhatsApp audiences",
-            description: "List WhatsApp audiences with contact counts.",
-            inputSchema: {},
-            annotations: { readOnlyHint: true, openWorldHint: true },
-        },
-        async () => run(() => getAllAudiences())
-    );
+    // ── audiences (T100-T110) ───────────────────────────────────────────────────────────────────────────────────
+    defineTool(server, {
+        name: "crm_list_audiences",
+        title: "List audiences",
+        description: "List audiences, newest first, with is_group and contact_count (phone contacts, or linked groups for a group audience).",
+        scope: "read",
+        inputSchema: {},
+        handler: () => listAudiences({ withCounts: true }),
+    });
+    defineTool(server, {
+        name: "crm_list_whatsapp_audiences",
+        description: "Old name of crm_list_audiences.",
+        scope: "read",
+        hidden: true,
+        inputSchema: {},
+        handler: () => listAudiences({ withCounts: true }),
+    });
 
-    // ── Contact upload ───────────────────────────────────────────────────
-    server.registerTool(
-        "crm_add_whatsapp_contacts",
-        {
-            title: "Add WhatsApp contacts",
-            description: "Insert WhatsApp contacts into an audience.",
-            inputSchema: {
-                audienceId: z.string(),
-                contacts: z
-                    .array(
-                        z.object({
-                            phone_number: z.string().regex(PHONE_REGEX),
-                            name: z.string().optional(),
-                            company_name: z.string().optional(),
-                        })
-                    )
-                    .min(1),
-            },
-            annotations: { openWorldHint: true },
+    defineTool(server, {
+        name: "crm_get_audience",
+        title: "Get an audience",
+        description: "One audience with a page of its contacts (newest first) and the total count.",
+        scope: "read",
+        inputSchema: {
+            audience_id: z.string(),
+            limit: z.number().int().min(1).max(500).optional().describe("Contacts per page, default 100"),
+            offset: z.number().int().min(0).optional(),
         },
-        async ({ audienceId, contacts }) =>
-            run(() =>
-                insertMultipleContacts(
-                    contacts.map(
-                        (c): InsertContactData => ({
-                            phone_number: c.phone_number,
-                            name: c.name,
-                            company_name: c.company_name,
-                            audience_id: audienceId,
-                            source: "mcp_upload",
-                        })
-                    )
-                )
-            )
-    );
+        handler: ({ audience_id, limit, offset }) => getAudienceWithContacts(audience_id, { limit, offset }),
+    });
 
-    // ── Opt-out registry ─────────────────────────────────────────────────
-    server.registerTool(
-        "crm_check_opt_out",
-        {
-            title: "Check opt-out status",
-            description: "Check whether a contact has opted out on a channel.",
-            inputSchema: { platform: z.enum(["whatsapp"]), contactIdentifier: z.string() },
-            annotations: { readOnlyHint: true, openWorldHint: true },
+    defineTool(server, {
+        name: "crm_create_audience",
+        title: "Create an audience",
+        description: "Create an audience. is_group true makes a group audience (link WhatsApp groups to it); otherwise it holds phone contacts.",
+        scope: "write",
+        inputSchema: {
+            name: z.string().min(1).max(200),
+            description: z.string().max(1000).optional(),
+            is_group: z.boolean().optional(),
         },
-        async ({ platform, contactIdentifier }) =>
-            run(async () => ({
-                platform,
-                contactIdentifier,
-                optedOut: await isContactOptedOut(platform, contactIdentifier),
-            }))
-    );
+        handler: (args) => createAudience(args),
+    });
 
-    server.registerTool(
-        "crm_mark_opted_out",
-        {
-            title: "Mark contact opted out",
-            description: "Add a contact to the opt-out registry for a channel (suppresses future automation).",
-            inputSchema: { platform: z.enum(["whatsapp"]), contactIdentifier: z.string() },
-            annotations: { openWorldHint: true },
+    defineTool(server, {
+        name: "crm_delete_audience",
+        title: "Delete an audience",
+        description: "Delete an audience with all its contacts and linked groups. Campaigns that used it stay, without an audience.",
+        scope: "admin",
+        destructive: true,
+        inputSchema: { audience_id: z.string() },
+        handler: ({ audience_id }) => deleteAudience(audience_id),
+    });
+
+    defineTool(server, {
+        name: "crm_add_audience_contacts",
+        title: "Add contacts to an audience",
+        description:
+            "Add phone contacts to an audience (up to 5000). A number may be in several audiences; one already in this audience is reported per row in `failed`.",
+        scope: "write",
+        inputSchema: { audience_id: z.string(), contacts: z.array(contactInput).min(1).max(5000) },
+        handler: ({ audience_id, contacts }) => addAudienceContacts(audience_id, contacts, "mcp_upload"),
+    });
+    defineTool(server, {
+        name: "crm_add_whatsapp_contacts",
+        description: "Old name of crm_add_audience_contacts.",
+        scope: "write",
+        hidden: true,
+        inputSchema: {
+            audienceId: z.string(),
+            contacts: z.array(contactInput.pick({ phone_number: true, name: true, company_name: true })).min(1).max(5000),
         },
-        async ({ platform, contactIdentifier }) =>
-            run(async () => {
-                await markContactOptedOut(platform, contactIdentifier);
-                return { platform, contactIdentifier, optedOut: true };
-            })
-    );
+        handler: ({ audienceId, contacts }) => addAudienceContacts(audienceId, contacts, "mcp_upload"),
+    });
+
+    defineTool(server, {
+        name: "crm_update_audience_contact",
+        title: "Edit an audience contact",
+        description: "Change a contact's number, name, company, custom fields or subscription. Only the fields given change.",
+        scope: "write",
+        inputSchema: {
+            audience_id: z.string(),
+            contact_id: z.string(),
+            phone_number: phone.optional(),
+            name: z.string().max(200).nullable().optional(),
+            company_name: z.string().max(200).nullable().optional(),
+            subscription_status: z.enum(["subscribed", "unsubscribed"]).optional(),
+            custom_fields: z.record(z.string(), z.unknown()).nullable().optional(),
+        },
+        handler: ({ audience_id, contact_id, ...patch }) => updateAudienceContact(contact_id, patch, audience_id),
+    });
+
+    defineTool(server, {
+        name: "crm_delete_audience_contacts",
+        title: "Delete audience contacts",
+        description: "Delete contacts from an audience, with their campaign sending history.",
+        scope: "admin",
+        destructive: true,
+        inputSchema: { audience_id: z.string(), contact_ids: z.array(z.string()).min(1).max(5000) },
+        handler: ({ audience_id, contact_ids }) => deleteAudienceContacts(contact_ids, audience_id),
+    });
+
+    defineTool(server, {
+        name: "crm_unsubscribe_audience_contacts",
+        title: "Unsubscribe audience contacts",
+        description: "Mark contacts unsubscribed. Campaigns, API messages and MCP sends then skip their numbers.",
+        scope: "write",
+        inputSchema: { audience_id: z.string(), contact_ids: z.array(z.string()).min(1).max(5000) },
+        handler: ({ audience_id, contact_ids }) => unsubscribeAudienceContacts(contact_ids, audience_id),
+    });
+
+    defineTool(server, {
+        name: "crm_list_audience_groups",
+        title: "List an audience's groups",
+        description: "WhatsApp groups linked to a group audience.",
+        scope: "read",
+        inputSchema: { audience_id: z.string() },
+        handler: ({ audience_id }) => listAudienceGroups(audience_id),
+    });
+
+    defineTool(server, {
+        name: "crm_link_audience_groups",
+        title: "Link groups to an audience",
+        description: "Link WhatsApp groups (ids ending in @g.us, see wa_list_groups) to a group audience. Already linked groups are listed in already_linked.",
+        scope: "write",
+        inputSchema: {
+            audience_id: z.string(),
+            groups: z.array(z.object({ group_id: z.string(), group_name: z.string().max(200).optional() })).min(1).max(500),
+        },
+        handler: ({ audience_id, groups }) => linkAudienceGroups(audience_id, groups),
+    });
+
+    defineTool(server, {
+        name: "crm_unlink_audience_group",
+        title: "Unlink a group",
+        description: "Remove one WhatsApp group from a group audience. The group itself is not touched.",
+        scope: "write",
+        inputSchema: { audience_id: z.string(), group_id: z.string() },
+        handler: ({ audience_id, group_id }) => unlinkAudienceGroup(audience_id, group_id),
+    });
+
+    // ── Contacts page (T111-T113) ───────────────────────────────────────────────────────────────────────────────
+    defineTool(server, {
+        name: "crm_list_contacts",
+        title: "List saved contacts",
+        description: "Contacts on the Contacts page (saved numbers with the per-contact AI reply switch), newest first.",
+        scope: "read",
+        inputSchema: {
+            search: z.string().max(100).optional().describe("Part of a name or number"),
+            audience_id: z.string().optional(),
+            limit: z.number().int().min(1).max(500).optional(),
+            offset: z.number().int().min(0).optional(),
+        },
+        handler: ({ search, audience_id, limit, offset }) => listSavedContacts({ search, audienceId: audience_id, limit: limit ?? 100, offset }),
+    });
+
+    defineTool(server, {
+        name: "crm_add_contact",
+        title: "Add a saved contact",
+        description: "Save a number on the Contacts page, in a contact audience.",
+        scope: "write",
+        inputSchema: {
+            audience_id: z.string(),
+            phone_number: phone,
+            name: z.string().max(200).optional(),
+            ai_auto_reply: z.boolean().optional(),
+        },
+        handler: (args) => addSavedContact(args),
+    });
+
+    defineTool(server, {
+        name: "crm_set_contact_ai_reply",
+        title: "AI reply on or off for a contact",
+        description: "Turn AI auto-replies on or off for one saved contact.",
+        scope: "write",
+        inputSchema: { contact_id: z.string(), enabled: z.boolean() },
+        handler: ({ contact_id, enabled }) => setSavedContactAiReply(contact_id, enabled),
+    });
+
+    // ── opt-outs (T114-T115, F5) ────────────────────────────────────────────────────────────────────────────────
+    defineTool(server, {
+        name: "crm_check_opt_out",
+        title: "Check opt-out",
+        description:
+            "Is this number opted out (replied STOP, or unsubscribed in an audience)? Any format works: +91..., 91..., 91...@c.us. Opted-out numbers get no campaigns or one-to-one sends.",
+        scope: "read",
+        inputSchema: {
+            contact: z.string().optional().describe("Phone number or WhatsApp id"),
+            contactIdentifier: z.string().optional().describe("Old name of contact"),
+            platform: z.enum(["whatsapp"]).optional(),
+        },
+        handler: ({ contact, contactIdentifier }) => checkOptOut(contact ?? contactIdentifier ?? ""),
+    });
+
+    defineTool(server, {
+        name: "crm_mark_opted_out",
+        title: "Opt a number out",
+        description: "Add a number to the opt-out list (as if it replied STOP). Campaigns, API messages, MCP sends and automations then skip it.",
+        scope: "write",
+        inputSchema: {
+            contact: z.string().optional().describe("Phone number or WhatsApp id"),
+            contactIdentifier: z.string().optional().describe("Old name of contact"),
+            platform: z.enum(["whatsapp"]).optional(),
+        },
+        handler: ({ contact, contactIdentifier }) => markOptedOut(contact ?? contactIdentifier ?? ""),
+    });
+
+    // templates, media, campaigns (T116-T128)
+    registerCampaignTools(server);
 };

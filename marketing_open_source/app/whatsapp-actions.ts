@@ -5,7 +5,10 @@ import { getDb } from "@/lib/db";
 import { randomBytes } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { requireOwner } from "@/lib/require-user"
-import { uploadToMediaBucket } from '@/lib/media/storage'
+import { listAudiences, getAudience, createAudience, deleteAudience, listAudienceContacts, createAudienceContact, importAudienceContacts, updateAudienceContact, deleteAudienceContacts, unsubscribeAudienceContacts, contactsMessage } from '@/server/data/src/audiences/audiences'
+import { listTemplates, getTemplate, createTemplate, updateTemplate, deleteTemplate } from '@/server/data/src/templates/templates'
+import { saveMedia, MEDIA_MAX_BYTES, MEDIA_TYPES } from '@/server/data/src/media/media'
+import { listCampaignsWithStats, getCampaignDetails, scheduleCampaign, checkAudienceForCampaign, setCampaignStatus, deleteCampaign, resendCampaign, CAMPAIGN_STATUSES, type CampaignStats } from '@/server/data/src/campaigns/campaigns'
 
 // Helper to create the admin client to avoid repetition
 
@@ -55,63 +58,40 @@ export type WhatsAppCampaign = {
 }
 
 // ============= AUDIENCE ACTIONS =============
+// The logic lives in server/data (shared with /v1 and the crm MCP tools); these wrap it for the dashboard.
 
 export async function getWhatsAppAudiences() {
     await requireOwner()
-    const db = getDb()
-    
-    const { data, error } = await db
-        .from('whatsapp_audiences')
-        .select('*')
-        .order('created_at', { ascending: false })
-    
-    if (error) throw error
-    return data as WhatsAppAudience[]
+    const result = await listAudiences()
+    if (result.error !== undefined) throw new Error(result.message)
+    return result.data.map(({ contact_count: _count, ...a }) => a) as WhatsAppAudience[]
 }
 
 export async function getWhatsAppAudienceById(id: string) {
     await requireOwner()
-    const db = getDb()
-    const { data, error } = await db
-        .from('whatsapp_audiences')
-        .select('*')
-        .eq('id', id)
-        .single()
-    
-    if (error) throw error
-    return data as WhatsAppAudience
+    const result = await getAudience(id)
+    if (result.error !== undefined) throw new Error(result.message)
+    return result.data as WhatsAppAudience
 }
 
 export async function createWhatsAppAudience(formData: FormData) {
     await requireOwner()
-    const db = getDb()
-    
-    const name = formData.get('name') as string
-    const description = formData.get('description') as string
-    const is_group = formData.get('is_group') === 'true'
-    
-    const { data, error } = await db
-        .from('whatsapp_audiences')
-        .insert({ name, description, is_group })
-        .select()
-        .single()
-    
-    if (error) return { error: error.message }
-    
+    const result = await createAudience({
+        name: formData.get('name') as string,
+        description: formData.get('description') as string,
+        is_group: formData.get('is_group') === 'true',
+    })
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/audiences')
-    return { success: 'WhatsApp audience created successfully!', data }
+    return { success: 'WhatsApp audience created successfully!', data: result.data }
 }
 
 export async function deleteWhatsAppAudience(id: string) {
     await requireOwner()
-    const db = getDb()
-    const { error } = await db
-        .from('whatsapp_audiences')
-        .delete()
-        .eq('id', id)
-    
-    if (error) return { error: error.message }
-    
+    const result = await deleteAudience(id)
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/audiences')
     return { success: 'WhatsApp audience deleted successfully!' }
 }
@@ -120,275 +100,149 @@ export async function deleteWhatsAppAudience(id: string) {
 
 export async function getWhatsAppContacts(audienceId?: string) {
     await requireOwner()
-    const db = getDb()
-    let query = db
-        .from('whatsapp_audience_contacts')
-        .select('*')
-        .order('created_at', { ascending: false })
-    
-    if (audienceId) {
-        query = query.eq('audience_id', audienceId)
-    }
-    
-    const { data, error } = await query
-    
-    if (error) throw error
-    return data as WhatsAppContact[]
+    const result = await listAudienceContacts({ audienceId })
+    if (result.error !== undefined) throw new Error(result.message)
+    return result.data.contacts as unknown as WhatsAppContact[]
 }
 
 export async function createWhatsAppContact(formData: FormData) {
     await requireOwner()
-    const db = getDb()
-    
-    const phone_number = formData.get('phone_number') as string
-    const name = formData.get('name') as string
-    const company_name = formData.get('company_name') as string
-    const audience_id = formData.get('audience_id') as string
-    
-    const { data, error } = await db
-        .from('whatsapp_audience_contacts')
-        .insert({ 
-            phone_number, 
-            name: name || null, 
-            company_name: company_name || null,
-            audience_id: audience_id || null
-        })
-        .select()
-        .single()
-    
-    if (error) return { error: error.message }
-    
+    const result = await createAudienceContact({
+        phone_number: formData.get('phone_number') as string,
+        name: formData.get('name') as string,
+        company_name: formData.get('company_name') as string,
+        audience_id: formData.get('audience_id') as string,
+    })
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/audiences')
-    return { success: 'WhatsApp contact created successfully!', data }
+    return { success: 'WhatsApp contact created successfully!', data: result.data }
 }
 
 export async function importWhatsAppContacts(
-    audienceId: string, 
+    audienceId: string,
     contacts: Array<{ phone_number: string; name?: string; company_name?: string; source?: string }>
 ) {
     await requireOwner()
-    const db = getDb()
-    
-    // Deduplicate contacts by phone_number (keep the first occurrence)
-    const uniqueContactsMap = new Map<string, typeof contacts[0]>()
-    for (const contact of contacts) {
-        if (!uniqueContactsMap.has(contact.phone_number)) {
-            uniqueContactsMap.set(contact.phone_number, contact)
-        }
-    }
-    
-    const uniqueContacts = Array.from(uniqueContactsMap.values())
-    const duplicateCount = contacts.length - uniqueContacts.length
-    
-    const contactsToInsert = uniqueContacts.map(contact => ({
-        phone_number: contact.phone_number,
-        name: contact.name || null,
-        company_name: contact.company_name || null,
-        audience_id: audienceId,
-        source: contact.source || 'import'
-    }))
-    
-    const { data, error } = await db
-        .from('whatsapp_audience_contacts')
-        .upsert(contactsToInsert, { onConflict: 'phone_number' })
-        .select()
-    
-    if (error) return { error: error.message }
-    
+    const result = await importAudienceContacts(audienceId, contacts)
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/audiences')
-    
-    const successMessage = duplicateCount > 0 
+
+    const { contacts: data, duplicates_removed: duplicateCount } = result.data
+    const successMessage = duplicateCount > 0
         ? `Imported ${data.length} WhatsApp contacts! (${duplicateCount} duplicate${duplicateCount > 1 ? 's' : ''} removed)`
         : `Imported ${data.length} WhatsApp contacts!`
-    
+
     return { success: successMessage, data }
 }
 
 export async function updateWhatsAppContact(id: string, formData: FormData) {
     await requireOwner()
-    const db = getDb()
-    
-    const phone_number = formData.get('phone_number') as string
     const name = formData.get('name') as string
     const company_name = formData.get('company_name') as string
-    
-    const { data, error } = await db
-        .from('whatsapp_audience_contacts')
-        .update({ 
-            phone_number, 
-            name: name || null, 
-            company_name: company_name || null
-        })
-        .eq('id', id)
-        .select()
-        .single()
-    
-    if (error) return { error: error.message }
-    
+    const result = await updateAudienceContact(id, {
+        phone_number: formData.get('phone_number') as string,
+        name: name || null,
+        company_name: company_name || null,
+    })
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/audiences')
-    return { success: 'WhatsApp contact updated successfully!', data }
+    return { success: 'WhatsApp contact updated successfully!', data: result.data }
 }
 
 export async function deleteWhatsAppContact(id: string) {
     await requireOwner()
-    const db = getDb()
-    const { error } = await db
-        .from('whatsapp_audience_contacts')
-        .delete()
-        .eq('id', id)
-    
-    if (error) return { error: error.message }
-    
+    const result = await deleteAudienceContacts([id])
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/audiences')
     return { success: 'WhatsApp contact deleted successfully!' }
 }
 
 export async function unsubscribeWhatsAppContact(contactId: string) {
     await requireOwner()
-    const db = getDb()
-    
     if (!contactId) return { error: "Invalid request. Contact ID is missing." }
-    
-    const { error } = await db
-        .from('whatsapp_audience_contacts')
-        .update({ subscription_status: 'unsubscribed' })
-        .eq('id', contactId)
-    
-    if (error) return { error: "Failed to unsubscribe. Please try again." }
+
+    const result = await unsubscribeAudienceContacts([contactId])
+    if (result.error !== undefined) return { error: "Failed to unsubscribe. Please try again." }
     return { success: "You have been successfully unsubscribed from WhatsApp messages." }
 }
 
 export async function bulkDeleteWhatsAppContacts(contactIds: string[]) {
     await requireOwner()
-    const db = getDb()
-    
-    if (!contactIds || contactIds.length === 0) {
-        return { error: "No contacts selected." }
-    }
-    
-    const { error } = await db
-        .from('whatsapp_audience_contacts')
-        .delete()
-        .in('id', contactIds)
-    
-    if (error) return { error: error.message }
-    
+    if (!contactIds || contactIds.length === 0) return { error: "No contacts selected." }
+
+    const result = await deleteAudienceContacts(contactIds)
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/audiences')
-    return { success: `${contactIds.length} contact${contactIds.length > 1 ? 's' : ''} deleted successfully!` }
+    return { success: contactsMessage.deleted(contactIds.length) }
 }
 
 export async function bulkUnsubscribeWhatsAppContacts(contactIds: string[]) {
     await requireOwner()
-    const db = getDb()
-    
-    if (!contactIds || contactIds.length === 0) {
-        return { error: "No contacts selected." }
-    }
-    
-    const { error } = await db
-        .from('whatsapp_audience_contacts')
-        .update({ subscription_status: 'unsubscribed' })
-        .in('id', contactIds)
-    
-    if (error) return { error: error.message }
-    
+    if (!contactIds || contactIds.length === 0) return { error: "No contacts selected." }
+
+    const result = await unsubscribeAudienceContacts(contactIds)
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/audiences')
-    return { success: `${contactIds.length} contact${contactIds.length > 1 ? 's' : ''} unsubscribed successfully!` }
+    return { success: contactsMessage.unsubscribed(contactIds.length) }
 }
 
 // ============= TEMPLATE ACTIONS =============
 
 export async function getWhatsAppTemplates() {
     await requireOwner()
-    const db = getDb()
-    
-    const { data, error } = await db
-        .from('whatsapp_templates')
-        .select('*')
-        .order('created_at', { ascending: false })
-    
-    if (error) throw error
-    return data as WhatsAppTemplate[]
+    const result = await listTemplates()
+    if (result.error !== undefined) throw new Error(result.message)
+    return result.data as WhatsAppTemplate[]
 }
 
 export async function getWhatsAppTemplateById(id: string) {
     await requireOwner()
-    const db = getDb()
-    const { data, error } = await db
-        .from('whatsapp_templates')
-        .select('*')
-        .eq('id', id)
-        .single()
-    
-    if (error) throw error
-    return data as WhatsAppTemplate
+    const result = await getTemplate(id)
+    if (result.error !== undefined) throw new Error(result.message)
+    return result.data as WhatsAppTemplate
 }
 
 export async function createWhatsAppTemplate(formData: FormData) {
     await requireOwner()
-    const db = getDb()
-    
-    const name = formData.get('name') as string
-    const description = formData.get('description') as string
-    const message_body = formData.get('message_body') as string
-    const media_url = formData.get('media_url') as string
-    
-    const { data, error } = await db
-        .from('whatsapp_templates')
-        .insert({ 
-            name, 
-            description: description || null,
-            message_body: message_body || null,
-            media_url: media_url || null,
-            status: 'draft'
-        })
-        .select()
-        .single()
-    
-    if (error) return { error: error.message }
-    
+    const result = await createTemplate({
+        name: formData.get('name') as string,
+        description: formData.get('description') as string,
+        message_body: formData.get('message_body') as string,
+        media_url: formData.get('media_url') as string,
+    })
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/templates')
-    return { success: 'WhatsApp template created successfully!', data }
+    return { success: 'WhatsApp template created successfully!', data: result.data }
 }
 
 export async function updateWhatsAppTemplate(id: string, formData: FormData) {
     await requireOwner()
-    const db = getDb()
-    
-    const name = formData.get('name') as string
-    const description = formData.get('description') as string
-    const message_body = formData.get('message_body') as string
-    const media_url = formData.get('media_url') as string
-    
-    const { data, error } = await db
-        .from('whatsapp_templates')
-        .update({ 
-            name,
-            description: description || null, 
-            message_body: message_body || null,
-            media_url: media_url || null
-        })
-        .eq('id', id)
-        .select()
-        .single()
-    
-    if (error) return { error: error.message }
-    
+    // the form always sends every field; a missing one is cleared, as before
+    const result = await updateTemplate(id, {
+        name: formData.get('name') as string,
+        description: (formData.get('description') as string) || null,
+        message_body: (formData.get('message_body') as string) || null,
+        media_url: (formData.get('media_url') as string) || null,
+    })
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/templates')
     revalidatePath(`/whatsapp/templates/${id}`)
-    return { success: 'WhatsApp template updated successfully!', data }
+    return { success: 'WhatsApp template updated successfully!', data: result.data }
 }
 
 export async function deleteWhatsAppTemplate(id: string) {
     await requireOwner()
-    const db = getDb()
-    const { error } = await db
-        .from('whatsapp_templates')
-        .delete()
-        .eq('id', id)
-    
-    if (error) return { error: error.message }
-    
+    const result = await deleteTemplate(id)
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/templates')
     return { success: 'WhatsApp template deleted successfully!' }
 }
@@ -397,32 +251,16 @@ export async function uploadWhatsAppMedia(formData: FormData) {
     await requireOwner()
     try {
         const file = formData.get('file') as File
-        
-        if (!file) {
-            return { error: 'No file provided' }
+        if (!file) return { error: 'No file provided' }
+        if (file.size > MEDIA_MAX_BYTES) return { error: 'File size must be less than 5MB' }
+        if (!MEDIA_TYPES.includes(file.type)) return { error: 'Invalid file type' }
+
+        const result = await saveMedia({ bytes: new Uint8Array(await file.arrayBuffer()), mimetype: file.type, filename: file.name })
+        if (result.error !== undefined) {
+            console.error('Upload error:', result.message)
+            return { error: 'Failed to upload file' }
         }
-
-        // Validate file size (5MB max)
-        if (file.size > 5 * 1024 * 1024) {
-            return { error: 'File size must be less than 5MB' }
-        }
-
-        // Validate file type
-        const validTypes = [
-            'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-            'application/pdf',
-            'application/msword',
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-        ]
-        
-        if (!validTypes.includes(file.type)) {
-            return { error: 'Invalid file type' }
-        }
-
-        // Save to the files folder (DATA_DIR/files/whatsapp-media)
-        const url = await uploadToMediaBucket(file, 'templates')
-
-        return { success: 'File uploaded successfully!', url }
+        return { success: 'File uploaded successfully!', url: result.data.url }
     } catch (error) {
         console.error('Upload error:', error)
         return { error: 'Failed to upload file' }
@@ -433,87 +271,26 @@ export async function uploadWhatsAppMedia(formData: FormData) {
 
 export async function getWhatsAppCampaignsWithStats() {
     await requireOwner()
-    const db = getDb()
-    
-    const { data, error } = await db
-        .from('whatsapp_campaigns')
-        .select('*')
-        .order('created_at', { ascending: false })
-    if (error) throw error
-    const finalCampaigns = data as WhatsAppCampaign[] | null
-    
-    if (!finalCampaigns) return []
-    
-    const campaignsWithStats = await Promise.all(
-        finalCampaigns.map(async (campaign: WhatsAppCampaign) => {
-            const { data: logs } = await db
-                .from('whatsapp_sending_log')
-                .select('status, delivered_at, read_at')
-                .eq('campaign_id', campaign.id)
-            
-            const stats = {
-                total: logs?.length || 0,
-                sent: logs?.filter(l => l.status === 'sent').length || 0,
-                delivered: logs?.filter(l => l.delivered_at !== null).length || 0,
-                read: logs?.filter(l => l.read_at !== null).length || 0,
-                failed: logs?.filter(l => l.status === 'failed').length || 0,
-                pending: logs?.filter(l => l.status === 'pending').length || 0,
-            }
-            
-            return { ...campaign, stats }
-        })
-    )
-    
-    return campaignsWithStats
+    const result = await listCampaignsWithStats()
+    if (result.error !== undefined) throw new Error(result.message)
+    return result.data as (WhatsAppCampaign & { stats: CampaignStats })[]
 }
 
 export async function getWhatsAppCampaignDetails(campaignId: string) {
     await requireOwner()
-    const db = getDb()
-    
-    const { data: row, error: campaignError } = await db
-        .from('whatsapp_campaigns')
-        .select('*')
-        .eq('id', campaignId)
-        .single()
-    
-    if (campaignError) throw campaignError
-
-    // the campaign's audience and template names, and each log row's recipient
-    const [{ data: audience }, { data: template }, { data: logRows }] = await Promise.all([
-        row.audience_id ? db.from('whatsapp_audiences').select('name').eq('id', row.audience_id).maybeSingle() : Promise.resolve({ data: null }),
-        row.template_id ? db.from('whatsapp_templates').select('name, message_body').eq('id', row.template_id).maybeSingle() : Promise.resolve({ data: null }),
-        db.from('whatsapp_sending_log').select('*').eq('campaign_id', campaignId).order('created_at', { ascending: false }),
-    ])
-    const campaign = { ...row, whatsapp_audiences: audience, whatsapp_templates: template }
-    const contactIds = [...new Set((logRows ?? []).map((l: { contact_id: string }) => l.contact_id))]
-    const contacts = new Map<string, { phone_number: string; name: string | null }>()
-    for (let i = 0; i < contactIds.length; i += 500) {
-        const { data: cs } = await db.from('whatsapp_audience_contacts').select('id, phone_number, name').in('id', contactIds.slice(i, i + 500))
-        for (const c of cs ?? []) contacts.set(c.id, { phone_number: c.phone_number, name: c.name })
-    }
-    const logs = (logRows ?? []).map((l: any) => ({ ...l, whatsapp_contacts: contacts.get(l.contact_id) ?? null }))
-    
-    const stats = {
-        total: logs?.length || 0,
-        sent: logs?.filter(l => l.status === 'sent').length || 0,
-        delivered: logs?.filter(l => l.delivered_at !== null).length || 0,
-        read: logs?.filter(l => l.read_at !== null).length || 0,
-        failed: logs?.filter(l => l.status === 'failed').length || 0,
-        pending: logs?.filter(l => l.status === 'pending').length || 0,
-    }
-    
-    return { campaign, stats, logs }
+    const result = await getCampaignDetails(campaignId)
+    if (result.error !== undefined) throw new Error(result.message)
+    return result.data
 }
 
-export async function scheduleWhatsAppCampaign({ 
-    audienceId, 
+export async function scheduleWhatsAppCampaign({
+    audienceId,
     templateId,
     delayMin,
     delayMax,
     contactIdsToSchedule,
     campaignName
-}: { 
+}: {
     audienceId: string
     templateId: string
     delayMin: number
@@ -522,231 +299,80 @@ export async function scheduleWhatsAppCampaign({
     campaignName?: string
 }) {
     await requireOwner()
-    const db = getDb()
-    
     if (!contactIdsToSchedule || contactIdsToSchedule.length === 0) {
         return { error: "No contacts were selected to be scheduled." }
     }
-
-    const { data: template, error: templateError } = await db
-        .from('whatsapp_templates')
-        .select('name')
-        .eq('id', templateId)
-        .single()
-        
-    if (templateError) return { error: `Database error: ${templateError.message}` }
-
-    const { data: campaign, error: campaignError } = await db
-        .from('whatsapp_campaigns')
-        .insert({
-            name: campaignName || template.name,
-            status: 'scheduled',
-            audience_id: audienceId,
-            template_id: templateId,
-            delay_min_minutes: delayMin,
-            delay_max_minutes: delayMax
-        })
-        .select('id')
-        .single()
-
-    if (campaignError) return { error: `Failed to schedule campaign: ${campaignError.message}` }
-
-    const messagesToSchedule = contactIdsToSchedule.map(contactId => ({
-        campaign_id: campaign.id,
-        contact_id: contactId,
-        status: 'pending'
-    }))
-
-    const { error: logError } = await db
-        .from('whatsapp_sending_log')
-        .insert(messagesToSchedule)
-        
-    if (logError) return { error: `Failed to create sending log: ${logError.message}` }
+    const result = await scheduleCampaign({
+        audienceId,
+        templateId,
+        delayMin,
+        delayMax,
+        contactIds: contactIdsToSchedule,
+        name: campaignName,
+    })
+    if (result.error !== undefined) return { error: result.message }
 
     revalidatePath('/whatsapp/campaigns')
-    return { success: `WhatsApp campaign scheduled for ${contactIdsToSchedule.length} contacts!` }
+    const skipped = result.data.skipped ? ` (${result.data.skipped} skipped: opted out or unsubscribed)` : ''
+    return { success: `WhatsApp campaign scheduled for ${result.data.scheduled} contacts!${skipped}` }
 }
 
 export async function checkWhatsAppAudienceForCampaign(audienceId: string, templateId: string) {
     await requireOwner()
-    const db = getDb()
-
-    const { data: contacts, error: contactsError } = await db
-        .from('whatsapp_audience_contacts')
-        .select('id, phone_number')
-        .eq('audience_id', audienceId)
-        .eq('subscription_status', 'subscribed')
-    
-    if (contactsError) throw new Error(contactsError.message)
-    if (!contacts || contacts.length === 0) {
-        return { total: 0, sent: 0, new: 0, newContactIds: [], allContactIds: [] }
-    }
-
-    const contactIds = contacts.map(c => c.id)
-
-    const { data: campaignsWithTemplate, error: campaignsError } = await db
-        .from('whatsapp_campaigns')
-        .select('id')
-        .eq('template_id', templateId)
-
-    if (campaignsError) throw new Error(campaignsError.message)
-    
-    let sentContactIds = new Set<string>()
-
-    if (campaignsWithTemplate.length > 0) {
-        const campaignIds = campaignsWithTemplate.map(c => c.id)
-        const { data: sentLogs, error: logError } = await db
-            .from('whatsapp_sending_log')
-            .select('contact_id')
-            .in('campaign_id', campaignIds)
-            .in('contact_id', contactIds)
-            .eq('status', 'sent')
-
-        if (logError) throw new Error(logError.message)
-        sentContactIds = new Set(sentLogs.map(l => l.contact_id))
-    }
-    
-    const newContacts = contacts.filter(c => !sentContactIds.has(c.id))
-    
-    return {
-        total: contacts.length,
-        sent: sentContactIds.size,
-        new: newContacts.length,
-        newContactIds: newContacts.map(c => c.id),
-        allContactIds: contactIds,
-    }
+    const result = await checkAudienceForCampaign(audienceId, templateId)
+    if (result.error !== undefined) throw new Error(result.message)
+    return result.data
 }
 
 export async function pauseWhatsAppCampaign(campaignId: string) {
     await requireOwner()
-    const db = getDb()
-    
-    const { error } = await db
-        .from('whatsapp_campaigns')
-        .update({ status: 'paused' })
-        .eq('id', campaignId)
-    
-    if (error) return { error: error.message }
-    
+    const result = await setCampaignStatus(campaignId, 'paused')
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/campaigns')
     return { success: 'WhatsApp campaign paused successfully!' }
 }
 
 export async function resumeWhatsAppCampaign(campaignId: string) {
     await requireOwner()
-    const db = getDb()
-    
-    const { error } = await db
-        .from('whatsapp_campaigns')
-        .update({ status: 'scheduled' })
-        .eq('id', campaignId)
-    
-    if (error) return { error: error.message }
-    
+    const result = await setCampaignStatus(campaignId, 'scheduled')
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/campaigns')
     return { success: 'WhatsApp campaign resumed successfully!' }
 }
 
 export async function deleteWhatsAppCampaign(campaignId: string) {
     await requireOwner()
-    const db = getDb()
-    
-    const { error } = await db
-        .from('whatsapp_campaigns')
-        .delete()
-        .eq('id', campaignId)
-    
-    if (error) return { error: error.message }
-    
+    const result = await deleteCampaign(campaignId)
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/campaigns')
     return { success: 'WhatsApp campaign deleted successfully!' }
 }
 
 export async function resendWhatsAppCampaign(campaignId: string, campaignName: string) {
     await requireOwner()
-    const db = getDb()
-    
-    // Get the original campaign details
-    const { data: originalCampaign, error: campaignError } = await db
-        .from('whatsapp_campaigns')
-        .select('audience_id, template_id, delay_min_minutes, delay_max_minutes')
-        .eq('id', campaignId)
-        .single()
-    
-    if (campaignError) return { error: `Failed to fetch campaign: ${campaignError.message}` }
-    
-    if (!originalCampaign.audience_id || !originalCampaign.template_id) {
-        return { error: 'Campaign is missing audience or template information' }
-    }
-    
-    // Get all contacts from the audience that are subscribed
-    const { data: contacts, error: contactsError } = await db
-        .from('whatsapp_audience_contacts')
-        .select('id, phone_number')
-        .eq('audience_id', originalCampaign.audience_id)
-        .eq('subscription_status', 'subscribed')
-    
-    if (contactsError) return { error: `Failed to fetch contacts: ${contactsError.message}` }
-    
-    if (!contacts || contacts.length === 0) {
-        return { error: 'No subscribed contacts found in the audience' }
-    }
-    
-    // Create a new campaign
-    const { data: newCampaign, error: newCampaignError } = await db
-        .from('whatsapp_campaigns')
-        .insert({
-            name: `${campaignName} (Resend)`,
-            status: 'scheduled',
-            audience_id: originalCampaign.audience_id,
-            template_id: originalCampaign.template_id,
-            delay_min_minutes: originalCampaign.delay_min_minutes,
-            delay_max_minutes: originalCampaign.delay_max_minutes
-        })
-        .select('id')
-        .single()
-    
-    if (newCampaignError) return { error: `Failed to create new campaign: ${newCampaignError.message}` }
-    
-    // Create sending log entries for all contacts
-    const messagesToSchedule = contacts.map(contact => ({
-        campaign_id: newCampaign.id,
-        contact_id: contact.id,
-        status: 'pending'
-    }))
-    
-    const { error: logError } = await db
-        .from('whatsapp_sending_log')
-        .insert(messagesToSchedule)
-    
-    if (logError) return { error: `Failed to schedule messages: ${logError.message}` }
-    
+    const result = await resendCampaign(campaignId, campaignName)
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/campaigns')
     revalidatePath(`/whatsapp/campaigns/${campaignId}`)
-    
-    return { 
-        success: `Campaign resent successfully! Scheduled for ${contacts.length} contacts.`,
-        campaignId: newCampaign.id
+
+    return {
+        success: `Campaign resent successfully! Scheduled for ${result.data.scheduled} contacts.`,
+        campaignId: result.data.campaign_id
     }
 }
 
 export async function updateWhatsAppCampaignStatus(campaignId: string, status: string) {
     await requireOwner()
-    const db = getDb()
-    
-    // Validate status
-    const validStatuses = ['active', 'inactive', 'completed', 'paused']
-    if (!validStatuses.includes(status)) {
+    if (!(CAMPAIGN_STATUSES as readonly string[]).includes(status)) {
         return { error: 'Invalid status value' }
     }
-    
-    const { error } = await db
-        .from('whatsapp_campaigns')
-        .update({ status })
-        .eq('id', campaignId)
-    
-    if (error) return { error: error.message }
-    
+    const result = await setCampaignStatus(campaignId, status)
+    if (result.error !== undefined) return { error: result.message }
+
     revalidatePath('/whatsapp/campaigns')
     revalidatePath(`/whatsapp/campaigns/${campaignId}`)
     return { success: `Campaign status updated to ${status}!` }

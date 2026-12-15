@@ -43,6 +43,8 @@ export type Table = {
     indexes?: Index[]
     /** rows inserted when the table is created (singletons) */
     seed?: Record<string, unknown>[]
+    /** Postgres only: row-level security on, with one policy for the server's own role (SQLite has no RLS) */
+    rls?: "server_only"
 }
 
 const now = { type: "ts", default: "now" } as const
@@ -186,7 +188,8 @@ export const TABLES: Table[] = [
         columns: {
             id,
             audience_id: { type: "uuid", references: { table: "whatsapp_audiences", column: "id", onDelete: "cascade" } },
-            phone_number: { type: "text", notNull: true, unique: true },
+            // unique per audience (D15): the same number may be in several audiences
+            phone_number: { type: "text", notNull: true },
             name: { type: "text" },
             company_name: { type: "text" },
             status: { type: "text", default: "new" },
@@ -195,7 +198,12 @@ export const TABLES: Table[] = [
             custom_fields: { type: "json" },
             created_at: nowNN,
         },
-        indexes: [{ name: "whatsapp_audience_contacts_audience_idx", columns: ["audience_id", "created_at desc"] }],
+        indexes: [
+            { name: "whatsapp_audience_contacts_audience_idx", columns: ["audience_id", "created_at desc"] },
+            { name: "whatsapp_audience_contacts_audience_phone_key", columns: ["audience_id", "phone_number"], unique: true },
+            { name: "whatsapp_audience_contacts_phone_idx", columns: ["phone_number"] },
+            { name: "whatsapp_audience_contacts_unsub_idx", columns: ["phone_number"], where: "subscription_status = 'unsubscribed'" },
+        ],
     },
     {
         name: "whatsapp_contacts",
@@ -488,6 +496,7 @@ export const TABLES: Table[] = [
             created_at: now,
             updated_at: now,
         },
+        seed: [{}],
     },
     {
         name: "ai_prompt_config",
@@ -506,6 +515,7 @@ export const TABLES: Table[] = [
             created_at: now,
             updated_at: now,
         },
+        seed: [{}],
     },
     {
         name: "conditional_flows",
@@ -730,14 +740,17 @@ export const TABLES: Table[] = [
     },
     {
         name: "mcp_tool_log",
-        comment: "Audit trail of every MCP tool call (whatsapp, crm, analytics, automation servers): tool, outcome, timing.",
+        comment: "Audit trail of every MCP tool call (whatsapp, crm, analytics, automation servers): tool, outcome, timing, who called (caller kind, OAuth client) and argument names and sizes, never the text.",
         columns: {
             id,
             server: { type: "text", notNull: true },
             tool: { type: "text", notNull: true },
             status: { type: "text", notNull: true, oneOf: ["success", "error"] },
             arg_keys: { type: "text[]" },
-            args_preview: { type: "text" },
+            arg_sizes: { type: "json" }, //           { argument: characters }, never the value
+            args_preview: { type: "text" }, //        legacy, no longer written
+            caller_kind: { type: "text" }, //         owner | api_key | public_key | oauth
+            client_id: { type: "text" }, //           OAuth client id, when the caller is one
             error_message: { type: "text" },
             latency_ms: { type: "int" },
             created_at: nowNN,
@@ -746,6 +759,130 @@ export const TABLES: Table[] = [
             { name: "mcp_tool_log_created_idx", columns: ["created_at desc"] },
             { name: "mcp_tool_log_server_idx", columns: ["server", "created_at desc"] },
             { name: "mcp_tool_log_tool_idx", columns: ["tool", "created_at desc"] },
+            { name: "mcp_tool_log_client_idx", columns: ["client_id", "created_at desc"], where: "client_id is not null" },
+        ],
+    },
+
+    // ── MCP OAuth (server/oauth) ───────────────────────────────────────────────────────────────────────────────────
+    {
+        name: "oauth_clients",
+        comment: "Apps that may ask to connect to the MCP servers over OAuth: registered through /oauth/register (dcr) or known by the URL of their metadata document (cimd). Secrets are stored as SHA-256 hashes.",
+        rls: "server_only",
+        columns: {
+            id,
+            client_id: { type: "text", notNull: true, unique: true },
+            kind: { type: "text", notNull: true, oneOf: ["dcr", "cimd"] },
+            client_name: { type: "text" },
+            client_uri: { type: "text" },
+            logo_uri: { type: "text" },
+            redirect_uris: { type: "text[]", notNull: true, default: [] },
+            token_endpoint_auth_method: { type: "text", notNull: true, default: "none", oneOf: ["none", "client_secret_post", "client_secret_basic"] },
+            secret_hash: { type: "text" },
+            /** the registration or metadata document as received */
+            metadata: { type: "json" },
+            /** cimd: when the metadata document was last fetched */
+            fetched_at: { type: "ts" },
+            last_used_at: { type: "ts" },
+            created_at: nowNN,
+            updated_at: nowNN,
+        },
+        indexes: [{ name: "oauth_clients_kind_created_idx", columns: ["kind", "created_at"] }],
+    },
+    {
+        name: "oauth_authorization_requests",
+        comment: "OAuth sign-in requests waiting on the owner's consent screen (/connect/consent): which app, where to send the answer, PKCE challenge, scopes and MCP server asked for. Valid 10 minutes, used once.",
+        rls: "server_only",
+        columns: {
+            id: { type: "text", pk: true },
+            client_id: { type: "text", notNull: true, references: { table: "oauth_clients", column: "client_id", onDelete: "cascade" } },
+            redirect_uri: { type: "text", notNull: true },
+            state: { type: "text" },
+            code_challenge: { type: "text", notNull: true },
+            code_challenge_method: { type: "text", notNull: true, default: "S256", oneOf: ["S256"] },
+            scopes: { type: "text[]", notNull: true, default: [] },
+            resource: { type: "text", notNull: true },
+            expires_at: { type: "ts", notNull: true },
+            used_at: { type: "ts" },
+            created_at: nowNN,
+        },
+        indexes: [
+            { name: "oauth_authorization_requests_client_idx", columns: ["client_id"] },
+            { name: "oauth_authorization_requests_expires_idx", columns: ["expires_at"] },
+        ],
+    },
+    {
+        name: "oauth_grants",
+        comment: "The owner's consent for one app on one MCP server with the given scopes. Revoking it (Connected apps on the MCP page) kills every token issued under it.",
+        rls: "server_only",
+        columns: {
+            id,
+            client_id: { type: "text", notNull: true, references: { table: "oauth_clients", column: "client_id", onDelete: "cascade" } },
+            resource: { type: "text", notNull: true },
+            scopes: { type: "text[]", notNull: true, default: [] },
+            last_used_at: { type: "ts" },
+            revoked_at: { type: "ts" },
+            created_at: nowNN,
+            updated_at: nowNN,
+        },
+        indexes: [
+            { name: "oauth_grants_client_idx", columns: ["client_id", "resource"] },
+            { name: "oauth_grants_active_idx", columns: ["created_at desc"], where: "revoked_at is null" },
+        ],
+    },
+    {
+        name: "oauth_authorization_codes",
+        comment: "One-time OAuth authorization codes (hashed) handed to an app after the owner approves; valid 60 seconds and exchanged once at /oauth/token with the PKCE verifier.",
+        rls: "server_only",
+        columns: {
+            id,
+            code_hash: { type: "text", notNull: true, unique: true },
+            grant_id: { type: "uuid", notNull: true, references: { table: "oauth_grants", column: "id", onDelete: "cascade" } },
+            client_id: { type: "text", notNull: true, references: { table: "oauth_clients", column: "client_id", onDelete: "cascade" } },
+            redirect_uri: { type: "text", notNull: true },
+            code_challenge: { type: "text", notNull: true },
+            scopes: { type: "text[]", notNull: true, default: [] },
+            resource: { type: "text", notNull: true },
+            expires_at: { type: "ts", notNull: true },
+            used_at: { type: "ts" },
+            created_at: nowNN,
+        },
+        indexes: [
+            { name: "oauth_authorization_codes_grant_idx", columns: ["grant_id"] },
+            { name: "oauth_authorization_codes_client_idx", columns: ["client_id"] },
+            { name: "oauth_authorization_codes_expires_idx", columns: ["expires_at"] },
+        ],
+    },
+    {
+        name: "oauth_tokens",
+        comment: "OAuth access tokens (1 hour) and refresh tokens (30 days, rotated on each use) for the MCP servers, stored as SHA-256 hashes. Each is bound to one MCP server URL (resource) and a grant.",
+        rls: "server_only",
+        columns: {
+            id,
+            kind: { type: "text", notNull: true, oneOf: ["access", "refresh"] },
+            token_hash: { type: "text", notNull: true, unique: true },
+            grant_id: { type: "uuid", notNull: true, references: { table: "oauth_grants", column: "id", onDelete: "cascade" } },
+            client_id: { type: "text", notNull: true, references: { table: "oauth_clients", column: "client_id", onDelete: "cascade" } },
+            /** the code this chain started from (a reused code revokes it) */
+            code_id: { type: "uuid", references: { table: "oauth_authorization_codes", column: "id", onDelete: "set null" } },
+            /** the refresh token this one replaced */
+            parent_id: { type: "uuid", references: { table: "oauth_tokens", column: "id", onDelete: "set null" } },
+            resource: { type: "text", notNull: true },
+            scopes: { type: "text[]", notNull: true, default: [] },
+            expires_at: { type: "ts", notNull: true },
+            /** refresh tokens: when it was swapped for a new pair */
+            rotated_at: { type: "ts" },
+            /** refresh tokens: the new pair, sealed, so a retry within 60 seconds gets the same answer */
+            reissue_enc: { type: "text" },
+            revoked_at: { type: "ts" },
+            last_used_at: { type: "ts" },
+            created_at: nowNN,
+        },
+        indexes: [
+            { name: "oauth_tokens_grant_idx", columns: ["grant_id"] },
+            { name: "oauth_tokens_client_idx", columns: ["client_id"] },
+            { name: "oauth_tokens_code_idx", columns: ["code_id"] },
+            { name: "oauth_tokens_parent_idx", columns: ["parent_id"] },
+            { name: "oauth_tokens_expires_idx", columns: ["expires_at"] },
         ],
     },
 ]

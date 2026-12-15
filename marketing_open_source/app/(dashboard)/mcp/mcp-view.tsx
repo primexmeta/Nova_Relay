@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Accordion,
   AccordionContent,
@@ -28,7 +27,9 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
-import { MCP_SERVERS, getMcpBaseUrl, type McpServerInfo } from "@/lib/mcp-catalog";
+import { MCP_SERVERS, type McpServerInfo } from "@/lib/mcp-catalog";
+import { getMcpConnectInfo, type McpConnectInfo } from "./actions";
+import { ConnectedAppsPanel } from "@/components/connected-apps-panel";
 
 const ICONS: Record<string, LucideIcon> = {
   MessageCircle,
@@ -61,18 +62,9 @@ function CopyButton({ value, label }: { value: string; label?: string }) {
   );
 }
 
-function ServerCard({
-  server,
-  baseUrl,
-  apiKey,
-}: {
-  server: McpServerInfo;
-  baseUrl: string;
-  apiKey: string;
-}) {
+function ServerCard({ server, baseUrl }: { server: McpServerInfo; baseUrl: string }) {
   const Icon = ICONS[server.icon] ?? Sparkles;
   const endpoint = `${baseUrl}/mcp/${server.name}`;
-  const keyVal = apiKey.trim() || "<MCP_API_KEY>";
 
   const groups = useMemo(() => {
     const map = new Map<string, typeof server.tools>();
@@ -84,21 +76,7 @@ function ServerCard({
     return Array.from(map.entries());
   }, [server.tools]);
 
-  const httpClaude = `claude mcp add --transport http marketing-${server.name} ${endpoint} --header "x-api-key: ${keyVal}"`;
-  const httpJson = JSON.stringify(
-    {
-      mcpServers: {
-        [`marketing-${server.name}`]: {
-          type: "http",
-          url: endpoint,
-          headers: { "x-api-key": keyVal },
-        },
-      },
-    },
-    null,
-    2
-  );
-  const stdioClaude = `claude mcp add marketing-${server.name} --env MCP_BACKEND_URL=${baseUrl} --env MCP_API_KEY=${keyVal} -- npx tsx server/mcp/stdio.ts ${server.name}`;
+  const snippets = connectSnippets(server.name, endpoint);
 
   return (
     <Card className="overflow-hidden">
@@ -184,9 +162,9 @@ function ServerCard({
             <AccordionTrigger className="text-sm">Integration</AccordionTrigger>
             <AccordionContent>
               <div className="space-y-3">
-                <Snippet title="Claude Code — HTTP" value={httpClaude} />
-                <Snippet title="Claude Code — stdio bridge (run in the app folder)" value={stdioClaude} />
-                <Snippet title="mcp.json (Cursor / Claude Desktop) — HTTP" value={httpJson} />
+                {snippets.map((sn) => (
+                  <Snippet key={sn.title} title={sn.title} value={sn.value} />
+                ))}
               </div>
             </AccordionContent>
           </AccordionItem>
@@ -194,6 +172,19 @@ function ServerCard({
       </CardContent>
     </Card>
   );
+}
+
+/** How to add one MCP server. No keys: the client signs in with OAuth on first use. */
+function connectSnippets(name: string, endpoint: string): { title: string; value: string }[] {
+  return [
+    { title: "Claude Code (then run /mcp and choose Authenticate)", value: `claude mcp add --transport http marketing-${name} ${endpoint}` },
+    {
+      title: "mcp.json (Cursor, Claude Desktop): the app opens the sign-in page",
+      value: JSON.stringify({ mcpServers: { [`marketing-${name}`]: { type: "http", url: endpoint } } }, null, 2),
+    },
+    { title: "claude.ai: Settings > Connectors > Add custom connector, paste this URL", value: endpoint },
+    { title: "Local stdio on the app's own machine (run in the app folder; no sign-in)", value: `claude mcp add marketing-${name}-local -- npx tsx server/mcp/stdio.ts ${name}` },
+  ];
 }
 
 function Snippet({ title, value }: { title: string; value: string }) {
@@ -211,14 +202,17 @@ function Snippet({ title, value }: { title: string; value: string }) {
 }
 
 export default function McpPage() {
-  const [baseUrl, setBaseUrl] = useState(getMcpBaseUrl());
-  // With no NEXT_PUBLIC_APP_URL set, show the origin this page is actually served from.
+  const [info, setInfo] = useState<McpConnectInfo | null>(null);
+  const [loadError, setLoadError] = useState("");
   useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_APP_URL) setBaseUrl(window.location.origin);
+    getMcpConnectInfo()
+      .then(setInfo)
+      .catch(() => setLoadError("Could not load the server address."));
   }, []);
-  const [apiKey, setApiKey] = useState("");
-  const cleanBase = baseUrl.replace(/\/+$/, "");
+  // OAuth tokens are bound to this exact origin (APP_PUBLIC_URL), so the page shows it rather than the browser's address
+  const cleanBase = (info?.issuer ?? "").replace(/\/+$/, "");
   const totalTools = MCP_SERVERS.reduce((n, s) => n + s.tools.length, 0);
+  const allCommand = `claude mcp add --transport http marketing-all ${cleanBase}/mcp/all`;
 
   return (
     <div className="space-y-5">
@@ -229,90 +223,74 @@ export default function McpPage() {
           <h1 className="text-xl font-semibold">MCP Servers</h1>
         </div>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          Model Context Protocol servers exposed by the backend — one per channel. Plug any of them
-          into Claude Code, Cursor or Claude Desktop over HTTP or the stdio bridge, the same way you
-          add any MCP server. {MCP_SERVERS.length} servers · {totalTools} tools.
+          Model Context Protocol servers for Claude Code, Cursor, Claude Desktop and claude.ai: one per area, plus one
+          with every tool. Apps connect by signing in with OAuth, so there is no key to copy. {MCP_SERVERS.length} servers
+          plus /mcp/all · {totalTools} tools.
         </p>
       </div>
-
-      {/* Config card */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Connection</CardTitle>
-          <CardDescription>
-            Each server is reachable at <code>{cleanBase}/mcp/&lt;name&gt;</code>. Discover them all
-            at <code>{cleanBase}/mcp</code>.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-[240px] flex-1">
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                Backend base URL
-              </label>
-              <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
-            </div>
-            <div className="min-w-[240px] flex-1">
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                MCP API key (fills into the snippets below)
-              </label>
-              <Input
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                placeholder="<MCP_API_KEY>"
-                type="password"
-                autoComplete="off"
-              />
-            </div>
-            <CopyButton value={`${cleanBase}/mcp`} label="Copy discovery URL" />
-          </div>
-          <div className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-            <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>
-              Auth: send <code>x-api-key: &lt;MCP_API_KEY&gt;</code> or a Bearer JWT (same token as the
-              REST API). Set <code>MCP_API_KEY</code> in the backend <code>.env</code>. The key you type
-              here is only used to build the snippets below — it is never stored or sent anywhere.
-            </span>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* How to connect */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">How to connect</CardTitle>
           <CardDescription>
-            Add any server to Claude Code, Cursor or Claude Desktop — the same way you add any other
-            MCP.
+            Paste a server URL into your MCP app. The app opens a sign-in page here; you approve it and pick its
+            permissions. Revoke it any time under Connected apps.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          {loadError && <p className="text-xs text-destructive">{loadError}</p>}
+          {info && !info.enabled && (
+            <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              OAuth sign-in is off, so no app can connect to MCP: {info.reason}
+            </p>
+          )}
+          <div>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">Server address</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="w-full min-w-0 break-all rounded-md bg-muted px-3 py-2 text-sm sm:w-auto sm:flex-1">
+                {cleanBase || "Loading…"}
+              </code>
+              <CopyButton value={`${cleanBase}/mcp`} label="Copy discovery URL" />
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Set by <code>APP_PUBLIC_URL</code>. Use this host exactly: a sign-in made for it does not work on another
+              address for the same app.
+            </p>
+          </div>
           <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-            <li>
-              Make sure the backend is running and <code>MCP_API_KEY</code> is set in its{" "}
-              <code>.env</code>.
-            </li>
-            <li>Enter your backend URL and key above — the snippets below fill in automatically.</li>
-            <li>
-              Pick a server below, open <strong>Integration</strong>, and copy a snippet (Claude Code
-              HTTP, the stdio bridge, or an <code>mcp.json</code> entry).
-            </li>
-            <li>
-              Run the command (or paste the JSON into your client config) and approve / authenticate if
-              prompted.
-            </li>
-            <li>
-              That server&apos;s tools — listed under <strong>Features &amp; functions</strong> — become
-              available to the assistant.
-            </li>
+            <li>Pick a server below (or All tools) and copy its URL or a snippet under <strong>Integration</strong>.</li>
+            <li>Add it in your app. In Claude Code run <code>/mcp</code> and choose <strong>Authenticate</strong>; other apps open the sign-in page on their own.</li>
+            <li>Sign in to this dashboard if asked, then approve the app and choose read, write or admin.</li>
+            <li>The server&apos;s tools, listed under <strong>Features &amp; functions</strong>, are now available to the assistant.</li>
           </ol>
+          <div className="rounded-md border bg-muted/40 px-3 py-2.5">
+            <p className="text-sm font-medium">All tools on one connection</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              <code>{cleanBase}/mcp/all</code> serves all {totalTools} tools from the four servers, so one connection
+              is one sign-in. The servers below stay available for a smaller set.
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <code className="w-full min-w-0 [overflow-wrap:anywhere] rounded bg-background px-2 py-1 text-xs sm:w-auto sm:flex-1">{allCommand}</code>
+              <CopyButton value={allCommand} label="Copy command" />
+            </div>
+          </div>
+          <div className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              MCP accepts only OAuth sign-ins. API keys and <code>/v1/auth</code> tokens are refused here; they are for
+              the REST API (see the REST API key on the WhatsApp API settings page).
+            </span>
+          </div>
         </CardContent>
       </Card>
+
+      <ConnectedAppsPanel />
 
       {/* Server cards */}
       <div className="space-y-4">
         {MCP_SERVERS.map((server) => (
-          <ServerCard key={server.name} server={server} baseUrl={cleanBase} apiKey={apiKey} />
+          <ServerCard key={server.name} server={server} baseUrl={cleanBase} />
         ))}
       </div>
     </div>

@@ -32,7 +32,17 @@ servers under `/mcp` and `/health`. The WhatsApp session, the campaign scheduler
 | `npm run dev` | Development server with reload |
 | `npm run build` / `npm start` | Production build and server |
 | `npm run typecheck` / `npm test` | Type-check and unit/e2e tests |
-| `npm run --silent mcp:stdio -- <server>` | stdio bridge for MCP clients without HTTP support |
+| `npm run --silent mcp:stdio -- <server>` | Local stdio MCP server on the app's own machine (runs as the owner, no sign-in) |
+
+## REST API and MCP
+
+- **REST API (`/v1`)**: send `x-api-key: <REST API key>`. The key is `MCP_API_KEY` in `.env`, or generated on first run
+  and shown (with copy and rotate) on the dashboard's WhatsApp API settings page. The routes are listed at
+  `/v1/openapi.json` and on the API Docs page.
+- **MCP (`/mcp/<server>` and `/mcp/all`)**: OAuth sign-in only, no keys. Paste a server URL from the MCP Servers page
+  into Claude Code, Cursor, Claude Desktop or claude.ai; the app opens a consent page where you approve it and pick its
+  permissions (read, write, admin). Revoke apps under Connected apps on the same page. Set `APP_PUBLIC_URL` to the
+  app's public https address; clients must use that exact host. `GET /mcp` lists the servers.
 
 ## License
 

@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
  * struck eye = hidden. The button's label names the action.
  */
 export function PasswordInput({
-    id, value, onChange, placeholder, autoComplete, disabled, className, what = "password",
+    id, value, onChange, placeholder, autoComplete, disabled, readOnly, className, what = "password",
 }: {
     id: string
     value: string
@@ -18,6 +18,8 @@ export function PasswordInput({
     placeholder?: string
     autoComplete?: string
     disabled?: boolean
+    /** shows a secret that cannot be typed over (the eye still works) */
+    readOnly?: boolean
     className?: string
     /** what the field holds, for the button label: "Show password" / "Hide API key" */
     what?: string
@@ -33,6 +35,7 @@ export function PasswordInput({
                 placeholder={placeholder}
                 autoComplete={autoComplete}
                 disabled={disabled}
+                readOnly={readOnly}
                 spellCheck={false}
                 className={cn("pr-10", className)}
             />

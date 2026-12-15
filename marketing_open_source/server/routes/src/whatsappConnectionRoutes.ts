@@ -1,46 +1,36 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
-import {
-    authenticateJWT,
-    startWhatsAppClient,
-    disconnectWhatsApp,
-    getSessionStatus,
-    getIsClientReady,
-    getCurrentQR,
-    log,
-} from "../../config";
-import { getConnection, updateConnection } from "../../data";
+import { requireAuth } from "../../config/src/jwt";
+import { sendError } from "../../config/src/scopes";
+import { sendResult } from "../../config/src/apiResult";
+import { getWhatsAppStatus, connectWhatsApp, disconnectWhatsAppSession } from "../../data/src/whatsapp/session";
 
 // The WhatsApp number this server runs. The session itself lives in config/src/whatsapp.ts; these routes let
-// the dashboard start it, stop it and read how it is doing.
+// the dashboard (and API callers) start it, stop it and read how it is doing.
 const router = Router();
 
-router.get("/status", authenticateJWT, async (_req: Request, res: Response) => {
-    const connection = await getConnection();
-    res.json({
-        status: getSessionStatus(),
-        ready: getIsClientReady(),
-        has_qr: getCurrentQR() !== null,
-        phone_number: connection?.phone_number ?? null,
-        detail: connection?.status_detail ?? null,
-    });
+// reads only: never creates the connection row (F16)
+router.get("/status", ...requireAuth("read"), async (_req: Request, res: Response) => {
+    sendResult(res, await getWhatsAppStatus());
 });
 
-router.post("/connect", authenticateJWT, async (_req: Request, res: Response) => {
+router.post("/connect", ...requireAuth("admin"), async (_req: Request, res: Response) => {
     try {
-        // remembered so the session comes back after a restart
-        await updateConnection({ desired: true });
-        // answer straight away: scanning the QR code takes as long as the person takes
-        startWhatsAppClient().catch((e) => log.error(`WhatsApp connect failed: ${e instanceof Error ? e.message : String(e)}`));
-        res.status(202).json({ success: true, status: getSessionStatus() });
+        // answers straight away: scanning the QR code takes as long as the person takes
+        sendResult(res, await connectWhatsApp(), 202);
     } catch (error) {
-        res.status(500).json({ error: error instanceof Error ? error.message : "Could not start WhatsApp" });
+        sendError(res, 500, "internal", error instanceof Error ? error.message : "Could not start WhatsApp");
     }
 });
 
-router.post("/disconnect", authenticateJWT, async (req: Request, res: Response) => {
-    await disconnectWhatsApp({ deleteLogin: req.body?.forget === true });
-    res.json({ success: true });
+router.post("/disconnect", ...requireAuth("admin"), async (req: Request, res: Response) => {
+    const forget = req.body?.forget === true;
+    // deleting the saved WhatsApp login is for the signed-in dashboard owner only (D11)
+    if (forget && req.caller?.kind !== "owner") {
+        sendError(res, 403, "forbidden", "forget: true (delete the WhatsApp login) is only available from the dashboard.");
+        return;
+    }
+    sendResult(res, await disconnectWhatsAppSession({ forgetLogin: forget }));
 });
 
 export default router;

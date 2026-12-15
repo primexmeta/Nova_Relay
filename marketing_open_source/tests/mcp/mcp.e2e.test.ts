@@ -15,6 +15,7 @@ import type { Server } from "http";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { makeFakeClient } from "./fakeClient";
+import { mintMcpTokens } from "../oauthToken";
 
 // Ensure the env vars that server/config/src/env.ts requires exist BEFORE importing
 // any backend module (mountMcpServers → auth → jwt → env). Real values from .env
@@ -27,6 +28,9 @@ for (const [k, v] of Object.entries(ENV_DEFAULTS)) {
 }
 const MCP_API_KEY = "e2e-test-mcp-key";
 process.env.MCP_API_KEY = MCP_API_KEY;
+// MCP is OAuth only: tokens are minted through server/oauth (tests/oauthToken.ts)
+const tokens: Record<string, string> = {};
+const authFor = (serverPath: string) => ({ authorization: `Bearer ${tokens[serverPath.split("/").pop()!]}` });
 
 let httpServer: Server;
 let basePort: number;
@@ -49,7 +53,7 @@ const connectTo = async (serverPath: string): Promise<McpClient> => {
     const client = new McpClient({ name: `e2e${serverPath.replace(/\//g, "-")}`, version: "1.0.0" });
     await client.connect(
         new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${basePort}${serverPath}`), {
-            requestInit: { headers: { "x-api-key": MCP_API_KEY } },
+            requestInit: { headers: authFor(serverPath) },
         })
     );
     return client;
@@ -60,6 +64,7 @@ const callJson = (name: string, args: Record<string, unknown> = {}) => makeCalle
 beforeAll(async () => {
     // Dynamic import so the env defaults above are in place first.
     const { mountMcpServers } = await import("../../server/mcp");
+    Object.assign(tokens, await mintMcpTokens(["whatsapp", "analytics", "crm", "automation", "all"]));
 
     const app = express();
     app.use(express.json());
@@ -74,7 +79,7 @@ beforeAll(async () => {
     mcp = new McpClient({ name: "mcp-e2e-test", version: "1.0.0" });
     await mcp.connect(
         new StreamableHTTPClientTransport(url, {
-            requestInit: { headers: { "x-api-key": MCP_API_KEY } },
+            requestInit: { headers: authFor("/mcp/whatsapp") },
         })
     );
 });
@@ -104,13 +109,35 @@ describe("WhatsApp MCP server (e2e over HTTP)", () => {
             "wa_send_text",
             "wa_send_media",
             "wa_send_to_group",
-            "wa_set_campaign_status",
-            "wa_list_inbox_messages",
-            "wa_get_conversation_history",
+            "wa_list_outbox",
             "wa_get_conversation_summary",
         ]) {
             expect(names).toContain(expected);
         }
+        // old names stay callable for one release but are not listed (F28); T37 is gone
+        for (const hidden of ["wa_list_inbox_messages", "wa_set_campaign_status", "wa_get_conversation_history"]) {
+            expect(names).not.toContain(hidden);
+        }
+    });
+
+    test("old tool names still work as hidden aliases", async () => {
+        const res = await callJson("wa_list_inbox_messages", { limit: 1 });
+        expect(res.isError).toBe(false);
+        expect(Array.isArray(res.parsed)).toBe(true);
+    });
+
+    test("destructive tools need confirm: true", async () => {
+        const refused = await callJson("wa_leave_group", { groupId: "120363000000000000@g.us" });
+        expect(refused.isError).toBe(true);
+        expect(refused.text).toContain("confirm: true");
+        const left = await callJson("wa_leave_group", { groupId: "120363000000000000@g.us", confirm: true });
+        expect(left.isError).toBe(false);
+
+        const everyone = await callJson("wa_delete_message", { messageId: "abc@c.us", everyone: true });
+        expect(everyone.isError).toBe(true);
+
+        const noTarget = await callJson("wa_approve_membership_requests", { groupId: "120363000000000000@g.us" });
+        expect(noTarget.isError).toBe(true);
     });
 
     test("phase-1: send to group routes through the client", async () => {
@@ -244,14 +271,14 @@ describe("Analytics / CRM / Automation MCP servers (e2e over HTTP)", () => {
         const analytics = await connectTo("/mcp/analytics");
         const aNames = (await analytics.listTools()).tools.map((t) => t.name);
         expect(aNames).toEqual(
-            expect.arrayContaining(["analytics_whatsapp_inbox_limit", "analytics_auto_reply_logs"])
+            expect.arrayContaining(["analytics_get_api_send_limit", "analytics_list_auto_replies"])
         );
         await analytics.close();
 
         const crm = await connectTo("/mcp/crm");
         const cNames = (await crm.listTools()).tools.map((t) => t.name);
         expect(cNames).toEqual(
-            expect.arrayContaining(["crm_list_whatsapp_audiences", "crm_check_opt_out", "crm_mark_opted_out"])
+            expect.arrayContaining(["crm_list_audiences", "crm_check_opt_out", "crm_mark_opted_out", "crm_schedule_campaign", "crm_list_templates"])
         );
         await crm.close();
     });
@@ -264,13 +291,18 @@ describe("Analytics / CRM / Automation MCP servers (e2e over HTTP)", () => {
             expect.arrayContaining([
                 "automation_get_settings",
                 "automation_update_settings",
-                "automation_get_prompt_config",
-                "automation_update_prompt_config",
+                "automation_list",
+                "automation_get_config",
+                "automation_save_config",
+                "automation_set_enabled",
                 "automation_list_flows",
-                "automation_upsert_flow",
+                "automation_save_flow",
                 "automation_delete_flow",
             ])
         );
+        // T173/T174 removed (D13); automation_upsert_flow is a hidden alias (F28)
+        expect(names).not.toContain("automation_get_prompt_config");
+        expect(names).not.toContain("automation_upsert_flow");
         // missing required `id` → validation error (no network hit)
         const bad = await call("automation_delete_flow", {});
         expect(bad.isError).toBe(true);
@@ -292,22 +324,37 @@ describe("MCP auth", () => {
             body: JSON.stringify(initBody),
         });
 
-    test("accepts the portal's HS256 token signed with APP_SECRET", async () => {
+    test("refuses the HS256 token on /mcp (D5: /v1 only)", async () => {
         const { generateToken } = await import("../../server/config/src/jwt");
-        const client = new McpClient({ name: "mcp-e2e-bearer", version: "1.0.0" });
-        await client.connect(
-            new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${basePort}/mcp/whatsapp`), {
-                requestInit: { headers: { authorization: `Bearer ${generateToken({ userId: "owner" })}` } },
-            })
-        );
-        const { tools } = await client.listTools();
-        expect(tools.length).toBeGreaterThan(0);
-        await client.close();
+        const res = await post({ authorization: `Bearer ${generateToken({ userId: "owner" })}` });
+        expect(res.status).toBe(401);
     });
 
-    test("refuses a request with no credentials", async () => {
+    test("refuses a request with no credentials and points at the OAuth metadata", async () => {
         const res = await post({});
         expect(res.status).toBe(401);
+        expect(res.headers.get("www-authenticate") ?? "").toContain("/.well-known/oauth-protected-resource/mcp/whatsapp");
+    });
+
+    test("refuses x-api-key on /mcp (MCP is OAuth only; the key is for REST)", async () => {
+        const res = await post({ "x-api-key": MCP_API_KEY });
+        expect(res.status).toBe(401);
+        expect(res.headers.get("www-authenticate") ?? "").toContain("resource_metadata=");
+    });
+
+    test("refuses a phone_secret / public key on /mcp", async () => {
+        const res = await post({ "x-api-key": "any-public-key" });
+        expect(res.status).toBe(401);
+    });
+
+    test("refuses an OAuth token minted for another MCP server", async () => {
+        const res = await post({ authorization: `Bearer ${tokens.crm}` });
+        expect(res.status).toBe(401);
+    });
+
+    test("accepts the OAuth token for this server", async () => {
+        const res = await post(authFor("/mcp/whatsapp"));
+        expect(res.status).toBe(200);
     });
 
     test("refuses a token signed with another secret", async () => {
@@ -342,7 +389,7 @@ describe("WhatsApp MCP server — client not ready", () => {
         mcp2 = new McpClient({ name: "mcp-e2e-test-2", version: "1.0.0" });
         await mcp2.connect(
             new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp/whatsapp`), {
-                requestInit: { headers: { "x-api-key": MCP_API_KEY } },
+                requestInit: { headers: authFor("/mcp/whatsapp") },
             })
         );
     });

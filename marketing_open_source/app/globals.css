@@ -118,6 +118,16 @@
   :focus-visible {
     @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
   }
+
+  /* Tables: the first column (the row's name) left, every other column centred */
+  table th:first-child,
+  table td:first-child {
+    text-align: left !important;
+  }
+  table th:not(:first-child),
+  table td:not(:first-child) {
+    text-align: center !important;
+  }
 }
 
 /* Custom scrollbar - minimal */

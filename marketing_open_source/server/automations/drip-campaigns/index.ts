@@ -2,6 +2,7 @@ import { log } from "../../config";
 import {
     advanceDripEnrollment, enrollInDrip, getDripEnrollment, getDueDripEnrollments, insertAutoReplyLog,
 } from "../../data";
+import { isOptedOut } from "../../data/src/optOuts/optOuts";
 import { senderForChannel } from "../../channels";
 import type { Channel, ChatSender } from "../../channels/types";
 import { getAutomation } from "../store";
@@ -62,6 +63,11 @@ export const tickDripCampaigns = async (now: Date): Promise<void> => {
         const step = config.steps[enrollment.current_step];
         if (!step) {
             // config shrank after enrollment -- nothing left to send, just close it out
+            await advanceDripEnrollment(enrollment.id, enrollment.current_step, null);
+            continue;
+        }
+        // opted out (STOP or unsubscribed): end the sequence without sending
+        if (await isOptedOut(enrollment.chat_id)) {
             await advanceDripEnrollment(enrollment.id, enrollment.current_step, null);
             continue;
         }

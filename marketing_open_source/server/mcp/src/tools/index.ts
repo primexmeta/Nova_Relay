@@ -6,6 +6,9 @@ import { registerMessageTools } from "./messageTools";
 import { registerGroupTools } from "./groupTools";
 import { registerMiscTools } from "./miscTools";
 import { registerWhatsAppMessagingTools } from "./whatsappMessagingTools";
+import { registerInboxTools } from "./inboxTools";
+import { registerSettingsTools } from "./settingsTools";
+import { registerExtraWhatsAppTools } from "./extraWhatsappTools";
 
 /** Register every WhatsApp tool group on the given MCP server. */
 export const registerWhatsAppTools = (server: McpServer, ctx: McpContext): void => {
@@ -15,4 +18,7 @@ export const registerWhatsAppTools = (server: McpServer, ctx: McpContext): void 
     registerGroupTools(server, ctx);
     registerMiscTools(server, ctx);
     registerWhatsAppMessagingTools(server, ctx);
+    registerInboxTools(server, ctx);
+    registerSettingsTools(server);
+    registerExtraWhatsAppTools(server, ctx);
 };

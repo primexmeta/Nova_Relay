@@ -4,7 +4,7 @@
 
 import fs from "node:fs"
 import path from "node:path"
-import { columnDef, schemaStatements, quoteIdent } from "./ddl"
+import { columnDef, createTable, schemaStatements, quoteIdent } from "./ddl"
 import { openPostgres, openSqlite, type Driver } from "./driver"
 import { TABLES } from "./schema"
 import { dataDir } from "./paths"
@@ -61,12 +61,49 @@ const migrate = async (d: Driver) => {
             await d.run(`ALTER TABLE ${quoteIdent(t.name)} ADD COLUMN ${col}`)
         }
     }
+    if (before.get("whatsapp_audience_contacts")) await audiencePhoneUniquePerAudience(d)
     for (const s of schemaStatements(d.dialect)) await d.run(s)
 
     // starting rows for tables that were just created (settings singletons)
     for (const t of TABLES) {
         if (!t.seed || before.get(t.name)) continue
         for (const row of t.seed) await new Query(t.name, (spec) => run(spec, async () => d)).insert(row)
+    }
+}
+
+/**
+ * D15: whatsapp_audience_contacts.phone_number used to be unique across all audiences; now it is unique per audience
+ * (a unique index in schema.ts). Drop the old constraint on databases created before. SQLite cannot drop a column
+ * constraint, so the table is rebuilt once with the same rows (foreign keys off, so the sending log is kept).
+ */
+const audiencePhoneUniquePerAudience = async (d: Driver) => {
+    const name = "whatsapp_audience_contacts"
+    if (d.dialect === "postgres") {
+        await d.run(`ALTER TABLE ${quoteIdent(name)} DROP CONSTRAINT IF EXISTS ${quoteIdent(`${name}_phone_number_key`)}`)
+        return
+    }
+    const [row] = await d.all(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`, [name])
+    if (!/"phone_number"\s+TEXT\s+NOT NULL\s+UNIQUE/i.test(String(row?.sql ?? ""))) return
+    const t = TABLES.find((x) => x.name === name)!
+    const tmp = `${name}__d15`
+    const create = createTable(t, "sqlite")[0]!.replace(`CREATE TABLE IF NOT EXISTS ${quoteIdent(name)}`, `CREATE TABLE ${quoteIdent(tmp)}`)
+    const cols = Object.keys(t.columns).map(quoteIdent).join(", ")
+    await d.run("PRAGMA foreign_keys = OFF")
+    try {
+        await d.run([
+            "BEGIN",
+            `DROP TABLE IF EXISTS ${quoteIdent(tmp)}`,
+            create,
+            `INSERT INTO ${quoteIdent(tmp)} (${cols}) SELECT ${cols} FROM ${quoteIdent(name)}`,
+            `DROP TABLE ${quoteIdent(name)}`,
+            `ALTER TABLE ${quoteIdent(tmp)} RENAME TO ${quoteIdent(name)}`,
+            "COMMIT",
+        ].join(";\n"))
+    } catch (e) {
+        await d.run("ROLLBACK").catch(() => {})
+        throw e
+    } finally {
+        await d.run("PRAGMA foreign_keys = ON")
     }
 }
 

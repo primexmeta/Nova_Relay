@@ -3,7 +3,7 @@
 Model Context Protocol servers for the Marketing AI WhatsApp backend. Each
 **area is its own MCP server**, mounted at `/mcp/<name>` and registered in
 `src/registry.ts`. They are pluggable anywhere — Claude Code, Cursor, Claude
-Desktop — over HTTP or via the stdio bridge, the same way any MCP server is.
+Desktop, claude.ai — over HTTP with OAuth sign-in, or as a local stdio server.
 
 | Server | Endpoint | Backed by |
 |---|---|---|
@@ -23,11 +23,11 @@ Every tool call is audited to `mcp_tool_log` (migration `00010`) via
 | File | Role |
 |---|---|
 | `index.ts` | Public exports (`mountMcpServers`, registry, `whatsappService`). |
-| `stdio.ts` | stdio↔HTTP bridge entrypoint (for clients without HTTP support). |
+| `stdio.ts` | Local stdio server: builds one server in-process (runs as the owner; no HTTP, no key). |
 | `src/registry.ts` | `MCP_SERVERS[]` — one entry per server. Add new servers here. |
 | `src/server.ts` | `buildMcpServer()` (WhatsApp) + `buildAnalytics/Crm/AutomationMcpServer()`. |
 | `src/transport.ts` | `mountMcpServers()` — `/mcp/<name>` per server + `/mcp` discovery. |
-| `src/auth.ts` | Auth guard: `Authorization: Bearer <token>` (HS256, signed with `APP_SECRET`) **or** `x-api-key` (`MCP_API_KEY` or the public WhatsApp API key). |
+| `src/auth.ts` | Auth guard: OAuth access tokens from `server/oauth` only (`Authorization: Bearer mkt_at_...`, bound to the exact server URL). |
 | `src/helpers.ts` | `McpContext` + `ok()/fail()/run()` result helpers. |
 | `src/whatsappService.ts` | Pure wrappers over the unused `whatsapp-web.js` methods (take a `Client`). |
 | `src/tools/*` | Tool registration grouped by server: `contact/chat/message/group/misc/whatsappMessagingTools` (WhatsApp), `analyticsTools`, `crmTools`, `automationTools`. |
@@ -40,8 +40,8 @@ to `getIsClientReady() ? getWhatsAppClient() : null` in `app.ts`) — they never
 spawn their own. If the session is down, every tool returns a clean error result
 instead of crashing.
 
-The stdio bridge does **not** start a second WhatsApp session; it proxies to the
-running backend's HTTP endpoint, so there is always exactly one session.
+The local stdio server does **not** start a second WhatsApp session: tools that need it answer "not ready", and
+sends are queued in the outbox for the running app, so there is always exactly one session.
 
 ## Tool groups (WhatsApp, ~55 tools)
 
@@ -60,15 +60,22 @@ read-only tools carry `readOnlyHint`, so MCP clients can warn before running.
 
 ## Auth
 
-Set `MCP_API_KEY` in `.env`. Clients send either:
-- `Authorization: Bearer <token>`: an HS256 token signed with `APP_SECRET` (the portal's, or one from `POST /v1/auth`), or
-- `x-api-key: <MCP_API_KEY>`, or `x-api-key: <public API key>` (the key shown on the dashboard's API page).
+MCP is OAuth only. A client adds the server URL (for example `https://app.example.com/mcp/crm` or `/mcp/all`), gets a
+401 whose `WWW-Authenticate` header points at `/.well-known/oauth-protected-resource/mcp/<server>`, and signs in
+through `server/oauth` and the consent page `/connect/consent`. The access token works on that one URL only.
+
+`x-api-key` (the REST API key `MCP_API_KEY`, or the public key) and HS256 tokens from `POST /v1/auth` are refused on
+`/mcp`; they are for the REST `/v1` API. `GET /mcp` (the list of servers) needs no sign-in.
+
+The local stdio server (`npm run --silent mcp:stdio -- <server>`, run in the app folder) builds the server in its own
+process and reads the same database, so it needs no sign-in: whoever can start it can already read the data folder.
+Tools that need the live WhatsApp session answer "not ready" there; sends are queued for the running app.
 
 ## Adding a new server
 
 1. Implement a `buildXServer()` returning an `McpServer` (mirror `server.ts`).
 2. Add `{ name, title, description, build }` to `MCP_SERVERS` in `src/registry.ts`.
-3. It is instantly available at `/mcp/<name>`, via the stdio bridge
+3. It is instantly available at `/mcp/<name>`, via the local stdio server
    (`npm run --silent mcp:stdio -- <name>`), and in the `/mcp` discovery list.
 
 ## Integration & testing

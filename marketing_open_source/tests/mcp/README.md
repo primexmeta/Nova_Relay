@@ -39,6 +39,7 @@ npx vitest run tests/mcp
   defaulted to dummy values at the top of the test before the backend module is
   dynamically imported, so the suite is self-contained. Real values from `.env`
   are kept if present.
-- Auth uses a test `MCP_API_KEY` sent as the `x-api-key` header. A separate block checks that an HS256
-  token signed with `APP_SECRET` (claims `{ userId }`) is accepted and that missing, forged or empty tokens get 401.
+- MCP is OAuth only, so every test signs in with a real access token minted through `server/oauth`
+  (`tests/oauthToken.ts`: register a client, approve the request, swap the code with PKCE). The "MCP auth" block
+  checks that `x-api-key`, HS256 tokens and a token for another server get 401.
 - To extend coverage, add canned methods to `fakeClient.ts` and new assertions.

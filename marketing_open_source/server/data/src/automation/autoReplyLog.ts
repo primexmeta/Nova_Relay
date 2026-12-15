@@ -1,5 +1,6 @@
 import { db } from "../../../config";
 import { log } from "../../../config";
+import { isOptedOut, markOptedOut } from "../optOuts/optOuts";
 
 export interface AutoReplyLog {
     id: string;
@@ -69,39 +70,19 @@ export const getAutoReplyLogs = async (
 // Opt-out helpers
 // -----------------------------------------------------------------------
 
+// Both go through the one opt-out rule (server/data/src/optOut/optOut.ts): numbers are normalised to <digits>@c.us
+// and the dashboard unsubscribe list counts too. Groups are never opted out.
 export const isContactOptedOut = async (
-    platform: "whatsapp",
+    _platform: "whatsapp",
     contactIdentifier: string
-): Promise<boolean> => {
-    try {
-        const { data, error } = await db
-            .from("opted_out_contacts")
-            .select("id")
-            .eq("platform", platform)
-            .eq("contact_identifier", contactIdentifier)
-            .maybeSingle();
-        if (error) {
-            log.error(`Failed to check opt-out: ${error.message}`);
-            return false;
-        }
-        return !!data;
-    } catch {
-        return false;
-    }
-};
+): Promise<boolean> => isOptedOut(contactIdentifier);
 
 export const markContactOptedOut = async (
-    platform: "whatsapp",
+    _platform: "whatsapp",
     contactIdentifier: string
 ): Promise<void> => {
-    try {
-        const { error } = await db
-            .from("opted_out_contacts")
-            .upsert({ platform, contact_identifier: contactIdentifier }, { onConflict: "platform,contact_identifier" });
-        if (error) log.error(`Failed to mark opt-out: ${error.message}`);
-    } catch (err) {
-        log.error(`Unexpected error in markContactOptedOut: ${err instanceof Error ? err.message : String(err)}`);
-    }
+    const r = await markOptedOut(contactIdentifier);
+    if (r.error !== undefined) log.error(`Failed to mark opt-out: ${r.message}`);
 };
 
 // -----------------------------------------------------------------------

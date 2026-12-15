@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { MessageMedia } from "whatsapp-web.js";
-import { authenticateJWT, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
+import { requireAuth, getIsClientReady, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { getWhatsappLogs } from "../../data";
 
 const router = Router();
@@ -10,11 +10,12 @@ const router = Router();
  * GET /groups
  * Get list of groups where bot can send messages (requires authentication)
  */
-router.get("/", authenticateJWT, async (req: Request, res: Response) => {
+router.get("/", requireAuth("read"), async (req: Request, res: Response) => {
     try {
-        const whatsappClient = getWhatsAppClient();
+        // 503 while WhatsApp is starting, not a 500 from a half-ready client (F15)
+        const whatsappClient = getIsClientReady() ? getWhatsAppClient() : null;
         if (!whatsappClient) {
-            res.status(503).json({ error: "WhatsApp client is not initialized" });
+            res.status(503).json({ error: "not_ready", message: "WhatsApp is not connected yet. Try again shortly." });
             return;
         }
 
@@ -68,7 +69,7 @@ router.get("/", authenticateJWT, async (req: Request, res: Response) => {
  * POST /groups/send
  * Send message to a WhatsApp group (requires authentication)
  */
-router.post("/send", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/send", requireAuth("write"), async (req: Request, res: Response) => {
     try {
         const { group_id, message, media_url } = req.body;
 
@@ -84,9 +85,10 @@ router.post("/send", authenticateJWT, async (req: Request, res: Response) => {
         }
 
         // Get WhatsApp client
-        const whatsappClient = getWhatsAppClient();
+        // 503 while WhatsApp is starting, not a 500 from a half-ready client (F15)
+        const whatsappClient = getIsClientReady() ? getWhatsAppClient() : null;
         if (!whatsappClient) {
-            res.status(503).json({ error: "WhatsApp client is not initialized" });
+            res.status(503).json({ error: "not_ready", message: "WhatsApp is not connected yet. Try again shortly." });
             return;
         }
 

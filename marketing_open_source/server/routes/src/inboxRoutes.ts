@@ -1,12 +1,15 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import multer from "multer";
-import { Poll, ScheduledEvent, type Message } from "whatsapp-web.js";
-import { authenticateJWT, getIsClientReady, getWhatsAppClient, isBrokenPageError, log, recoverWhatsAppSession } from "../../config";
+import { Poll, ScheduledEvent } from "whatsapp-web.js";
+import { requireAuth, getIsClientReady, getWhatsAppClient, isBrokenPageError, log, recoverWhatsAppSession } from "../../config";
 import { channelUnavailableMessage, senderForChannel } from "../../channels";
-import { attachWebMedia, ensureConversation, getConversation, getMessage, insertMessage, isSystemMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, recordWebMessage, refreshContact, refreshDueContacts, backfillGroupSenders, lookupSenders, lookupPerson, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
+import { getConversation, getMessage, insertMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, refreshContact, lookupSenders, lookupPerson, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
 import type { ConversationPatch, Quote } from "../../inbox";
 import type { MessageType } from "../../inbox";
+import { startConversation, updateConversation, importChats } from "../../data/src/inbox/conversationActions";
+import { statusForError } from "../../config/src/apiResult";
+import { hasScope } from "../../config/src/scopes";
 
 // Worker side of the inbox (all under /v1/inbox). The dashboard reads wa_conversations /
 // wa_messages straight from the database; only things that touch WhatsApp land here.
@@ -68,7 +71,7 @@ const liveMessage = async (res: Response, messageId: unknown) => {
  * Sends on the conversation's channel and stores the message with the caller's client_ref,
  * so the optimistic bubble in the dashboard can be matched to the stored row.
  */
-router.post("/send", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/send", requireAuth("write"), async (req: Request, res: Response) => {
     const { conversation_id, text, client_ref, reply_to } = req.body ?? {};
     if (typeof conversation_id !== "string" || typeof text !== "string" || !text.trim()) {
         res.status(400).json({ error: "conversation_id and text are required" });
@@ -113,7 +116,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100
  * Attachment from the dashboard composer. The file goes to Storage (so the inbox can show
  * it) and to WhatsApp as MessageMedia.
  */
-router.post("/media", authenticateJWT, upload.single("file"), async (req: Request, res: Response) => {
+router.post("/media", requireAuth("write"), upload.single("file"), async (req: Request, res: Response) => {
     const file = (req as Request & { file?: Express.Multer.File }).file;
     const conversationId = str(req.body?.conversation_id);
     const caption = (str(req.body?.caption) ?? "").trim().slice(0, 1024);
@@ -179,7 +182,7 @@ router.post("/media", authenticateJWT, upload.single("file"), async (req: Reques
  * Blocks / unblocks the contact on WhatsApp (contact block)
  * and mirrors the flag on the conversation.
  */
-router.post("/block", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/block", requireAuth("admin"), async (req: Request, res: Response) => {
     const id = str(req.body?.conversation_id);
     const blocked = req.body?.blocked;
     if (!id || typeof blocked !== "boolean") {
@@ -204,72 +207,45 @@ router.post("/block", authenticateJWT, async (req: Request, res: Response) => {
     }
 });
 
-/** POST /inbox/update  Body: { conversation_id, name?, status? } — rename / close / reopen (no channel call). */
-router.post("/update", authenticateJWT, async (req: Request, res: Response) => {
-    const id = str(req.body?.conversation_id);
-    if (!id) {
-        res.status(400).json({ error: "conversation_id is required" });
+/** POST /inbox/update  Body: { conversation_id, name?, status?, labels? } — rename / close / reopen / lists (no channel call). */
+router.post("/update", requireAuth("write"), async (req: Request, res: Response) => {
+    const body = req.body ?? {};
+    const result = await updateConversation(str(body.conversation_id) ?? "", {
+        ...("name" in body ? { name: str(body.name) ?? null } : {}),
+        status: body.status === "open" || body.status === "closed" ? body.status : undefined,
+        labels: Array.isArray(body.labels) ? body.labels.map((l: unknown) => String(l ?? "")) : undefined,
+    });
+    if (result.error !== undefined) {
+        res.status(statusForError(result.error)).json({ error: result.message });
         return;
     }
-    // the owner's own name for the contact; empty clears it and WhatsApp's names show again
-    const patch: { custom_name?: string | null; status?: "open" | "closed"; labels?: string[] } = {};
-    // the chat's lists ("Add to list"): short names, no duplicates
-    if (Array.isArray(req.body?.labels)) patch.labels = [...new Set<string>(req.body.labels.map((l: unknown) => String(l ?? "").trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
-    if ("name" in (req.body ?? {})) patch.custom_name = str(req.body.name)?.trim().slice(0, 120) || null;
-    if (req.body?.status === "open" || req.body?.status === "closed") patch.status = req.body.status;
-    if (!Object.keys(patch).length) {
-        res.status(400).json({ error: "Nothing to update" });
-        return;
-    }
-    const conv = await patchConversation(id, patch);
-    if (!conv) {
-        res.status(404).json({ error: "Conversation not found" });
-        return;
-    }
-    res.json({ conversation: conv });
+    res.json({ conversation: result.data });
 });
 
 /**
- * POST /inbox/start  Body: { phone, name? }
+ * POST /inbox/start  Body: { phone, name? } or { chat_id, push_name?, phone_number? }
  * Opens (or finds) a conversation with a number so the dashboard can write first.
  */
-router.post("/start", authenticateJWT, async (req: Request, res: Response) => {
-    const { phone, name } = req.body ?? {};
-    // "Message" on a group member's profile: start the chat by their WhatsApp id (a private @lid id has no number)
-    const chatId = str(req.body?.chat_id);
-    if (chatId) {
-        if (!/^\d{5,20}@(c\.us|lid)$/.test(chatId)) {
-            res.status(400).json({ error: "a valid chat_id is required" });
-            return;
-        }
-        const conv = await ensureConversation("web", chatId, { pushName: str(req.body?.push_name) ?? null }, str(req.body?.phone_number) ?? null);
-        if (!conv) {
-            fail(res, "Could not create the conversation");
-            return;
-        }
-        const client = getIsClientReady() ? getWhatsAppClient() : null;
-        if (client) await Promise.race([refreshContact(client, conv), new Promise((r) => setTimeout(r, 8000))]).catch(() => undefined);
-        res.json({ conversation: (await getConversation(conv.id)) ?? conv });
+router.post("/start", requireAuth("write"), async (req: Request, res: Response) => {
+    const body = req.body ?? {};
+    const client = getIsClientReady() ? getWhatsAppClient() : null;
+    const result = await startConversation(
+        { phone: body.phone == null ? undefined : String(body.phone), name: str(body.name), chat_id: str(body.chat_id), push_name: str(body.push_name), phone_number: str(body.phone_number) },
+        client
+    );
+    if (result.error !== undefined) {
+        if (result.error === "internal") fail(res, result.message);
+        else res.status(statusForError(result.error)).json({ error: result.message });
         return;
     }
-    const digits = String(phone ?? "").replace(/\D/g, "");
-    if (digits.length < 8) {
-        res.status(400).json({ error: "a valid phone is required" });
-        return;
-    }
-    const conv = await ensureConversation("web", `${digits}@c.us`, { customName: typeof name === "string" ? name : null });
-    if (!conv) {
-        fail(res, "Could not create the conversation");
-        return;
-    }
-    res.json({ conversation: conv });
+    res.json({ conversation: result.data });
 });
 
 /**
  * POST /inbox/read  Body: { conversation_id }
  * Clears the unread counter and tells WhatsApp the chat was seen (blue ticks for the customer).
  */
-router.post("/read", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/read", requireAuth("write"), async (req: Request, res: Response) => {
     const id = req.body?.conversation_id;
     if (typeof id !== "string") {
         res.status(400).json({ error: "conversation_id is required" });
@@ -291,7 +267,7 @@ router.post("/read", authenticateJWT, async (req: Request, res: Response) => {
 
 
 /** POST /inbox/react  Body: { message_id, emoji }  (empty emoji removes our reaction) */
-router.post("/react", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/react", requireAuth("write"), async (req: Request, res: Response) => {
     const emoji = typeof req.body?.emoji === "string" ? req.body.emoji.slice(0, 16) : null;
     if (emoji === null) {
         res.status(400).json({ error: "emoji is required" });
@@ -308,7 +284,7 @@ router.post("/react", authenticateJWT, async (req: Request, res: Response) => {
 });
 
 /** POST /inbox/edit  Body: { message_id, text }  (our own text messages, within WhatsApp's 15 minutes) */
-router.post("/edit", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/edit", requireAuth("write"), async (req: Request, res: Response) => {
     const text = str(req.body?.text)?.trim();
     if (!text) {
         res.status(400).json({ error: "text is required" });
@@ -334,7 +310,7 @@ router.post("/edit", authenticateJWT, async (req: Request, res: Response) => {
 });
 
 /** POST /inbox/delete  Body: { message_id, everyone }  everyone: delete on WhatsApp for both sides; else only here */
-router.post("/delete", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/delete", requireAuth("admin"), async (req: Request, res: Response) => {
     const everyone = req.body?.everyone === true;
     if (!everyone) {
         const row = str(req.body?.message_id) ? await getMessage(req.body.message_id) : null;
@@ -367,7 +343,7 @@ router.post("/delete", authenticateJWT, async (req: Request, res: Response) => {
 });
 
 /** POST /inbox/forward  Body: { message_id, conversation_id }  forwards a message to another chat */
-router.post("/forward", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/forward", requireAuth("write"), async (req: Request, res: Response) => {
     const target = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     if (!target) {
         res.status(404).json({ error: "Conversation not found" });
@@ -393,7 +369,7 @@ router.post("/forward", authenticateJWT, async (req: Request, res: Response) => 
  *   poll:    { question, options[], multiple } a WhatsApp poll (2 to 12 options)
  *   event:   { name, start, end?, description?, location? }
  */
-router.post("/compose", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/compose", requireAuth("write"), async (req: Request, res: Response) => {
     const conv = await getConversation(str(req.body?.conversation_id) ?? "");
     if (!conv) { res.status(404).json({ error: "Conversation not found" }); return; }
     if (conv.blocked) { res.status(409).json({ error: "This contact is blocked. Unblock to send." }); return; }
@@ -452,7 +428,7 @@ router.post("/compose", authenticateJWT, async (req: Request, res: Response) => 
  * POST /inbox/senders  Body: { ids: string[] }
  * Photo, name and number for group members (the avatar beside their messages). At most 100 ids.
  */
-router.post("/senders", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/senders", requireAuth("read"), async (req: Request, res: Response) => {
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter((x: string) => /@(lid|c\.us)$/.test(x)).slice(0, 100);
     try {
         res.json({ senders: await lookupSenders(getIsClientReady() ? getWhatsAppClient() : null, ids) });
@@ -466,7 +442,7 @@ router.post("/senders", authenticateJWT, async (req: Request, res: Response) => 
  * POST /inbox/person  Body: { id }  (a group member's WhatsApp id)
  * Their chat when you have one ({ conversation_id }), otherwise their profile read live from WhatsApp ({ person }).
  */
-router.post("/person", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/person", requireAuth("read"), async (req: Request, res: Response) => {
     const id = str(req.body?.id);
     if (!id || !/^\d{5,20}@(c\.us|lid)$/.test(id)) {
         res.status(400).json({ error: "a valid id is required" });
@@ -479,7 +455,7 @@ router.post("/person", authenticateJWT, async (req: Request, res: Response) => {
     }
 });
 
-router.post("/typing", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/typing", requireAuth("write"), async (req: Request, res: Response) => {
     const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     const client = getIsClientReady() ? getWhatsAppClient() : null;
     if (conv && client) {
@@ -490,7 +466,7 @@ router.post("/typing", authenticateJWT, async (req: Request, res: Response) => {
 });
 
 /** POST /inbox/contact  Body: { conversation_id }  re-reads the contact's names and photo (at most every 2 minutes; force: now) */
-router.post("/contact", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/contact", requireAuth("write"), async (req: Request, res: Response) => {
     const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     const client = getIsClientReady() ? getWhatsAppClient() : null;
     if (!conv) {
@@ -506,7 +482,7 @@ router.post("/contact", authenticateJWT, async (req: Request, res: Response) => 
  * Chat options, done on WhatsApp and mirrored here:
  *   pin | unpin | archive | unarchive | mute (hours: 8, 168, or 0 for always) | unmute | mark_unread | clear | delete
  */
-router.post("/chat", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/chat", requireAuth("write"), async (req: Request, res: Response) => {
     const action = str(req.body?.action);
     const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     if (!conv) {
@@ -516,6 +492,12 @@ router.post("/chat", authenticateJWT, async (req: Request, res: Response) => {
     // Favorites live in the dashboard
     if (action === "favorite" || action === "unfavorite") {
         res.json({ conversation: await patchConversation(conv.id, { favorite: action === "favorite" }) });
+        return;
+    }
+    // clear, delete and leave cannot be undone: admin scope (D3)
+    if ((action === "clear" || action === "delete" || action === "leave") && !hasScope(req.caller, "admin")) {
+        res.setHeader("WWW-Authenticate", `Bearer error="insufficient_scope", scope="admin"`);
+        res.status(403).json({ error: "insufficient_scope", message: `"${action}" needs the "admin" scope.` });
         return;
     }
     const client = getIsClientReady() ? getWhatsAppClient() : null;
@@ -574,7 +556,7 @@ router.post("/chat", authenticateJWT, async (req: Request, res: Response) => {
 });
 
 /** POST /inbox/star  Body: { message_id, starred } */
-router.post("/star", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/star", requireAuth("write"), async (req: Request, res: Response) => {
     const starred = req.body?.starred === true;
     const live = await liveMessage(res, req.body?.message_id);
     if (!live) return;
@@ -588,7 +570,7 @@ router.post("/star", authenticateJWT, async (req: Request, res: Response) => {
 });
 
 /** POST /inbox/info  Body: { message_id }  delivered / read times of one of our messages */
-router.post("/info", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/info", requireAuth("read"), async (req: Request, res: Response) => {
     const live = await liveMessage(res, req.body?.message_id);
     if (!live) return;
     try {
@@ -601,7 +583,7 @@ router.post("/info", authenticateJWT, async (req: Request, res: Response) => {
 });
 
 /** POST /inbox/profile  Body: { conversation_id }  live extras for Contact info: groups you share with them */
-router.post("/profile", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/profile", requireAuth("read"), async (req: Request, res: Response) => {
     const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     const client = getIsClientReady() ? getWhatsAppClient() : null;
     if (!conv) {
@@ -648,88 +630,21 @@ router.post("/profile", authenticateJWT, async (req: Request, res: Response) => 
 
 /**
  * POST /inbox/sync  (WhatsApp Web only)
- * Seeds conversations from the phone's existing private chats (name + last message),
- * so the inbox isn't empty on first open. Messages themselves arrive as they happen.
+ * Seeds conversations from the phone's existing chats (name + last message), so the inbox isn't empty on first open.
+ * Messages themselves arrive as they happen. Shared with the wa_import_chats tool.
  */
-router.post("/sync", authenticateJWT, async (_req: Request, res: Response) => {
+router.post("/sync", requireAuth("write"), async (_req: Request, res: Response) => {
     const client = getIsClientReady() ? getWhatsAppClient() : null;
     if (!client) {
         res.status(503).json({ error: "WhatsApp is not connected" });
         return;
     }
-    try {
-        const chats = (await client.getChats())
-            .filter((c) => c.isGroup || c.id._serialized.endsWith("@c.us") || c.id._serialized.endsWith("@lid"))
-            .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0)); // newest first
-        // Real phone numbers for chats WhatsApp identifies by a private @lid id, looked up in one call.
-        const phoneOf = new Map<string, string>();
-        const lidIds = chats.map((c) => c.id._serialized).filter((id) => id.endsWith("@lid"));
-        if (lidIds.length) {
-            try {
-                const pairs = await client.getContactLidAndPhone(lidIds);
-                for (const p of pairs) if (p?.lid && p?.pn) phoneOf.set(p.lid, p.pn);
-            } catch (e) {
-                log.warning(`[Inbox] could not look up phone numbers for @lid chats: ${e instanceof Error ? e.message : e}`);
-            }
-        }
-
-        let synced = 0;
-        const needMedia: Message[] = [];
-        // your own number ("Message yourself")
-        const myDigits = client.info?.wid?.user ?? null;
-        // every one-to-one chat, ten at a time: quick, without opening hundreds of database requests at once
-        const BATCH = 10;
-        for (let i = 0; i < chats.length; i += BATCH) {
-            const results = await Promise.all(chats.slice(i, i + BATCH).map(async (chat) => {
-                const chatId = chat.id._serialized;
-                const phone = phoneOf.get(chatId) ?? null;
-                const conv = await ensureConversation("web", chatId, {}, phone);
-                if (!conv) return false;
-                // the latest message a person actually sent (WhatsApp's own notices are skipped); media is downloaded
-                let last = chat.lastMessage && !isSystemMessage(String(chat.lastMessage.type)) ? chat.lastMessage : null;
-                if (!last) {
-                    const recent = await chat.fetchMessages({ limit: 15 }).catch(() => []);
-                    last = [...recent].reverse().find((m) => !isSystemMessage(String(m.type))) ?? null;
-                }
-                if (last) {
-                    // store the row now; the file (photo, video, voice note) is fetched after we answer
-                    await recordWebMessage(last, null, phone, { skipDownload: true }).catch(() => undefined);
-                    if (last.hasMedia) needMedia.push(last);
-                }
-                // unread as WhatsApp counts it, not "one new message" for every chat we just copied in
-                const c = chat as unknown as { pinned?: boolean; archived?: boolean; isMuted?: boolean; muteExpiration?: number; groupMetadata?: { participants?: unknown[] } };
-                await patchConversation(conv.id, {
-                    ...(myDigits && (phone === myDigits || chatId === `${myDigits}@c.us`) ? { is_self: true } : {}),
-                    ...(chat.isGroup ? { is_group: true, name: chat.name || null, participants_count: c.groupMetadata?.participants?.length ?? null } : {}),
-                    unread_count: chat.unreadCount ?? 0,
-                    pinned: !!c.pinned,
-                    archived: !!c.archived,
-                    muted_until: c.isMuted ? (c.muteExpiration && c.muteExpiration > 0 ? new Date(c.muteExpiration * 1000).toISOString() : "infinity") : null,
-                }).catch(() => undefined);
-                return true;
-            }));
-            synced += results.filter(Boolean).length;
-        }
-        res.json({ synced, total: chats.length, media_pending: needMedia.length });
-
-        // Files in the background, three at a time; each one appears in the inbox as it lands.
-        void (async () => {
-            let saved = 0;
-            for (let i = 0; i < needMedia.length; i += 3) {
-                const done = await Promise.all(needMedia.slice(i, i + 3).map((m) => attachWebMedia(m).catch(() => false)));
-                saved += done.filter(Boolean).length;
-            }
-            log.info(`[Inbox] sync media: ${saved} of ${needMedia.length} files saved (the rest are no longer on the phone)`);
-        })();
-        // alongside: every chat's saved name, profile name and photo
-        void (async () => {
-            await backfillGroupSenders(client).catch(() => 0);
-            const checked = await refreshDueContacts(client, 0, 5000).catch(() => 0);
-            log.info(`[Inbox] sync contacts: names and photos checked for ${checked} chats`);
-        })();
-    } catch (error) {
-        fail(res, error);
+    const result = await importChats(client);
+    if (result.error !== undefined) {
+        fail(res, result.message);
+        return;
     }
+    res.json(result.data);
 });
 
 export default router;

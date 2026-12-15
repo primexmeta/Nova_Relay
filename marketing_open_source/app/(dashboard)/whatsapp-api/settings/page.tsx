@@ -1,5 +1,6 @@
 import { getWhatsAppApiSettings } from "@/app/whatsapp-actions";
 import { WhatsAppApiSettingsForm } from "@/components/whatsapp-api-settings-form";
+import { RestApiKeyCard } from "@/components/rest-api-key-card";
 import { Settings, Clock, Gauge, Timer, Shield, Sparkles } from "lucide-react";
 
 export const dynamic = 'force-dynamic';
@@ -59,6 +60,9 @@ export default async function WhatsAppApiSettingsPage() {
                     </div>
                 </div>
             </div>
+
+            {/* REST API key (MCP_API_KEY): works on /v1 only */}
+            <RestApiKeyCard />
 
             {/* Settings Form */}
             <div className="bg-card rounded-xl border border-border/60 overflow-hidden">

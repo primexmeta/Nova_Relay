@@ -167,8 +167,18 @@ export const setCustomerNote = async (client: Client, contactId: string, note: s
     return { contactId, saved: true };
 };
 
+// WhatsApp Web internals change under whatsapp-web.js; turn their raw errors into plain words.
+const insideWhatsAppWeb = (e: unknown) => /is not a function|Cannot read properties of undefined|^t$/.test(e instanceof Error ? e.message : String(e));
+const plainWaError = async <T>(fn: () => Promise<T>, message: string): Promise<T> => {
+    try {
+        return await fn();
+    } catch (e) {
+        throw insideWhatsAppWeb(e) ? new Error(message) : e;
+    }
+};
+
 export const getCustomerNote = async (client: Client, contactId: string) =>
-    client.getCustomerNote(contactId);
+    plainWaError(() => client.getCustomerNote(contactId), "Customer notes are not available: they need a WhatsApp Business account, and this WhatsApp Web version does not offer them.");
 
 export const saveAddressbookContact = async (
     client: Client,
@@ -239,7 +249,7 @@ export const markChatSeen = async (client: Client, chatId: string) => ({
 });
 
 export const getPinnedMessages = async (client: Client, chatId: string) =>
-    (await client.getPinnedMessages(chatId)).map(mapMessage);
+    (await plainWaError(() => client.getPinnedMessages(chatId), "Could not read pinned messages: the current WhatsApp Web version does not support it yet.")).map(mapMessage);
 
 export const fetchMessages = async (
     client: Client,
@@ -395,7 +405,7 @@ export const setAddMembersAdminsOnly = async (client: Client, groupId: string, a
 
 export const getGroupInviteCode = async (client: Client, groupId: string) => {
     const group = await requireGroup(client, groupId);
-    const code = await group.getInviteCode();
+    const code = await plainWaError(() => group.getInviteCode(), "Could not get the invite code: you must be a group admin, and the current WhatsApp Web version may not support it.");
     return { groupId, inviteCode: code, inviteLink: `https://chat.whatsapp.com/${code}` };
 };
 
@@ -446,7 +456,7 @@ export const acceptGroupInvite = async (client: Client, inviteCode: string) => (
 });
 
 export const getGroupInviteInfo = async (client: Client, inviteCode: string) =>
-    client.getInviteInfo(inviteCode);
+    plainWaError(() => client.getInviteInfo(inviteCode), "No group found for that invite code, or the link was reset.");
 
 // ---------------------------------------------------------------------------
 // Rich content (send)

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
-import { authenticateJWT, getWhatsAppClient, log } from "../../config";
+import { requireAuth, getIsClientReady, getWhatsAppClient, log } from "../../config";
 import { formatPhoneNumber } from "../../helpers";
 
 const router = Router();
@@ -9,7 +9,7 @@ const router = Router();
  * POST /validate-number
  * Check if a phone number is registered on WhatsApp (requires authentication)
  */
-router.post("/", authenticateJWT, async (req: Request, res: Response) => {
+router.post("/", requireAuth("read"), async (req: Request, res: Response) => {
     try {
         const { phone_number } = req.body;
 
@@ -20,9 +20,10 @@ router.post("/", authenticateJWT, async (req: Request, res: Response) => {
         }
 
         // Get WhatsApp client
-        const whatsappClient = getWhatsAppClient();
+        // 503 while WhatsApp is starting, not a 500 from a half-ready client (F15)
+        const whatsappClient = getIsClientReady() ? getWhatsAppClient() : null;
         if (!whatsappClient) {
-            res.status(503).json({ error: "WhatsApp client is not initialized" });
+            res.status(503).json({ error: "not_ready", message: "WhatsApp is not connected yet. Try again shortly." });
             return;
         }
 
