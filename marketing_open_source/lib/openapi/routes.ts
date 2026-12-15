@@ -58,7 +58,7 @@ export const TAGS: { name: string; description: string }[] = [
   { name: "Automations", description: "The 21 automation cards, master settings, previews and send-now actions, conditional flows." },
   { name: "Automation lists", description: "What the automations collect: leads, bookings, tickets, feedback, tags." },
   { name: "Webhook contacts", description: "Numbers whose messages are forwarded to your webhook, and the inbound webhook." },
-  { name: "Logs", description: "Send logs, automation replies, AI calls and cost, MCP audit." },
+  { name: "Logs", description: "Send logs, automation replies, AI calls and cost, and calls made by connected AI apps." },
   { name: "Connection", description: "The WhatsApp session, the QR link step and settings." },
 ]
 
@@ -73,7 +73,7 @@ export const ROUTES: RouteDoc[] = [
   },
   { method: "GET", path: "/v1/openapi.json", tag: "Auth", summary: "This API as an OpenAPI 3.1 document", scope: null },
   {
-    method: "GET", path: "/v1/me", tag: "Auth", summary: "Which credential you are using and its scopes", scope: "read", publicKey: true,
+    method: "GET", path: "/v1/me", tag: "Auth", summary: "Which key you are using", scope: "read", publicKey: true,
     example: `{ "kind": "public_key", "scopes": ["read", "write"], "public_routes_only": true }`,
   },
 
@@ -142,7 +142,7 @@ export const ROUTES: RouteDoc[] = [
   {
     method: "POST", path: "/v1/inbox/chat", tag: "Inbox", summary: "Chat options: pin, archive, mute, unread, favorite, clear, delete, leave", scope: "write",
     body: [S("conversation_id"), S("action", "pin, unpin, archive, unarchive, mute, unmute, mark_unread, favorite, unfavorite, clear, delete, leave"), i("hours", "mute: 8, 168 or 0 for always")],
-    notes: "clear, delete and leave cannot be undone and need the admin scope.",
+    notes: "clear, delete and leave cannot be undone and need the API key.",
   },
   { method: "POST", path: "/v1/inbox/block", tag: "Inbox", summary: "Block or unblock the contact", scope: "admin", body: [S("conversation_id"), { name: "blocked", type: "boolean", required: true }] },
   { method: "POST", path: "/v1/inbox/contact", tag: "Inbox", summary: "Refresh the contact's name and photo", scope: "write", body: [S("conversation_id"), b("force", "Skip the 2-minute wait")] },
@@ -265,7 +265,7 @@ export const ROUTES: RouteDoc[] = [
   { method: "GET", path: "/v1/logs/ai", tag: "Logs", summary: "AI interaction log", scope: "read", query: [...page, s("feature"), s("status", "success or error"), s("contact"), b("full", "Include the prompts")] },
   { method: "GET", path: "/v1/logs/ai-costs", tag: "Logs", summary: "AI cost summary", scope: "read" },
   { method: "GET", path: "/v1/logs/send-limits", tag: "Logs", summary: "API and campaign sends against their limits", scope: "read" },
-  { method: "GET", path: "/v1/logs/mcp", tag: "Logs", summary: "MCP tool-call audit (argument names and sizes, never their text)", scope: "read", query: [...page, s("server"), s("tool"), s("status"), s("caller_kind"), s("client_id")] },
+  { method: "GET", path: "/v1/logs/mcp", tag: "Logs", summary: "Calls made by connected AI apps (argument names and sizes, never their text)", scope: "read", query: [...page, s("server"), s("tool"), s("status"), s("caller_kind"), s("client_id")] },
 
   // Connection and settings
   { method: "GET", path: "/v1/whatsapp/status", tag: "Connection", summary: "Session and connection state", scope: "read" },
