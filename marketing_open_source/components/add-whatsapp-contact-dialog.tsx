@@ -33,7 +33,7 @@ export function AddWhatsAppContactDialog({
 }: AddWhatsAppContactDialogProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [audiences, setAudiences] = useState<any[]>([]);
+  const [audiences, setAudiences] = useState<{ id: string; name: string }[]>([]);
   const [formData, setFormData] = useState({
     phone_number: "",
     name: "",

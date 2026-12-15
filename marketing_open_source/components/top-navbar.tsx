@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { useState, useRef, useEffect } from "react"
 import { useSidebar } from "./sidebar-provider"
+import type { ShellUser } from "./sidebar-nav"
 import { logout } from "@/lib/auth.actions"
 
 // Map routes to breadcrumb titles
@@ -41,7 +42,7 @@ const sectionTitles: Record<string, string> = {
   "logs": "System Logs",
 }
 
-export function TopNavbar({ user }: { user?: any }) {
+export function TopNavbar({ user }: { user?: ShellUser }) {
   const pathname = usePathname()
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)

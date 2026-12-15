@@ -4,7 +4,7 @@ import { okResult, errResult, type ServiceResult } from "../../../config/src/api
 // Logs and stats: campaign sending log, automation replies, AI calls and cost, send limits, MCP audit.
 // Shared by the dashboard logs pages, /v1/logs/* and the analytics_* MCP tools. Read only.
 
-type Row = Record<string, any>;
+type Row = Record<string, unknown>;
 
 export interface PageOptions {
     /** 1-based */
@@ -138,7 +138,8 @@ export const getAiCosts = async (): Promise<ServiceResult<AiCostSummary>> => {
         .limit(LIMIT);
     if (error) return errResult("internal", error.message);
 
-    const rows = (data ?? []) as Row[];
+    type AiRow = { feature: string | null; contact_identifier: string | null; platform: string; cost_usd: number | null; input_tokens: number | null; output_tokens: number | null; created_at: string };
+    const rows = (data ?? []) as AiRow[];
     const now = Date.now();
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -151,20 +152,20 @@ export const getAiCosts = async (): Promise<ServiceResult<AiCostSummary>> => {
     for (const x of rows) {
         const at = new Date(x.created_at).getTime();
         if (x.cost_usd == null) unpriced += 1;
-        addTo(totals.all, x as never);
-        if (now - at <= 30 * 86_400_000) addTo(totals.last30, x as never);
-        if (now - at <= 7 * 86_400_000) addTo(totals.last7, x as never);
-        if (at >= startOfToday.getTime()) addTo(totals.today, x as never);
+        addTo(totals.all, x);
+        if (now - at <= 30 * 86_400_000) addTo(totals.last30, x);
+        if (now - at <= 7 * 86_400_000) addTo(totals.last7, x);
+        if (at >= startOfToday.getTime()) addTo(totals.today, x);
 
         const feature = x.feature ?? "ai_reply (before tracking)";
         const f = byFeature.get(feature) ?? emptyBucket();
-        addTo(f, x as never);
+        addTo(f, x);
         byFeature.set(feature, f);
 
         // contact-less rows (builder, moderation, previews) are filed under their feature, not as a contact
         if (x.contact_identifier && x.contact_identifier !== x.feature) {
             const c = byContact.get(x.contact_identifier) ?? { ...emptyBucket(), platform: x.platform };
-            addTo(c, x as never);
+            addTo(c, x);
             byContact.set(x.contact_identifier, c);
         }
 

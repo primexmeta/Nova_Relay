@@ -178,7 +178,7 @@ function EnrollmentsPanel() {
                 </button>
             </div>
             {items && <p className="text-xs text-muted-foreground">{active} active of {items.length} total</p>}
-            {items?.length === 0 && <p className="text-xs text-muted-foreground">No one enrolled yet. They'll show up here once the trigger matches.</p>}
+            {items?.length === 0 && <p className="text-xs text-muted-foreground">No one enrolled yet. They&apos;ll show up here once the trigger matches.</p>}
             <div className="space-y-2 max-h-[560px] overflow-y-auto">
                 {items?.map(i => (
                     <div key={i.id} className="rounded-lg border border-border/60 p-3 space-y-1">

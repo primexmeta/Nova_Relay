@@ -93,7 +93,7 @@ export const registerWhatsAppMessagingTools = (server: McpServer, ctx: McpContex
             if (limited) return limited;
             const sent = mediaUrl
                 ? await sendMessageWithRetry(client, groupId, await mediaFromUrl(mediaUrl), { caption: message || undefined, sendSeen: false })
-                : await sendMessageWithRetry(client, groupId, message, { sendSeen: false });
+                : await sendMessageWithRetry(client, groupId, message ?? "", { sendSeen: false });
             // text sends are mirrored here; media reaches the inbox through WhatsApp's own message_create event
             if (!mediaUrl) await recordSent(groupId, sent, message ?? null);
             return { sent: true, groupId, messageId: sent.id?._serialized ?? sent.id?.id, groupName: chat.name };

@@ -6,7 +6,7 @@ export interface InsertInboxMessageData {
     message_body?: string;
     media_url?: string;
     execution_time?: string;
-    raw_data?: Record<string, any>;
+    raw_data?: Record<string, unknown>;
     /** 'received' for incoming messages from users, 'pending' (default) for outgoing scheduled messages */
     status?: string;
 }
@@ -19,7 +19,7 @@ export interface InboxMessage {
     timestamp: string;
     status: string | null;
     execution_time: string | null;
-    raw_data: Record<string, any> | null;
+    raw_data: Record<string, unknown> | null;
     created_at: string;
     updated_at: string;
 }
@@ -53,7 +53,7 @@ export const insertInboxMessage = async (
         }
 
         return insertedData;
-    } catch (error) {
+    } catch {
         log.error("Unexpected error in insertInboxMessage");
         return null;
     }

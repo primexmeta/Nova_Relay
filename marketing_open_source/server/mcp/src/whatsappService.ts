@@ -77,7 +77,7 @@ export const mapGroup = (g: GroupChat) => ({
     owner: g.owner?._serialized ?? null,
     description: g.description ?? null,
     createdAt: g.createdAt ?? null,
-    participants: (g.participants ?? []).map((p: any) => ({
+    participants: (g.participants ?? []).map((p) => ({
         id: p?.id?._serialized ?? null,
         isAdmin: p?.isAdmin ?? false,
         isSuperAdmin: p?.isSuperAdmin ?? false,

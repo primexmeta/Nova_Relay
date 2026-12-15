@@ -78,7 +78,7 @@ export const task = async (): Promise<void> => {
 
         try {
             // Prepare message body (no variable replacement for groups)
-            let messageBody = template.message_body || "";
+            const messageBody = template.message_body || "";
 
             log.message(`Sending to group ${group.group_name} (${group.group_id})`);
 
@@ -134,7 +134,7 @@ export const task = async (): Promise<void> => {
                             `❌ Failed to send message to group: ${group.group_name}\nError: ${error instanceof Error ? error.message : String(error)}`,
                             { sendSeen: false }
                         );
-                    } catch (notifyError) {
+                    } catch {
                         log.error(`Failed to send notification to ${logGroupId}`);
                     }
                 }
@@ -217,7 +217,7 @@ export const task = async (): Promise<void> => {
                             `❌ Failed to send message to: ${contact.name} (${contact.phone_number})\nError: ${error instanceof Error ? error.message : String(error)}`,
                             { sendSeen: false }
                         );
-                    } catch (notifyError) {
+                    } catch {
                         log.error(`Failed to send notification to ${logGroupId}`);
                     }
                 }

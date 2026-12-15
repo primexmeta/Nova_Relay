@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import { requireAuth } from "../../config/src/jwt";
 import { sendError } from "../../config/src/scopes";
 import { sendResult } from "../../config/src/apiResult";
+import { log } from "../../config/src/logger";
 import { getWhatsAppStatus, connectWhatsApp, disconnectWhatsAppSession } from "../../data/src/whatsapp/session";
 
 // The WhatsApp number this server runs. The session itself lives in config/src/whatsapp.ts; these routes let
@@ -19,7 +20,8 @@ router.post("/connect", ...requireAuth("admin"), async (_req: Request, res: Resp
         // answers straight away: scanning the QR code takes as long as the person takes
         sendResult(res, await connectWhatsApp(), 202);
     } catch (error) {
-        sendError(res, 500, "internal", error instanceof Error ? error.message : "Could not start WhatsApp");
+        log.error(`[WhatsApp] connect: ${error instanceof Error ? error.message : error}`);
+        sendError(res, 500, "internal", "Could not start WhatsApp. The server log has the details.");
     }
 });
 

@@ -12,7 +12,7 @@ export interface InsertContactData {
     status?: string;
     subscription_status?: string;
     source?: string;
-    custom_fields?: Record<string, any>;
+    custom_fields?: Record<string, unknown>;
 }
 
 export type Contact = AudienceContactRow;

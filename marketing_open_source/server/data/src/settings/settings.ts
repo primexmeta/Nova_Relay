@@ -6,7 +6,7 @@ import { okResult, errResult, type ServiceResult } from "../../../config/src/api
 // Settings that the API and MCP may read or change. Never returned here (D11): the public API key (phone_secret),
 // the outgoing webhook URL and password, AI provider keys, the owner's password and profile.
 
-type Row = Record<string, any>;
+type Row = Record<string, unknown>;
 
 // ─── sending limits, breaks and cooldowns ────────────────────────────────────────────────────────────────────────
 

@@ -29,7 +29,7 @@ const idList = (value: unknown): string[] | null =>
 /** GET /audience: every audience with is_group and contact_count (F8). */
 router.get("/", requireAuth("read"), async (_req: Request, res: Response) => {
     const result = await listAudiences({ withCounts: true });
-    if (result.error !== undefined) return sendError(res, 500, "internal", result.message);
+    if (result.error !== undefined) return sendResult(res, result);
     res.json({ success: true, count: result.data.length, audiences: result.data });
 });
 

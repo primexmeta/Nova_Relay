@@ -23,6 +23,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("next") ?? ""
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads ?next from the URL after mount, so server and client render the same
     setNext(wanted.startsWith("/") && !wanted.startsWith("//") ? wanted : "/")
     ownerSetupNeeded().then(setSetup).catch(() => setSetup(false))
     isDevLoginEnabled().then(setDevLogin).catch(() => setDevLogin(false))

@@ -194,7 +194,7 @@ export default async function WhatsAppCampaignDetailPage({
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Audience</p>
-                <p className="font-semibold text-foreground mt-1">{(campaign as any).whatsapp_audiences?.name || 'N/A'}</p>
+                <p className="font-semibold text-foreground mt-1">{campaign.whatsapp_audiences?.name || 'N/A'}</p>
               </div>
             </div>
             <div className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-br from-[#25D366]/5 to-transparent border border-[#25D366]/10">
@@ -203,7 +203,7 @@ export default async function WhatsAppCampaignDetailPage({
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Template</p>
-                <p className="font-semibold text-foreground mt-1">{(campaign as any).whatsapp_templates?.name || 'N/A'}</p>
+                <p className="font-semibold text-foreground mt-1">{campaign.whatsapp_templates?.name || 'N/A'}</p>
               </div>
             </div>
             <div className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-br from-gray-100/50 to-transparent border border-gray-100">
@@ -243,7 +243,7 @@ export default async function WhatsAppCampaignDetailPage({
       </div>
 
       {/* Message Template Preview */}
-      {(campaign as any).whatsapp_templates?.message_body && (
+      {campaign.whatsapp_templates?.message_body && (
         <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
           <div className="px-6 py-5 border-b border-border bg-gradient-to-r from-gray-50/50 to-transparent">
             <div className="flex items-center gap-3">
@@ -258,7 +258,7 @@ export default async function WhatsAppCampaignDetailPage({
               <div className="absolute -left-3 top-0 bottom-0 w-1 bg-gradient-to-b from-[#25D366] to-[#128C7E] rounded-full"></div>
               <div className="p-5 bg-gradient-to-br from-[#25D366]/5 to-transparent rounded-xl border border-[#25D366]/10">
                 <p className="text-sm whitespace-pre-wrap text-foreground leading-relaxed">
-                  {(campaign as any).whatsapp_templates.message_body}
+                  {campaign.whatsapp_templates.message_body}
                 </p>
               </div>
             </div>
@@ -308,7 +308,7 @@ export default async function WhatsAppCampaignDetailPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {logs.map((log: any) => (
+                {logs.map((log) => (
                   <TableRow key={log.id} className="border-b border-border/50 last:border-0 hover:bg-gradient-to-r hover:from-primary/5 hover:to-transparent">
                     <TableCell className="font-medium py-4">
                       <div className="flex items-center gap-3">

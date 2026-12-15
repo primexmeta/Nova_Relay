@@ -44,6 +44,7 @@ export const fetchAbout = async (client: Client, chatId: string): Promise<{ text
     }
     if (!lid || !client.pupPage) return null;
     const res = await withTimeout(client.pupPage.evaluate(async (id: string) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WhatsApp Web's own modules have no types
         const w = window as unknown as { require: (m: string) => any };
         const wid = w.require("WAWebWidFactory").createWid(id);
         const r = await w.require("WAWebContactTextStatusBridge").getTextStatus(wid);

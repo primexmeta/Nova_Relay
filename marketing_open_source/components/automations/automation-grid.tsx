@@ -4,7 +4,7 @@ import { useState, useTransition } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { ChevronRight, Crown, Clock } from "lucide-react"
+import { ChevronRight, Clock } from "lucide-react"
 import { AUTOMATION_CATALOG, type AutomationCatalogItem } from "@/lib/automations/catalog"
 import { setAutomationEnabled, type AutomationSummary } from "@/app/wa-automation-actions"
 import { AutomationIcon } from "./automation-icons"
@@ -79,11 +79,6 @@ function AutomationCard({ item, enabled }: { item: AutomationCatalogItem; enable
                 <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                         <h3 className="text-sm font-semibold text-foreground leading-tight">{item.title}</h3>
-                        {item.tier === "pro" && (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                                <Crown className="h-2.5 w-2.5" />PRO
-                            </span>
-                        )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.description}</p>
                 </div>

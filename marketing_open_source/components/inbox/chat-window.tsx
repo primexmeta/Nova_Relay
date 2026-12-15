@@ -90,6 +90,7 @@ export function ChatWindow({ db }: { db: DbClient }) {
     // open a chat: first page (once), mark as read, and fetch the contact's latest name and photo
     useEffect(() => {
         if (!selectedId) return
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- clears per-chat UI state when another chat is opened
         setReplyTo(null); setEditing(null); setSearchOpen(false); setHighlight(""); setPicked(null)
         if (hasMore === undefined) loadPage(selectedId)
         if (conversation && conversation.unread_count > 0) {
@@ -311,6 +312,7 @@ function ChatSearch({ db, conversationId, onQuery, onClose, onPick }: {
     useEffect(() => {
         const term = q.trim()
         onQuery(term)
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- clears results when the search term gets too short
         if (term.length < 2) { setResults(null); return }
         const t = setTimeout(async () => {
             const { data } = await db.from("wa_messages").select(MESSAGE_COLS).eq("conversation_id", conversationId).is("deleted_at", null)
@@ -578,6 +580,7 @@ function MessageInfoDialog({ m, onClose }: { m: Message | null; onClose: () => v
     const [info, setInfo] = useState<{ sent_at: string; delivered_at: string | null; read_at: string | null; played_at: string | null } | null>(null)
     const [error, setError] = useState<string | null>(null)
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the previous message's info before loading the new one
         setInfo(null); setError(null)
         if (m) inboxMessageInfo(m.id).then((r) => (r.ok ? setInfo(r) : setError(r.error)))
     }, [m])
@@ -721,10 +724,11 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
 
     const resize = () => { const el = ref.current; if (!el) return; el.style.height = "auto"; el.style.height = `${Math.min(128, el.scrollHeight)}px` }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the draft when another chat is opened
     useEffect(() => { setText(""); setFile(null); ref.current?.focus() }, [conversationId])
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the message being edited into the box
     useEffect(() => { if (editing) { setText(editing.body ?? ""); setFile(null); setTimeout(() => { ref.current?.focus(); resize() }, 0) } }, [editing])
     useEffect(() => { if (replyTo) ref.current?.focus() }, [replyTo])
-    useEffect(() => { if (droppedFile) { pickFile(droppedFile); onDroppedFileTaken() } }) // eslint-disable-line react-hooks/exhaustive-deps
 
     const pickFile = (f: File | null, opts?: { sticker?: boolean }) => {
         if (!f) return
@@ -736,6 +740,8 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
         setFile(f)
         ref.current?.focus()
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- takes a file dropped on the chat, then clears it in the parent
+    useEffect(() => { if (droppedFile) { pickFile(droppedFile); onDroppedFileTaken() } })
 
     const insertEmoji = (e: string) => {
         const el = ref.current
@@ -949,6 +955,7 @@ function VoiceRecorderOr({ children, onVoice }: { children: (start: () => void) 
     }
     const finish = (send: boolean) => { keep.current = send; rec.current?.stop() }
 
+    // eslint-disable-next-line react-hooks/refs -- children gets the start handler, refs are only read when it is clicked
     if (!recording) return <>{children(start)}</>
     return (
         <div className="flex items-center gap-3 p-2">

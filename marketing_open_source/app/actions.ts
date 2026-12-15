@@ -32,7 +32,7 @@ export async function getSystemSettings() {
   let data, error;
   try {
     ({ data, error } = await db.from("system_settings").select("*").single());
-  } catch (e) {
+  } catch {
     // The database is unreachable: default branding rather than a crash.
     return DEFAULT_SYSTEM_SETTINGS;
   }

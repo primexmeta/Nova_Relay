@@ -37,7 +37,7 @@ export const getInboxMessagesBeforeOneMinute = async (): Promise<InboxMessage[]>
             ready.push(m);
         }
         return ready;
-    } catch (error) {
+    } catch {
         log.error("Unexpected error in getInboxMessagesBeforeOneMinute");
         return [];
     }

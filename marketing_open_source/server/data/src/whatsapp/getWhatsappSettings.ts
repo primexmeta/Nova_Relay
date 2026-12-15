@@ -28,7 +28,7 @@ export const getWhatsappSettings = async (): Promise<WhatsappSettings | null> =>
         }
 
         return (data && data.length > 0) ? data[0] : null;
-    } catch (error) {
+    } catch {
         log.error("Unexpected error in getWhatsappSettings");
         return null;
     }

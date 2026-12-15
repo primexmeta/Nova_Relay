@@ -7,7 +7,7 @@ export interface WhatsAppChatMessageData {
     message_body: string | null;
     from_me: boolean;
     timestamp: string; // ISO string
-    raw_data: Record<string, any>;
+    raw_data: Record<string, unknown>;
 }
 
 /**

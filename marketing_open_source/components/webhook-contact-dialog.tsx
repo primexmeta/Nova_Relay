@@ -44,6 +44,7 @@ export function WebhookContactDialog({
 
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the form each time the dialog opens
       setFormData({
         username: contact?.username ?? "",
         contact_number: contact?.contact_number ?? "",

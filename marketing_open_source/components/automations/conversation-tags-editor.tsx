@@ -68,8 +68,8 @@ export function ConversationTagsEditor({ initialConfig, initialEnabled, initialC
                 <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>
-                        No business description is set yet, so intent tagging ("sales" vs. "support" vs. "complaint") can only judge from the message alone — it'll be more accurate once you{" "}
-                        <Link href="/whatsapp/automation/prompt_based" className="font-medium underline underline-offset-2">describe your business in Prompt-based automation</Link>, even if you don't turn that automation on.
+                        No business description is set yet, so intent tagging (&quot;sales&quot; vs. &quot;support&quot; vs. &quot;complaint&quot;) can only judge from the message alone — it&apos;ll be more accurate once you{" "}
+                        <Link href="/whatsapp/automation/prompt_based" className="font-medium underline underline-offset-2">describe your business in Prompt-based automation</Link>, even if you don&apos;t turn that automation on.
                     </span>
                 </div>
             )}
@@ -110,7 +110,7 @@ function TagsPanel() {
                     {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                 </button>
             </div>
-            {tags?.length === 0 && <p className="text-xs text-muted-foreground">Nothing tagged yet. They'll show up here as conversations come in.</p>}
+            {tags?.length === 0 && <p className="text-xs text-muted-foreground">Nothing tagged yet. They&apos;ll show up here as conversations come in.</p>}
             <div className="space-y-2 max-h-[560px] overflow-y-auto">
                 {tags?.map(tag => {
                     const SentimentIcon = tag.sentiment ? SENTIMENT_ICON[tag.sentiment] : Meh

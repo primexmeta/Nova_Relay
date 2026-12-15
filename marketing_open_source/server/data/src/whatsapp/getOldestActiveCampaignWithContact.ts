@@ -24,7 +24,7 @@ export interface WhatsappContact {
     name: string | null;
     company_name: string | null;
     status: string | null;
-    custom_fields: Record<string, any> | null;
+    custom_fields: Record<string, unknown> | null;
     created_at: string;
     audience_id: string | null;
     subscription_status: string;
@@ -220,7 +220,7 @@ export const getOldestActiveCampaignWithContact = async (): Promise<OldestActive
                 };
             }
         }
-    } catch (error) {
+    } catch {
         log.error("Unexpected error in getOldestActiveCampaignWithContact");
         return { campaign: null, sendingLog: null, contact: null, template: null, audience: null, groupSendingLog: null, group: null };
     }

@@ -18,7 +18,7 @@ const columns: LogColumn[] = [
     { key: "cost_usd", label: "Cost", type: "cost" },
     { key: "final_prompt", label: "Final Prompt", type: "text-truncate", maxWidth: "280px" },
     { key: "user_input", label: "User Input", type: "text-truncate", maxWidth: "240px" },
-    { key: "response_text", label: "Claude Response", type: "text-truncate", maxWidth: "260px" },
+    { key: "response_text", label: "AI Response", type: "text-truncate", maxWidth: "260px" },
     { key: "error_message", label: "Error", type: "error" },
     { key: "latency_ms", label: "Latency", type: "latency" },
     { key: "created_at", label: "Created", type: "timestamp" },
@@ -47,7 +47,7 @@ export default async function AiLogsPage({
                     </div>
                     <div>
                         <h1 className="text-lg font-bold text-white">AI Logs</h1>
-                        <p className="text-white/80 text-sm">Full Claude prompt/response traces for WhatsApp automations</p>
+                        <p className="text-white/80 text-sm">Full AI prompt and response traces for WhatsApp automations</p>
                     </div>
                 </div>
             </div>
@@ -60,7 +60,7 @@ export default async function AiLogsPage({
                         <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
                     </div>
                     <div>
-                        <p className="text-sm font-semibold text-foreground">WhatsApp Claude Interactions</p>
+                        <p className="text-sm font-semibold text-foreground">WhatsApp AI Interactions</p>
                         <p className="text-xs text-muted-foreground">{whatsappLogs.total} records</p>
                     </div>
                 </div>

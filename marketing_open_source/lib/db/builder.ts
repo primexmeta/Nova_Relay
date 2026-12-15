@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- rows a caller has not typed default to any, as in supabase-js */
 // The chainable query shape the app's code is written against, recorded as a plain QuerySpec. It runs nothing itself:
 // on the server lib/db/query.ts turns the spec into SQL; in the browser lib/db/remote.ts posts it to /api/db.
 // No Node or database imports, so it is safe in browser bundles.

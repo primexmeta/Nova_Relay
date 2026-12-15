@@ -11,6 +11,7 @@ const utc = (iso: string) => new Date(iso).toISOString().replace("T", " ").slice
 export function LocalTime({ iso }: { iso: string }) {
     const [text, setText] = useState(() => utc(iso))
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- switches to the viewer's time zone after hydration
         setText(new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))
     }, [iso])
     return <time dateTime={iso} suppressHydrationWarning>{text}</time>

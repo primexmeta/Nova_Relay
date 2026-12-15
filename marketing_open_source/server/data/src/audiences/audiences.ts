@@ -1,5 +1,6 @@
 import { getDb } from "../../../../lib/db";
 import { okResult, errResult, type ServiceResult } from "../../../config/src/apiResult";
+import { log } from "../../../config/src/logger";
 
 // Audiences (whatsapp_audiences), their phone contacts (whatsapp_audience_contacts) and their linked WhatsApp groups
 // (whatsapp_groups). Shared by the dashboard actions, /v1/audience and the crm MCP tools.
@@ -150,7 +151,8 @@ export const createAudienceContact = async (input: {
         })
         .select()
         .single();
-    if (error) return errResult(error.code === "23505" ? "conflict" : "internal", error.message);
+    if (error?.code === "23505") return errResult("conflict", "This phone number is already in this audience.");
+    if (error) return errResult("internal", error.message);
     return okResult(data as AudienceContactRow);
 };
 
@@ -234,7 +236,8 @@ export const addAudienceContacts = async (
             result.failed.push({ contact, error: "Already in this audience", errorCode: "duplicate_contact_found" });
             continue;
         }
-        result.failed.push({ contact, error: error.message, errorCode: "insert_failed" });
+        log.error(`[Audience] import ${contact.phone_number}: ${error.message}`);
+        result.failed.push({ contact, error: "Could not save this contact", errorCode: "insert_failed" });
     }
     return okResult(result);
 };
@@ -260,7 +263,8 @@ export const updateAudienceContact = async (
     let query = db().from("whatsapp_audience_contacts").update(values).eq("id", id);
     if (audienceId) query = query.eq("audience_id", audienceId);
     const { data, error } = await query.select().maybeSingle();
-    if (error) return errResult(error.code === "23505" ? "conflict" : "internal", error.message);
+    if (error?.code === "23505") return errResult("conflict", "Another contact in this audience already has this phone number.");
+    if (error) return errResult("internal", error.message);
     if (!data) return errResult("not_found", `No contact with id ${id}${audienceId ? ` in audience ${audienceId}` : ""}`);
     return okResult(data as AudienceContactRow);
 };
@@ -313,7 +317,9 @@ export const linkAudienceGroup = async (audienceId: string, groupId: string, gro
         .insert({ audience_id: audienceId, group_id: groupId, group_name: groupName })
         .select()
         .single();
-    if (error) return errResult(error.code === "23505" ? "conflict" : error.code === "23503" ? "not_found" : "internal", error.message);
+    if (error?.code === "23505") return errResult("conflict", "This group is already linked to the audience.");
+    if (error?.code === "23503") return errResult("not_found", `No audience with id ${audienceId}`);
+    if (error) return errResult("internal", error.message);
     return okResult(data as AudienceGroupRow);
 };
 

@@ -22,7 +22,7 @@ const executeTask = async (): Promise<void> => {
     try {
         log.scheduler("Executing scheduled task...");
         await task();
-    } catch (error) {
+    } catch {
         log.error("Task execution failed");
     } finally {
         // Always schedule next execution

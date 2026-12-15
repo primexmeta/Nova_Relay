@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { requireAuth, getIsClientReady, getWhatsAppClient, log } from "../../config";
+import { sendError } from "../../config/src/scopes";
 import { formatPhoneNumber } from "../../helpers";
 
 const router = Router();
@@ -11,21 +12,15 @@ const router = Router();
  */
 router.post("/", requireAuth("read"), async (req: Request, res: Response) => {
     try {
-        const { phone_number } = req.body;
+        const { phone_number } = req.body ?? {};
 
         // Validate request body
-        if (!phone_number) {
-            res.status(400).json({ error: "phone_number is required" });
-            return;
-        }
+        if (!phone_number) return sendError(res, 400, "invalid_input", "phone_number is required");
 
         // Get WhatsApp client
         // 503 while WhatsApp is starting, not a 500 from a half-ready client (F15)
         const whatsappClient = getIsClientReady() ? getWhatsAppClient() : null;
-        if (!whatsappClient) {
-            res.status(503).json({ error: "not_ready", message: "WhatsApp is not connected yet. Try again shortly." });
-            return;
-        }
+        if (!whatsappClient) return sendError(res, 503, "not_ready", "WhatsApp is not connected yet. Try again shortly.");
 
         log.api(`Validating WhatsApp number: ${phone_number}`);
 
@@ -56,11 +51,8 @@ router.post("/", requireAuth("read"), async (req: Request, res: Response) => {
             });
         }
     } catch (error) {
-        log.error("Number validation error");
-        res.status(500).json({
-            error: "Failed to validate number",
-            details: error instanceof Error ? error.message : "Unknown error"
-        });
+        log.error(`Number validation error: ${error instanceof Error ? error.message : error}`);
+        sendError(res, 500, "internal", "Could not check the number on WhatsApp.");
     }
 });
 

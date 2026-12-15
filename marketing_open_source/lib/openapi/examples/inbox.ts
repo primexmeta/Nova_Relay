@@ -1,6 +1,6 @@
 import type { ExampleMap } from "./types"
 
-// Inbox examples. GET routes answer errors as { error: "<code>", message }; the POST actions answer { error: "<plain words>" }.
+// Inbox examples. Every error is { error: "<code>", message: "<plain words>" }.
 // The GET routes and the POST actions also return slightly different conversation and message columns.
 
 const j = (v: unknown) => JSON.stringify(v, null, 2)
@@ -144,14 +144,14 @@ const msg = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
-const e = (error: string) => j({ error })
 const coded = (error: string, message: string) => j({ error, message })
 
-const NOT_CONNECTED = { status: 503, when: "WhatsApp is not connected.", body: e("WhatsApp is not connected") }
-const CONV_404 = { status: 404, when: "No conversation has that id.", body: e("Conversation not found") }
-const MSG_404 = { status: 404, when: "No stored message has that id, or it has no WhatsApp id.", body: e("Message not found") }
-const GONE = { status: 410, when: "WhatsApp no longer has the message.", body: e("WhatsApp no longer has this message") }
-const BLOCKED = { status: 409, when: "The contact is blocked.", body: e("This contact is blocked. Unblock to send.") }
+const NOT_CONNECTED = { status: 503, when: "WhatsApp is not connected.", body: coded("not_ready", "WhatsApp is not connected") }
+const CONV_404 = { status: 404, when: "No conversation has that id.", body: coded("not_found", "Conversation not found") }
+const MSG_404 = { status: 404, when: "No stored message has that id, or it has no WhatsApp id.", body: coded("not_found", "Message not found") }
+const GONE = { status: 410, when: "WhatsApp no longer has the message.", body: coded("gone", "WhatsApp no longer has this message") }
+const BLOCKED = { status: 409, when: "The contact is blocked.", body: coded("conflict", "This contact is blocked. Unblock to send.") }
+const REFUSED = { status: 502, when: "WhatsApp refused or failed the action. The details are in the server log.", body: coded("upstream_error", "WhatsApp did not accept the request. Try again in a moment.") }
 
 export const EXAMPLES: ExampleMap = {
   "GET /v1/inbox/conversations": {
@@ -228,10 +228,11 @@ export const EXAMPLES: ExampleMap = {
           wa_message_id: OUT_WA,
         }),
       },
-      { status: 400, when: "conversation_id or text is missing.", body: e("conversation_id and text are required") },
+      { status: 400, when: "conversation_id or text is missing.", body: coded("invalid_input", "conversation_id and text are required") },
       CONV_404,
       BLOCKED,
       NOT_CONNECTED,
+      REFUSED,
     ],
   },
 
@@ -252,12 +253,13 @@ export const EXAMPLES: ExampleMap = {
           wa_message_id: OUT_WA,
         }),
       },
-      { status: 400, when: "file or conversation_id is missing.", body: e("file and conversation_id are required") },
-      { status: 400, when: "sticker=1 with a file that is not a picture.", body: e("A sticker is made from a picture") },
-      { status: 413, when: "The file is over WhatsApp's size for its type (image 5 MB, video and audio 16 MB, document 100 MB).", body: e("image files can be at most 5 MB on WhatsApp") },
+      { status: 400, when: "file or conversation_id is missing.", body: coded("invalid_input", "file and conversation_id are required") },
+      { status: 400, when: "sticker=1 with a file that is not a picture.", body: coded("invalid_input", "A sticker is made from a picture") },
+      { status: 413, when: "The file is over WhatsApp's size for its type (image 5 MB, video and audio 16 MB, document 100 MB).", body: coded("payload_too_large", "image files can be at most 5 MB on WhatsApp") },
       CONV_404,
       BLOCKED,
       NOT_CONNECTED,
+      REFUSED,
     ],
   },
 
@@ -269,14 +271,15 @@ export const EXAMPLES: ExampleMap = {
         when: "Sent on WhatsApp and stored as a text copy.",
         body: j({ message: msg({ body: "📊 Which batch suits you?\n○ Morning\n○ Evening", client_ref: "web-1765792000456" }) }),
       },
-      { status: 400, when: "A poll without a question or with fewer than 2, more than 12 or repeated options.", body: e("A poll needs a question and 2 to 12 different options") },
-      { status: 400, when: "contact: contact_conversation_id is missing or is a group.", body: e("Pick a contact to share") },
-      { status: 400, when: "event: name or a valid start is missing.", body: e("An event needs a name and a start time") },
-      { status: 400, when: "event: end is not after start.", body: e("The end must be after the start") },
-      { status: 400, when: "kind is not contact, poll or event.", body: e("Unknown kind") },
+      { status: 400, when: "A poll without a question or with fewer than 2, more than 12 or repeated options.", body: coded("invalid_input", "A poll needs a question and 2 to 12 different options") },
+      { status: 400, when: "contact: contact_conversation_id is missing or is a group.", body: coded("invalid_input", "Pick a contact to share") },
+      { status: 400, when: "event: name or a valid start is missing.", body: coded("invalid_input", "An event needs a name and a start time") },
+      { status: 400, when: "event: end is not after start.", body: coded("invalid_input", "The end must be after the start") },
+      { status: 400, when: "kind is not contact, poll or event.", body: coded("invalid_input", "Unknown kind") },
       CONV_404,
       BLOCKED,
       NOT_CONNECTED,
+      REFUSED,
     ],
   },
 
@@ -284,7 +287,7 @@ export const EXAMPLES: ExampleMap = {
     request: j({ message_id: MSG_ID, emoji: "👍" }),
     responses: [
       { status: 200, when: "The reaction is on WhatsApp and stored under \"me\".", body: j({ message: msg({ id: MSG_ID, direction: "in", body: "Can you share the price list?", status: "received", wa_message_id: IN_WA, client_ref: null, sender_name: "Priya", reactions: { me: "👍" }, created_at: "2026-12-15T09:42:10.000Z" }) }) },
-      { status: 400, when: "emoji is missing (send \"\" to remove).", body: e("emoji is required") },
+      { status: 400, when: "emoji is missing (send \"\" to remove).", body: coded("invalid_input", "emoji is required") },
       MSG_404,
       NOT_CONNECTED,
       GONE,
@@ -295,9 +298,9 @@ export const EXAMPLES: ExampleMap = {
     request: j({ message_id: MSG2_ID, text: "Sure, sending it in a minute." }),
     responses: [
       { status: 200, when: "Edited on WhatsApp and stored.", body: j({ message: msg({ body: "Sure, sending it in a minute.", edited_at: "2026-12-15T09:45:02.000Z" }) }) },
-      { status: 400, when: "text is missing.", body: e("text is required") },
-      { status: 400, when: "The message is not your own text message.", body: e("Only your own text messages can be edited") },
-      { status: 400, when: "More than 15 minutes since it was sent.", body: e("WhatsApp only allows editing for 15 minutes after sending") },
+      { status: 400, when: "text is missing.", body: coded("invalid_input", "text is required") },
+      { status: 400, when: "The message is not your own text message.", body: coded("invalid_input", "Only your own text messages can be edited") },
+      { status: 400, when: "More than 15 minutes since it was sent.", body: coded("invalid_input", "WhatsApp only allows editing for 15 minutes after sending") },
       MSG_404,
       NOT_CONNECTED,
       GONE,
@@ -308,8 +311,8 @@ export const EXAMPLES: ExampleMap = {
     request: j({ message_id: MSG2_ID, conversation_id: CONV2_ID }),
     responses: [
       { status: 200, when: "Forwarded on WhatsApp.", body: j({ ok: true }) },
-      { status: 404, when: "The target conversation does not exist.", body: e("Conversation not found") },
-      { status: 409, when: "The target contact is blocked.", body: e("That contact is blocked") },
+      { status: 404, when: "The target conversation does not exist.", body: coded("not_found", "Conversation not found") },
+      { status: 409, when: "The target contact is blocked.", body: coded("conflict", "That contact is blocked") },
       MSG_404,
       NOT_CONNECTED,
       GONE,
@@ -321,10 +324,10 @@ export const EXAMPLES: ExampleMap = {
     responses: [
       { status: 200, when: "everyone: true. Deleted on WhatsApp; the row stays as a deleted message.", body: j({ message: msg({ body: null, deleted_at: "2026-12-15T09:46:30.000Z" }) }) },
       { status: 200, when: "everyone false or left out. Removed here only.", body: j({ removed: MSG2_ID }) },
-      { status: 400, when: "everyone: true on a message you did not send.", body: e("Only your own messages can be deleted for everyone") },
+      { status: 400, when: "everyone: true on a message you did not send.", body: coded("invalid_input", "Only your own messages can be deleted for everyone") },
       MSG_404,
-      { status: 503, when: "everyone: true and WhatsApp is not connected.", body: e("WhatsApp is not connected") },
-      { status: 410, when: "everyone: true and WhatsApp no longer has the message.", body: e("WhatsApp no longer has this message") },
+      { status: 503, when: "everyone: true and WhatsApp is not connected.", body: coded("not_ready", "WhatsApp is not connected") },
+      { status: 410, when: "everyone: true and WhatsApp no longer has the message.", body: coded("gone", "WhatsApp no longer has this message") },
     ],
   },
 
@@ -332,7 +335,7 @@ export const EXAMPLES: ExampleMap = {
     request: j({ conversation_id: CONV_ID }),
     responses: [
       { status: 200, when: "Unread count is 0; read receipts go out when WhatsApp is connected.", body: j({ conversation: conv() }) },
-      { status: 400, when: "conversation_id is missing.", body: e("conversation_id is required") },
+      { status: 400, when: "conversation_id is missing.", body: coded("invalid_input", "conversation_id is required") },
       CONV_404,
     ],
   },
@@ -378,8 +381,8 @@ export const EXAMPLES: ExampleMap = {
           }),
         }),
       },
-      { status: 400, when: "phone does not have 8 to 20 digits.", body: e("a valid phone is required (8 to 20 digits, with country code)") },
-      { status: 400, when: "chat_id is not digits@c.us or digits@lid.", body: e("a valid chat_id is required (digits@c.us or digits@lid)") },
+      { status: 400, when: "phone does not have 8 to 20 digits.", body: coded("invalid_input", "a valid phone is required (8 to 20 digits, with country code)") },
+      { status: 400, when: "chat_id is not digits@c.us or digits@lid.", body: coded("invalid_input", "a valid chat_id is required (digits@c.us or digits@lid)") },
     ],
   },
 
@@ -387,9 +390,9 @@ export const EXAMPLES: ExampleMap = {
     request: j({ conversation_id: CONV_ID, name: "Priya Sharma (Pune)", status: "closed", labels: ["Leads", "Paid"] }),
     responses: [
       { status: 200, when: "The conversation after the change. Nothing is sent.", body: j({ conversation: conv({ custom_name: "Priya Sharma (Pune)", status: "closed", labels: ["Leads", "Paid"] }) }) },
-      { status: 400, when: "conversation_id is missing.", body: e("conversation_id is required") },
-      { status: 400, when: "None of name, status or labels was given.", body: e("Nothing to update: give name, status or labels") },
-      { status: 404, when: "No conversation has that id.", body: e(`No conversation with id ${CONV_ID}`) },
+      { status: 400, when: "conversation_id is missing.", body: coded("invalid_input", "conversation_id is required") },
+      { status: 400, when: "None of name, status or labels was given.", body: coded("invalid_input", "Nothing to update: give name, status or labels") },
+      { status: 404, when: "No conversation has that id.", body: coded("not_found", `No conversation with id ${CONV_ID}`) },
     ],
   },
 
@@ -399,8 +402,8 @@ export const EXAMPLES: ExampleMap = {
       { status: 200, when: "Done on WhatsApp; the conversation after the change.", body: j({ conversation: conv({ muted_until: "2026-12-15T17:50:00.000Z" }) }) },
       { status: 200, when: "action clear: every message is gone.", body: j({ conversation: conv({ last_message_text: null }), cleared: true }) },
       { status: 200, when: "action delete: the chat is gone.", body: j({ deleted: CONV_ID }) },
-      { status: 400, when: "action leave on a chat that is not a group.", body: e("Only a group can be left") },
-      { status: 400, when: "action is not one of the listed ones.", body: e("Unknown action") },
+      { status: 400, when: "action leave on a chat that is not a group.", body: coded("invalid_input", "Only a group can be left") },
+      { status: 400, when: "action is not one of the listed ones.", body: coded("invalid_input", "Unknown action") },
       { status: 403, when: "clear, delete or leave without the admin scope.", body: coded("insufficient_scope", "\"delete\" needs the \"admin\" scope.") },
       CONV_404,
       NOT_CONNECTED,
@@ -411,7 +414,7 @@ export const EXAMPLES: ExampleMap = {
     request: j({ conversation_id: CONV_ID, blocked: true }),
     responses: [
       { status: 200, when: "Blocked on WhatsApp and marked here.", body: j({ conversation: conv({ blocked: true }) }) },
-      { status: 400, when: "conversation_id or a true/false blocked is missing.", body: e("conversation_id and blocked (boolean) are required") },
+      { status: 400, when: "conversation_id or a true/false blocked is missing.", body: coded("invalid_input", "conversation_id and blocked (boolean) are required") },
       CONV_404,
       NOT_CONNECTED,
     ],
@@ -464,7 +467,7 @@ export const EXAMPLES: ExampleMap = {
         }),
       },
       { status: 200, when: "You already have a chat with them: its id.", body: j({ conversation_id: CONV2_ID }) },
-      { status: 400, when: "id is not digits@c.us or digits@lid.", body: e("a valid id is required") },
+      { status: 400, when: "id is not digits@c.us or digits@lid.", body: coded("invalid_input", "a valid id is required") },
     ],
   },
 

@@ -171,6 +171,7 @@ export const MessageBubble = memo(function MessageBubble({ m, grouped, actions, 
     const deleted = !!m.deleted_at
     const sticker = m.type === "sticker" && !!m.media_url && !m.body && !deleted
     const real = !m.id.startsWith("tmp-") && !!m.wa_message_id
+    // eslint-disable-next-line react-hooks/purity -- the edit window only needs to be right when the bubble renders
     const canEdit = out && m.type === "text" && !deleted && real && Date.now() - new Date(m.created_at).getTime() < EDIT_WINDOW_MS
 
     return (

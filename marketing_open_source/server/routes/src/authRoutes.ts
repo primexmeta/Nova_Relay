@@ -54,11 +54,8 @@ router.post("/", authLimit, async (req: Request, res: Response) => {
             token_type: 'Bearer'
         });
     } catch (error) {
-        log.error("Auth error");
-        res.status(500).json({ 
-            error: "authentication_failed",
-            message: "An error occurred during authentication"
-        });
+        log.error(`Auth error: ${error instanceof Error ? error.message : error}`);
+        res.status(500).json({ error: "internal", message: "Could not check the credentials. Try again." });
     }
 });
 

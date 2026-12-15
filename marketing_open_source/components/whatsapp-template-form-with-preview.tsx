@@ -61,7 +61,7 @@ export function WhatsAppTemplateFormWithPreview({
                 setUploadedUrl(result.url)
                 toast.success('File uploaded successfully!')
             }
-        } catch (error) {
+        } catch {
             toast.error('Failed to upload file')
         } finally {
             setIsUploading(false)

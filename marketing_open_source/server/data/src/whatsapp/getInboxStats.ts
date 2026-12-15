@@ -25,7 +25,7 @@ export const getInboxStats = async (): Promise<boolean> => {
         }
 
         return data?.[0]?.is_limit_exceeded || false;
-    } catch (error) {
+    } catch {
         log.error("Unexpected error in getInboxStats");
         return false;
     }

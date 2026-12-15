@@ -54,3 +54,7 @@ next-env.d.ts
 
 # app data: the SQLite database, uploaded files and generated secrets
 /data/
+
+# editor settings
+.vscode/
+.idea/

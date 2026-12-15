@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowLeft, Crown, Loader2, Save } from "lucide-react"
+import { ArrowLeft, Loader2, Save } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { WorkerStatus } from "@/lib/automations/prompt-based"
 import type { AutomationChannel } from "@/lib/automations/catalog"
@@ -14,7 +14,6 @@ type Props = {
     automationKey: string
     title: string
     subtitle: string
-    pro?: boolean
     status: WorkerStatus
     enabled: boolean
     dirty: boolean
@@ -25,7 +24,7 @@ type Props = {
 }
 
 /** Back link, title, worker status, on/off switch and save button for an automation editor. */
-export function EditorTopBar({ automationKey, title, subtitle, pro, status, enabled, dirty, saving, onToggle, onSave }: Props) {
+export function EditorTopBar({ automationKey, title, subtitle, status, enabled, dirty, saving, onToggle, onSave }: Props) {
     return (
         <div className="bg-card rounded-xl border border-border/60 p-4 flex flex-wrap items-center gap-3">
             <Link href="/whatsapp/automation" className="p-1.5 rounded-md hover:bg-muted text-muted-foreground" aria-label="Back to automations">
@@ -35,11 +34,6 @@ export function EditorTopBar({ automationKey, title, subtitle, pro, status, enab
             <div className="flex-1 min-w-[200px]">
                 <div className="flex items-center gap-1.5">
                     <h1 className="text-base font-semibold">{title}</h1>
-                    {pro && (
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                            <Crown className="h-2.5 w-2.5" />PRO
-                        </span>
-                    )}
                 </div>
                 <p className="text-xs text-muted-foreground">{subtitle}</p>
             </div>

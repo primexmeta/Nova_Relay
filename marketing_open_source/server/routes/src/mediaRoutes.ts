@@ -16,7 +16,7 @@ const single = (req: Request, res: Response, next: (err?: unknown) => void) =>
         if (!err) return next();
         const code = (err as { code?: string }).code;
         if (code === "LIMIT_FILE_SIZE") return sendError(res, 413, "payload_too_large", "File size must be less than 5MB");
-        return sendError(res, 400, "invalid_input", err instanceof Error ? err.message : String(err));
+        return sendError(res, 400, "invalid_input", "The upload could not be read. Send one file in the multipart field \"file\".");
     });
 
 /** POST /media  multipart "file", or JSON { url, filename? } */

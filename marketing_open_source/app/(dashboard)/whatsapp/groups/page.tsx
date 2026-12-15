@@ -46,6 +46,7 @@ export default function WhatsAppGroupsPage() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the groups once on mount
     loadGroups()
   }, [])
 

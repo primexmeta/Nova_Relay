@@ -37,7 +37,7 @@ export const PROVIDERS: ProviderInfo[] = [
         fields: [key("sk-…")] },
     { type: "xai", label: "xAI (Grok)", blurb: "Grok models", keyUrl: "https://console.x.ai", baseUrl: "https://api.x.ai/v1", fields: [key("xai-…")] },
     { type: "ollama", label: "Ollama", blurb: "Models running on your own machine, no key", baseUrl: null,
-        fields: [{ key: "baseUrl", label: "Ollama URL", secret: false, required: true, placeholder: "http://localhost:11434", help: "Where Ollama runs. From Docker use http://host.docker.internal:11434" }] },
+        fields: [{ key: "baseUrl", label: "Ollama URL", secret: false, required: true, placeholder: "http://localhost:11434", help: "Where Ollama runs" }] },
     { type: "openai_compatible", label: "Other (OpenAI-compatible)", blurb: "LM Studio, vLLM, Together, any server with the OpenAI API", baseUrl: null,
         fields: [
             { key: "baseUrl", label: "Base URL", secret: false, required: true, placeholder: "https://example.com/v1", help: "The address that ends before /chat/completions" },

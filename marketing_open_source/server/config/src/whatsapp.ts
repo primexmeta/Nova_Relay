@@ -1,5 +1,5 @@
 import { Client, LocalAuth, MessageAck } from "whatsapp-web.js";
-import type { GroupNotification, Message, PollVote, Reaction } from "whatsapp-web.js";
+import type { GroupNotification, Message, MessageContent, MessageSendOptions, PollVote, Reaction } from "whatsapp-web.js";
 import type { Response } from "express";
 import * as fs from "fs";
 import * as path from "path";
@@ -19,7 +19,7 @@ const forcePageReload = async (client: Client): Promise<boolean> => {
         log.warning('Detached frame detected - forcing WhatsApp Web page reload...');
         
         // Access the puppeteer page and reload it
-        const page = (client as any).pupPage;
+        const page = client.pupPage;
         if (!page) {
             log.error('Cannot access puppeteer page');
             return false;
@@ -61,10 +61,10 @@ const forcePageReload = async (client: Client): Promise<boolean> => {
 export const sendMessageWithRetry = async (
     client: Client,
     chatId: string,
-    content: any,
-    options?: any,
+    content: MessageContent,
+    options?: MessageSendOptions,
     maxRetries: number = 3
-): Promise<any> => {
+): Promise<Message> => {
     let lastError: Error | null = null;
     
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -243,11 +243,11 @@ export const initializeWhatsAppClient = (): Client => {
                     const message = "🤖 Hey there! I'm online now, don't worry I'm here for you! Your automation bot is ready to rock! 🚀";
                     await sendMessageWithRetry(client, myNumber, message, { sendSeen: false });
                     log.success("Sent greeting message to yourself!");
-                } catch (msgError) {
+                } catch {
                     log.warning("Could not send greeting message (non-critical)");
                 }
             }
-        } catch (error) {
+        } catch {
             log.warning("Error fetching account info (non-critical)");
             session.currentQR = null;
             session.linking = false;
@@ -279,7 +279,7 @@ export const initializeWhatsAppClient = (): Client => {
             log.info("Session expired. Deleting session and restarting...");
             broadcastStatus("auth_failure", "Authentication failed. Restarting...");
             await stopSession({ deleteLogin: true, restart: true });
-        } catch (error) {
+        } catch {
             log.error("Error handling auth failure");
         }
     });
@@ -295,7 +295,7 @@ export const initializeWhatsAppClient = (): Client => {
 
 
             await stopSession({ deleteLogin: true, restart: true });
-        } catch (error) {
+        } catch {
             log.error("Error handling disconnection");
         }
     });
@@ -367,13 +367,13 @@ export const initializeWhatsAppClient = (): Client => {
                     .catch((e) => log.error(`[Inbox] record incoming: ${e instanceof Error ? e.message : e}`));
             }
             if (body && !isGroup && !isOldMessage) {
-                const senderName = ((msg as any)._data?.notifyName as string | undefined) || undefined;
+                const senderName = (msg as unknown as { _data?: { notifyName?: string } })._data?.notifyName || undefined;
                 processWhatsAppAutomation(from, body, inboxRow?.id, senderName).catch((err) =>
                     log.error(`Automation processor error: ${err instanceof Error ? err.message : String(err)}`)
                 );
             } else if (isGroup && !isOldMessage && msg.author) {
                 // media without a caption too — automod can block stickers, voice notes, …
-                const senderName = ((msg as any)._data?.notifyName as string | undefined) || undefined;
+                const senderName = (msg as unknown as { _data?: { notifyName?: string } })._data?.notifyName || undefined;
                 processWhatsAppGroupMessage({ chatId: from, senderId: msg.author, senderName, body: body ?? "", msg }).catch(() => {});
             }
         } catch (error) {
@@ -538,7 +538,7 @@ const broadcastQR = (qr: string) => {
     session.sseClients.forEach((client) => {
         try {
             client.write(`data: ${data}\n\n`);
-        } catch (error) {
+        } catch {
             log.debug("Error broadcasting QR to client");
         }
     });
@@ -550,7 +550,7 @@ const broadcastReady = () => {
     session.sseClients.forEach((client) => {
         try {
             client.write(`data: ${data}\n\n`);
-        } catch (error) {
+        } catch {
             log.debug("Error broadcasting ready to client");
         }
     });
@@ -575,7 +575,7 @@ const broadcastStatus = (type: string, message: string) => {
     session.sseClients.forEach((client) => {
         try {
             client.write(`data: ${data}\n\n`);
-        } catch (error) {
+        } catch {
             log.debug(`Error broadcasting ${type} status to client`);
         }
     });
@@ -588,7 +588,7 @@ const stopSession = async (opts: { deleteLogin: boolean; restart: boolean }) => 
             try {
                 await session.client.destroy();
                 log.success("WhatsApp client destroyed");
-            } catch (destroyError) {
+            } catch {
                 log.warning("Error destroying client (continuing anyway)");
             }
             session.client = null;
@@ -713,18 +713,18 @@ export const recoverWhatsAppSession = (reason: string): Promise<void> => {
 /** Watch the page of a ready client: a crash, a close or a detached main frame starts a recovery. */
 const watchedPages = new WeakSet<object>();
 const watchPage = (client: Client) => {
-    const page = (client as any).pupPage;
+    const page = client.pupPage;
     if (!page || watchedPages.has(page)) return;
     watchedPages.add(page);
     const broke = (why: string) => {
         if (session.client === client && session.isReady) void recoverWhatsAppSession(why);
     };
-    page.on("framedetached", (frame: any) => {
+    page.on("framedetached", (frame) => {
         if (frame === page.mainFrame()) broke("main frame detached");
     });
     page.on("close", () => broke("page closed"));
     page.on("error", (e: Error) => broke(`page crashed: ${e?.message ?? e}`));
-    (client as any).pupBrowser?.on?.("disconnected", () => broke("browser closed"));
+    client.pupBrowser?.on?.("disconnected", () => broke("browser closed"));
 };
 
 /** Every 30 s, check that a ready client's page still answers; two broken answers in a row start a recovery. */
@@ -738,11 +738,11 @@ const startHealthCheck = () => {
             healthFails = 0;
             return;
         }
-        const page = (client as any).pupPage;
+        const page = client.pupPage;
         try {
             if (!page || page.isClosed()) throw new Error("page has been closed");
             await Promise.race([
-                page.evaluate(() => typeof (window as any).WWebJS !== "undefined"),
+                page.evaluate(() => typeof (window as unknown as { WWebJS?: unknown }).WWebJS !== "undefined"),
                 new Promise((_, reject) => setTimeout(() => reject(new Error("health check timed out")), 15000)),
             ]);
             healthFails = 0;
@@ -767,7 +767,7 @@ export const addSSEClient = (client: Response) => {
             log.debug("Sending existing QR to new client");
             const data = JSON.stringify({ type: "qr", qr: session.currentQR });
             client.write(`data: ${data}\n\n`);
-        } catch (error) {
+        } catch {
             log.debug("Error sending QR to new client");
         }
     }

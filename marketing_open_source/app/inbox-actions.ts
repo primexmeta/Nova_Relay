@@ -25,7 +25,7 @@ async function callWorker<T>(path: string, body: unknown): Promise<T> {
         throw new Error(`Worker is not reachable at ${workerUrl()}`)
     }
     const json = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(json?.error || `Worker returned ${res.status}`)
+    if (!res.ok) throw new Error(json?.message || json?.error || `Worker returned ${res.status}`)
     return json as T
 }
 
@@ -70,7 +70,7 @@ export async function sendInboxMedia(form: FormData) {
             throw new Error(`Worker is not reachable at ${workerUrl()}`)
         }
         const json = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(json?.error || `Worker returned ${res.status}`)
+        if (!res.ok) throw new Error(json?.message || json?.error || `Worker returned ${res.status}`)
         return json as { message: Message | null; wa_message_id: string | null }
     })
 }

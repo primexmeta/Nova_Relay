@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "../../../../lib/db";
 import { fetchBytes, UnsafeUrlError } from "../../../../lib/safe-fetch";
 import { okResult, errResult, type ServiceResult } from "../../../config/src/apiResult";
+import { log } from "../../../config/src/logger";
 
 // Template/campaign attachments, saved under DATA_DIR/files/whatsapp-media and served at /files/whatsapp-media/...
 
@@ -51,6 +52,9 @@ export const saveMediaFromUrl = async (url: string, filename?: string): Promise<
     } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         if (e instanceof UnsafeUrlError) return errResult(/too large/i.test(message) ? "payload_too_large" : "invalid_input", message);
-        return errResult("invalid_input", message);
+        if (/^The file /.test(message)) return errResult("invalid_input", message);
+        // network and library errors stay in the log; the caller gets a plain sentence
+        log.warning(`[Media] download ${url}: ${message}`);
+        return errResult("invalid_input", "Could not download a file from that URL.");
     }
 };

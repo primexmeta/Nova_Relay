@@ -10,17 +10,16 @@ export const AUTH_TEXT = [
 ]
 
 export const ERROR_TEXT = [
-  { status: 400, body: `{ "error": "invalid_input", "message": "name is required (1-200 characters)" }`, when: "Bad input on the newer routes. A body that is not JSON: { \"error\": \"invalid_json\", ... }." },
+  { status: 400, body: `{ "error": "invalid_input", "message": "name is required (1-200 characters)" }`, when: "Bad input. A body that is not JSON: { \"error\": \"invalid_json\", ... }." },
   { status: 401, body: `{ "error": "unauthorized", "message": "Send x-api-key or Authorization: Bearer <token>." }`, when: "No credentials. A wrong or expired key or token: { \"error\": \"invalid_token\", \"message\": \"The API key or token is invalid or expired.\" }." },
   { status: 403, body: `{ "error": "forbidden", "message": "The public API key only works on the documented public routes. Use the owner API key for this route." }`, when: "The public key or a /v1/auth token was used on a route that needs the API key." },
   { status: 404, body: `{ "error": "not_found", "message": "No route GET /v1/nope" }`, when: "Unknown route or id." },
+  { status: 409, body: `{ "error": "conflict", "message": "A contact with this phone number already exists." }`, when: "The change clashes with existing data, such as a duplicate phone number." },
   { status: 413, body: `{ "error": "payload_too_large", "message": "The request body is too large (5 MB at most)." }`, when: "Body over 5 MB." },
   { status: 429, body: `{ "error": "rate_limited", "message": "Too many requests. Try again in a minute." }`, when: "Over a rate limit. The Retry-After header says how many seconds to wait." },
   { status: 503, body: `{ "error": "not_ready", "message": "WhatsApp is not connected yet. Try again shortly." }`, when: "WhatsApp is starting or disconnected." },
+  { status: 500, body: `{ "error": "internal", "message": "Could not queue the message." }`, when: "Something failed on the server. The body never carries stack traces or database text; the server log has the details." },
 ]
-
-export const LEGACY_ERROR_TEXT =
-  "The original routes keep their older error bodies so existing integrations do not break: POST /v1/message, /v1/groups, /v1/groups/send, /v1/validate-number and the /v1/inbox actions answer bad input with { \"error\": \"<sentence>\" } and failures with { \"error\": \"<sentence>\", \"details\": \"...\" }. Key and rate-limit errors use the format above everywhere."
 
 export const RATE_LIMIT_TEXT = [
   "Every request: 600 a minute per key or token (per IP when there is none).",
@@ -94,7 +93,7 @@ export const buildOpenApiSpec = (serverUrl?: string) => {
       description: [
         "Authentication:", ...AUTH_TEXT.map((t) => `- ${t}`),
         "", "Rate limits:", ...RATE_LIMIT_TEXT.map((t) => `- ${t}`),
-        "", "Errors: { error: <code>, message: <plain words> }.", LEGACY_ERROR_TEXT,
+        "", "Errors: every error body is { error: <code>, message: <plain words> }.",
       ].join("\n"),
     },
     ...(serverUrl ? { servers: [{ url: serverUrl }] } : {}),
@@ -105,7 +104,7 @@ export const buildOpenApiSpec = (serverUrl?: string) => {
         bearer: { type: "http", scheme: "bearer", description: "Token from POST /v1/auth (public routes)" },
       },
       schemas: {
-        Error: { type: "object", required: ["error"], properties: { error: { type: "string" }, message: { type: "string" } } },
+        Error: { type: "object", required: ["error", "message"], properties: { error: { type: "string" }, message: { type: "string" } } },
       },
     },
     paths,

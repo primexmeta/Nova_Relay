@@ -7,8 +7,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, expect, test } from "vitest";
-import Database from "better-sqlite3";
 import { schemaStatements } from "../../lib/db/ddl";
+import { loadSqlite } from "../../lib/db/driver";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mkt-d15-"));
 process.env.DATA_DIR = dir;
@@ -17,7 +17,7 @@ delete process.env.DATABASE_URL;
 const NEW_INDEXES = ["whatsapp_audience_contacts_audience_phone_key", "whatsapp_audience_contacts_phone_idx", "whatsapp_audience_contacts_unsub_idx"];
 
 // the old schema: today's statements with the old column constraint put back and the new indexes left out
-const legacy = new Database(path.join(dir, "marketing.db"));
+const legacy = new (loadSqlite().DatabaseSync)(path.join(dir, "marketing.db"));
 for (const s of schemaStatements("sqlite")) {
     if (NEW_INDEXES.some((n) => s.includes(`"${n}"`))) continue;
     legacy.exec(s.includes('CREATE TABLE IF NOT EXISTS "whatsapp_audience_contacts"') ? s.replace('"phone_number" TEXT NOT NULL,', '"phone_number" TEXT NOT NULL UNIQUE,') : s);

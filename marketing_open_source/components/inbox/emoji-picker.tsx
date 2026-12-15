@@ -28,6 +28,7 @@ export function EmojiPicker({ onPick, onClose }: { onPick: (emoji: string) => vo
         if (!cache) import("@emoji-mart/data").then((m) => { cache = (m.default ?? m) as unknown as EmojiData; setData(cache) })
         try {
             const saved = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "null")
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after mount
             if (Array.isArray(saved) && saved.length) setRecent(saved)
         } catch { /* ignore */ }
     }, [])

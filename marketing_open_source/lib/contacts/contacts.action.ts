@@ -11,7 +11,7 @@ export interface WhatsAppContact {
   phone_number: string;
   name?: string | null;
   ai_auto_reply?: boolean;
-  custom_fields?: Record<string, any> | null;
+  custom_fields?: Record<string, unknown> | null;
   created_at?: string;
   updated_at?: string;
 }

@@ -31,6 +31,7 @@ export const CAMPAIGN_STATUSES = ["active", "inactive", "completed", "paused"] a
 export type CampaignStatusValue = (typeof CAMPAIGN_STATUSES)[number];
 
 type LogLike = { status: string; delivered_at: string | null; read_at: string | null };
+type SendingLogRow = LogLike & { id: string; contact_id: string; sent_at: string | null; error_message?: string | null; created_at: string };
 
 const statsOf = (logs: LogLike[]): CampaignStats => ({
     total: logs.length,
@@ -72,7 +73,11 @@ export const listCampaignsWithStats = async (opts: { limit?: number; status?: st
 export const getCampaignDetails = async (
     campaignId: string,
     opts: { logLimit?: number } = {}
-): Promise<ServiceResult<{ campaign: any; stats: CampaignStats; logs: any[] }>> => {
+): Promise<ServiceResult<{
+    campaign: CampaignRow & { whatsapp_audiences: { name: string } | null; whatsapp_templates: { name: string; message_body: string | null } | null };
+    stats: CampaignStats;
+    logs: (SendingLogRow & { whatsapp_contacts: { phone_number: string; name: string | null } | null })[];
+}>> => {
     const found = await getCampaign(campaignId);
     if (found.error !== undefined) return found;
     const row = found.data;
@@ -83,7 +88,7 @@ export const getCampaignDetails = async (
     ]);
     if (logError) return errResult("internal", logError.message);
     const campaign = { ...row, whatsapp_audiences: audience, whatsapp_templates: template };
-    const allLogs = (logRows ?? []) as (LogLike & { contact_id: string })[];
+    const allLogs = (logRows ?? []) as SendingLogRow[];
     const stats = statsOf(allLogs);
     const shown = opts.logLimit !== undefined ? allLogs.slice(0, opts.logLimit) : allLogs;
     const contactIds = [...new Set(shown.map((l) => l.contact_id))];

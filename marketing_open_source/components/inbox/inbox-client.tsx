@@ -55,7 +55,7 @@ export function InboxClient({ initialConversations, webReady }: { initialConvers
     // a group member's profile replaces the group's info until you go back
     const panel = showInfo ? (person ? <PersonInfo key={person} db={db} id={person} /> : <ContactInfo db={db} conversation={selected} />) : null
     return (
-        <div className={`grid h-[calc(100dvh-7.5rem)] min-h-[520px] overflow-hidden rounded-xl border border-border/60 bg-card md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] ${showInfo ? "xl:grid-cols-[340px_minmax(0,1fr)_360px]" : ""}`}>
+        <div className={`grid h-[calc(100dvh-7.5rem)] min-h-[520px] overflow-hidden rounded-xl border border-border/60 bg-card grid-cols-[minmax(0,1fr)] md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[340px_minmax(0,1fr)] ${showInfo ? "xl:grid-cols-[340px_minmax(0,1fr)_360px]" : ""}`}>
             <div className={`min-h-0 border-r border-border/60 ${selectedId ? "max-md:hidden" : ""}`}>
                 <ConversationList webReady={webReady} />
             </div>

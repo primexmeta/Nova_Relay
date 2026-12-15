@@ -8,8 +8,8 @@ import { getConversation, getMessage, insertMessage, markConversationRead, media
 import type { ConversationPatch, Quote } from "../../inbox";
 import type { MessageType } from "../../inbox";
 import { startConversation, updateConversation, importChats } from "../../data/src/inbox/conversationActions";
-import { statusForError } from "../../config/src/apiResult";
-import { hasScope } from "../../config/src/scopes";
+import { INTERNAL_MESSAGE, sendResult } from "../../config/src/apiResult";
+import { hasScope, sendError } from "../../config/src/scopes";
 
 // Worker side of the inbox (all under /v1/inbox). The dashboard reads wa_conversations /
 // wa_messages straight from the database; only things that touch WhatsApp land here.
@@ -18,17 +18,21 @@ const router = Router();
 
 const RECONNECTING = "WhatsApp is reconnecting. Try again in a few seconds.";
 
-const fail = (res: Response, error: unknown, status = 500) => {
+const WHATSAPP_REFUSED = "WhatsApp did not accept the request. Try again in a moment.";
+
+/** Logs the raw error and answers with a plain sentence: 502 when WhatsApp refused, 500 for our own failures. */
+const fail = (res: Response, error: unknown, status: 500 | 502 = 500) => {
+    const raw = error instanceof Error ? error.message : String(error);
     if (isBrokenPageError(error)) {
         // The WhatsApp page under the client broke; restart it with the saved login instead of showing a browser error.
-        log.warning(`[Inbox] ${error instanceof Error ? error.message : error}`);
+        log.warning(`[Inbox] ${raw}`);
         void recoverWhatsAppSession("inbox request failed");
-        res.status(503).json({ error: RECONNECTING });
+        sendError(res, 503, "not_ready", RECONNECTING);
         return;
     }
-    const message = error instanceof Error ? error.message : String(error);
-    log.error(`[Inbox] ${message}`);
-    res.status(status).json({ error: message });
+    log.error(`[Inbox] ${raw}`);
+    if (status === 502) sendError(res, 502, "upstream_error", WHATSAPP_REFUSED);
+    else sendError(res, 500, "internal", INTERNAL_MESSAGE);
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
@@ -50,17 +54,17 @@ const liveMessage = async (res: Response, messageId: unknown) => {
     const id = str(messageId);
     const row = id ? await getMessage(id) : null;
     if (!row || !row.wa_message_id) {
-        res.status(404).json({ error: "Message not found" });
+        sendError(res, 404, "not_found", "Message not found");
         return null;
     }
     const client = getIsClientReady() ? getWhatsAppClient() : null;
     if (!client) {
-        res.status(503).json({ error: "WhatsApp is not connected" });
+        sendError(res, 503, "not_ready", "WhatsApp is not connected");
         return null;
     }
     const msg = await client.getMessageById(row.wa_message_id).catch(() => null);
     if (!msg) {
-        res.status(410).json({ error: "WhatsApp no longer has this message" });
+        sendError(res, 410, "gone", "WhatsApp no longer has this message");
         return null;
     }
     return { row, msg, client };
@@ -74,21 +78,21 @@ const liveMessage = async (res: Response, messageId: unknown) => {
 router.post("/send", requireAuth("write"), async (req: Request, res: Response) => {
     const { conversation_id, text, client_ref, reply_to } = req.body ?? {};
     if (typeof conversation_id !== "string" || typeof text !== "string" || !text.trim()) {
-        res.status(400).json({ error: "conversation_id and text are required" });
+        sendError(res, 400, "invalid_input", "conversation_id and text are required");
         return;
     }
     const conv = await getConversation(conversation_id);
     if (!conv) {
-        res.status(404).json({ error: "Conversation not found" });
+        sendError(res, 404, "not_found", "Conversation not found");
         return;
     }
     if (conv.blocked) {
-        res.status(409).json({ error: "This contact is blocked. Unblock to send." });
+        sendError(res, 409, "conflict", "This contact is blocked. Unblock to send.");
         return;
     }
     const sender = await senderForChannel(conv.channel);
     if (!sender) {
-        res.status(503).json({ error: channelUnavailableMessage(conv.channel) });
+        sendError(res, 503, "not_ready", channelUnavailableMessage(conv.channel));
         return;
     }
     const body = text.trim().slice(0, 4096);
@@ -101,9 +105,8 @@ router.post("/send", requireAuth("write"), async (req: Request, res: Response) =
         );
         res.json({ message: row, wa_message_id: sent.id ?? null });
     } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
         await insertMessage({ channel: conv.channel, chatId: conv.chat_id, direction: "out", body, status: "failed", clientRef: str(client_ref) ?? null, quote });
-        fail(res, message, 502);
+        fail(res, error, 502);
     }
 });
 
@@ -124,31 +127,31 @@ router.post("/media", requireAuth("write"), upload.single("file"), async (req: R
     const wantsVoice = req.body?.voice === "1";
     const wantsSticker = req.body?.sticker === "1";
     if (!file || !conversationId) {
-        res.status(400).json({ error: "file and conversation_id are required" });
+        sendError(res, 400, "invalid_input", "file and conversation_id are required");
         return;
     }
     let mime = file.mimetype || "application/octet-stream";
     const kind = mediaKindOfMime(mime);
     if (file.size > (LIMITS[kind] ?? LIMITS.document!)) {
-        res.status(413).json({ error: `${kind} files can be at most ${Math.round((LIMITS[kind] ?? 0) / 1024 / 1024) || 0.5} MB on WhatsApp` });
+        sendError(res, 413, "payload_too_large", `${kind} files can be at most ${Math.round((LIMITS[kind] ?? 0) / 1024 / 1024) || 0.5} MB on WhatsApp`);
         return;
     }
     const conv = await getConversation(conversationId);
     if (!conv) {
-        res.status(404).json({ error: "Conversation not found" });
+        sendError(res, 404, "not_found", "Conversation not found");
         return;
     }
     if (conv.blocked) {
-        res.status(409).json({ error: "This contact is blocked. Unblock to send." });
+        sendError(res, 409, "conflict", "This contact is blocked. Unblock to send.");
         return;
     }
     const sender = await senderForChannel(conv.channel);
     if (!sender) {
-        res.status(503).json({ error: channelUnavailableMessage(conv.channel) });
+        sendError(res, 503, "not_ready", channelUnavailableMessage(conv.channel));
         return;
     }
     if (wantsSticker && kind !== "image") {
-        res.status(400).json({ error: "A sticker is made from a picture" });
+        sendError(res, 400, "invalid_input", "A sticker is made from a picture");
         return;
     }
     const type: MessageType = wantsSticker || kind === "sticker" ? "sticker" : kind;
@@ -171,9 +174,8 @@ router.post("/media", requireAuth("write"), upload.single("file"), async (req: R
         );
         res.json({ message: row, wa_message_id: sent.id ?? null });
     } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
         await insertMessage({ channel: conv.channel, chatId: conv.chat_id, direction: "out", type, body: (!voice && caption) || null, mediaUrl, mediaMime: mime, status: "failed", clientRef, ...fileInfo });
-        fail(res, message, 502);
+        fail(res, error, 502);
     }
 });
 
@@ -186,17 +188,17 @@ router.post("/block", requireAuth("admin"), async (req: Request, res: Response) 
     const id = str(req.body?.conversation_id);
     const blocked = req.body?.blocked;
     if (!id || typeof blocked !== "boolean") {
-        res.status(400).json({ error: "conversation_id and blocked (boolean) are required" });
+        sendError(res, 400, "invalid_input", "conversation_id and blocked (boolean) are required");
         return;
     }
     const conv = await getConversation(id);
     if (!conv) {
-        res.status(404).json({ error: "Conversation not found" });
+        sendError(res, 404, "not_found", "Conversation not found");
         return;
     }
     const sender = await senderForChannel(conv.channel);
     if (!sender) {
-        res.status(503).json({ error: channelUnavailableMessage(conv.channel) });
+        sendError(res, 503, "not_ready", channelUnavailableMessage(conv.channel));
         return;
     }
     try {
@@ -216,7 +218,7 @@ router.post("/update", requireAuth("write"), async (req: Request, res: Response)
         labels: Array.isArray(body.labels) ? body.labels.map((l: unknown) => String(l ?? "")) : undefined,
     });
     if (result.error !== undefined) {
-        res.status(statusForError(result.error)).json({ error: result.message });
+        sendResult(res, result);
         return;
     }
     res.json({ conversation: result.data });
@@ -235,7 +237,7 @@ router.post("/start", requireAuth("write"), async (req: Request, res: Response) 
     );
     if (result.error !== undefined) {
         if (result.error === "internal") fail(res, result.message);
-        else res.status(statusForError(result.error)).json({ error: result.message });
+        else sendResult(res, result);
         return;
     }
     res.json({ conversation: result.data });
@@ -248,12 +250,12 @@ router.post("/start", requireAuth("write"), async (req: Request, res: Response) 
 router.post("/read", requireAuth("write"), async (req: Request, res: Response) => {
     const id = req.body?.conversation_id;
     if (typeof id !== "string") {
-        res.status(400).json({ error: "conversation_id is required" });
+        sendError(res, 400, "invalid_input", "conversation_id is required");
         return;
     }
     const conv = await markConversationRead(id);
     if (!conv) {
-        res.status(404).json({ error: "Conversation not found" });
+        sendError(res, 404, "not_found", "Conversation not found");
         return;
     }
     try {
@@ -270,7 +272,7 @@ router.post("/read", requireAuth("write"), async (req: Request, res: Response) =
 router.post("/react", requireAuth("write"), async (req: Request, res: Response) => {
     const emoji = typeof req.body?.emoji === "string" ? req.body.emoji.slice(0, 16) : null;
     if (emoji === null) {
-        res.status(400).json({ error: "emoji is required" });
+        sendError(res, 400, "invalid_input", "emoji is required");
         return;
     }
     const live = await liveMessage(res, req.body?.message_id);
@@ -287,17 +289,17 @@ router.post("/react", requireAuth("write"), async (req: Request, res: Response) 
 router.post("/edit", requireAuth("write"), async (req: Request, res: Response) => {
     const text = str(req.body?.text)?.trim();
     if (!text) {
-        res.status(400).json({ error: "text is required" });
+        sendError(res, 400, "invalid_input", "text is required");
         return;
     }
     const live = await liveMessage(res, req.body?.message_id);
     if (!live) return;
     if (live.row.direction !== "out" || live.row.type !== "text") {
-        res.status(400).json({ error: "Only your own text messages can be edited" });
+        sendError(res, 400, "invalid_input", "Only your own text messages can be edited");
         return;
     }
     if (Date.now() - new Date(live.row.created_at).getTime() > 15 * 60_000) {
-        res.status(400).json({ error: "WhatsApp only allows editing for 15 minutes after sending" });
+        sendError(res, 400, "invalid_input", "WhatsApp only allows editing for 15 minutes after sending");
         return;
     }
     try {
@@ -315,7 +317,7 @@ router.post("/delete", requireAuth("admin"), async (req: Request, res: Response)
     if (!everyone) {
         const row = str(req.body?.message_id) ? await getMessage(req.body.message_id) : null;
         if (!row) {
-            res.status(404).json({ error: "Message not found" });
+            sendError(res, 404, "not_found", "Message not found");
             return;
         }
         // delete for me: hide it on the phone too when WhatsApp still has it
@@ -331,7 +333,7 @@ router.post("/delete", requireAuth("admin"), async (req: Request, res: Response)
     const live = await liveMessage(res, req.body?.message_id);
     if (!live) return;
     if (live.row.direction !== "out") {
-        res.status(400).json({ error: "Only your own messages can be deleted for everyone" });
+        sendError(res, 400, "invalid_input", "Only your own messages can be deleted for everyone");
         return;
     }
     try {
@@ -346,11 +348,11 @@ router.post("/delete", requireAuth("admin"), async (req: Request, res: Response)
 router.post("/forward", requireAuth("write"), async (req: Request, res: Response) => {
     const target = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     if (!target) {
-        res.status(404).json({ error: "Conversation not found" });
+        sendError(res, 404, "not_found", "Conversation not found");
         return;
     }
     if (target.blocked) {
-        res.status(409).json({ error: "That contact is blocked" });
+        sendError(res, 409, "conflict", "That contact is blocked");
         return;
     }
     const live = await liveMessage(res, req.body?.message_id);
@@ -371,24 +373,24 @@ router.post("/forward", requireAuth("write"), async (req: Request, res: Response
  */
 router.post("/compose", requireAuth("write"), async (req: Request, res: Response) => {
     const conv = await getConversation(str(req.body?.conversation_id) ?? "");
-    if (!conv) { res.status(404).json({ error: "Conversation not found" }); return; }
-    if (conv.blocked) { res.status(409).json({ error: "This contact is blocked. Unblock to send." }); return; }
+    if (!conv) { sendError(res, 404, "not_found", "Conversation not found"); return; }
+    if (conv.blocked) { sendError(res, 409, "conflict", "This contact is blocked. Unblock to send."); return; }
     const client = getIsClientReady() ? getWhatsAppClient() : null;
-    if (!client) { res.status(503).json({ error: "WhatsApp is not connected" }); return; }
+    if (!client) { sendError(res, 503, "not_ready", "WhatsApp is not connected"); return; }
     const kind = str(req.body?.kind);
     let content: unknown;
     let body: string;
     try {
         if (kind === "contact") {
             const other = await getConversation(str(req.body?.contact_conversation_id) ?? "");
-            if (!other || other.is_group) { res.status(400).json({ error: "Pick a contact to share" }); return; }
+            if (!other || other.is_group) { sendError(res, 400, "invalid_input", "Pick a contact to share"); return; }
             content = await client.getContactById(other.chat_id);
             body = `👤 ${other.custom_name || other.name || other.push_name || (other.phone ? `+${other.phone}` : "Contact")}${other.phone ? `\n+${other.phone}` : ""}`;
         } else if (kind === "poll") {
             const question = (str(req.body?.question) ?? "").trim().slice(0, 255);
             const options = (Array.isArray(req.body?.options) ? req.body.options : []).map((o: unknown) => String(o ?? "").trim().slice(0, 100)).filter(Boolean);
             if (!question || options.length < 2 || options.length > 12 || new Set(options).size !== options.length) {
-                res.status(400).json({ error: "A poll needs a question and 2 to 12 different options" }); return;
+                sendError(res, 400, "invalid_input", "A poll needs a question and 2 to 12 different options"); return;
             }
             content = new Poll(question, options, { allowMultipleAnswers: !!req.body?.multiple, messageSecret: undefined });
             body = `📊 ${question}\n${options.map((o: string) => `○ ${o}`).join("\n")}`;
@@ -396,8 +398,8 @@ router.post("/compose", requireAuth("write"), async (req: Request, res: Response
             const name = (str(req.body?.name) ?? "").trim().slice(0, 255);
             const start = new Date(str(req.body?.start) ?? "");
             const end = str(req.body?.end) ? new Date(str(req.body?.end)!) : undefined;
-            if (!name || Number.isNaN(start.getTime())) { res.status(400).json({ error: "An event needs a name and a start time" }); return; }
-            if (end && (Number.isNaN(end.getTime()) || end <= start)) { res.status(400).json({ error: "The end must be after the start" }); return; }
+            if (!name || Number.isNaN(start.getTime())) { sendError(res, 400, "invalid_input", "An event needs a name and a start time"); return; }
+            if (end && (Number.isNaN(end.getTime()) || end <= start)) { sendError(res, 400, "invalid_input", "The end must be after the start"); return; }
             content = new ScheduledEvent(name, start, {
                 description: str(req.body?.description)?.slice(0, 2048), location: str(req.body?.location)?.slice(0, 255), endTime: end,
                 // WhatsApp Web no longer has the module that makes event call links, so events go without one
@@ -406,7 +408,7 @@ router.post("/compose", requireAuth("write"), async (req: Request, res: Response
             const when = start.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
             body = `📅 ${name}\n${when}${str(req.body?.location) ? `\n📍 ${str(req.body?.location)}` : ""}${str(req.body?.description) ? `\n${str(req.body?.description)}` : ""}`;
         } else {
-            res.status(400).json({ error: "Unknown kind" }); return;
+            sendError(res, 400, "invalid_input", "Unknown kind"); return;
         }
     } catch (error) {
         fail(res, error, 502); return;
@@ -445,7 +447,7 @@ router.post("/senders", requireAuth("read"), async (req: Request, res: Response)
 router.post("/person", requireAuth("read"), async (req: Request, res: Response) => {
     const id = str(req.body?.id);
     if (!id || !/^\d{5,20}@(c\.us|lid)$/.test(id)) {
-        res.status(400).json({ error: "a valid id is required" });
+        sendError(res, 400, "invalid_input", "a valid id is required");
         return;
     }
     try {
@@ -470,7 +472,7 @@ router.post("/contact", requireAuth("write"), async (req: Request, res: Response
     const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     const client = getIsClientReady() ? getWhatsAppClient() : null;
     if (!conv) {
-        res.status(404).json({ error: "Conversation not found" });
+        sendError(res, 404, "not_found", "Conversation not found");
         return;
     }
     if (client) await refreshContact(client, conv, req.body?.force === true ? 0 : 2 * 60_000);
@@ -486,7 +488,7 @@ router.post("/chat", requireAuth("write"), async (req: Request, res: Response) =
     const action = str(req.body?.action);
     const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     if (!conv) {
-        res.status(404).json({ error: "Conversation not found" });
+        sendError(res, 404, "not_found", "Conversation not found");
         return;
     }
     // Favorites live in the dashboard
@@ -497,12 +499,12 @@ router.post("/chat", requireAuth("write"), async (req: Request, res: Response) =
     // clear, delete and leave cannot be undone: admin scope (D3)
     if ((action === "clear" || action === "delete" || action === "leave") && !hasScope(req.caller, "admin")) {
         res.setHeader("WWW-Authenticate", `Bearer error="insufficient_scope", scope="admin"`);
-        res.status(403).json({ error: "insufficient_scope", message: `"${action}" needs the "admin" scope.` });
+        sendError(res, 403, "insufficient_scope", `"${action}" needs the "admin" scope.`);
         return;
     }
     const client = getIsClientReady() ? getWhatsAppClient() : null;
     if (!client) {
-        res.status(503).json({ error: "WhatsApp is not connected" });
+        sendError(res, 503, "not_ready", "WhatsApp is not connected");
         return;
     }
     try {
@@ -523,7 +525,7 @@ router.post("/chat", requireAuth("write"), async (req: Request, res: Response) =
             }
             case "unmute": await chat.unmute(); patch = { muted_until: null }; break;
             case "leave": {
-                if (!chat.isGroup) { res.status(400).json({ error: "Only a group can be left" }); return; }
+                if (!chat.isGroup) { sendError(res, 400, "invalid_input", "Only a group can be left"); return; }
                 await (chat as unknown as { leave: () => Promise<void> }).leave();
                 patch = { status: "closed" };
                 break;
@@ -546,7 +548,7 @@ router.post("/chat", requireAuth("write"), async (req: Request, res: Response) =
                 return;
             }
             default:
-                res.status(400).json({ error: "Unknown action" });
+                sendError(res, 400, "invalid_input", "Unknown action");
                 return;
         }
         res.json({ conversation: await patchConversation(conv.id, patch) });
@@ -587,7 +589,7 @@ router.post("/profile", requireAuth("read"), async (req: Request, res: Response)
     const conv = str(req.body?.conversation_id) ? await getConversation(req.body.conversation_id) : null;
     const client = getIsClientReady() ? getWhatsAppClient() : null;
     if (!conv) {
-        res.status(404).json({ error: "Conversation not found" });
+        sendError(res, 404, "not_found", "Conversation not found");
         return;
     }
     if (!client) {
@@ -636,7 +638,7 @@ router.post("/profile", requireAuth("read"), async (req: Request, res: Response)
 router.post("/sync", requireAuth("write"), async (_req: Request, res: Response) => {
     const client = getIsClientReady() ? getWhatsAppClient() : null;
     if (!client) {
-        res.status(503).json({ error: "WhatsApp is not connected" });
+        sendError(res, 503, "not_ready", "WhatsApp is not connected");
         return;
     }
     const result = await importChats(client);

@@ -291,8 +291,8 @@ export const processWhatsAppAutomation = async (
                     .select("auto_replied_at")
                     .eq("id", inboxMessageId)
                     .single();
-                if ((data as any)?.auto_replied_at) {
-                    addDebugStep(env.debugModeOn, trace, "Dedup Guard", "SKIP — message already auto-replied", { auto_replied_at: (data as any).auto_replied_at });
+                if (data?.auto_replied_at) {
+                    addDebugStep(env.debugModeOn, trace, "Dedup Guard", "SKIP — message already auto-replied", { auto_replied_at: data.auto_replied_at });
                     log.info(`[AutoWA] Message ${inboxMessageId} already auto-replied — skipping`);
                     trace.outcome = "skipped";
                     writeDebugReport(env.debugModeOn, trace);

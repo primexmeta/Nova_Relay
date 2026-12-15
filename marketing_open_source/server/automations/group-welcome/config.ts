@@ -23,7 +23,7 @@ export function normalizeGroupWelcomeConfig(raw: unknown): GroupWelcomeConfig {
     const r = obj(raw);
     const d = DEFAULT_GROUP_WELCOME_CONFIG;
     return {
-        groups: Array.isArray(r.groups) ? r.groups.filter((g): g is { id: string; name: string } => !!g && typeof g === "object" && typeof (g as any).id === "string") : [],
+        groups: Array.isArray(r.groups) ? r.groups.filter((g): g is { id: string; name: string } => !!g && typeof g === "object" && typeof (g as { id?: unknown }).id === "string") : [],
         welcome_message: typeof r.welcome_message === "string" && r.welcome_message.trim() ? r.welcome_message : d.welcome_message,
         excluded_numbers: strList(r.excluded_numbers),
     };

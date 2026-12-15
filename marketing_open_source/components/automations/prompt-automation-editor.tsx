@@ -78,7 +78,6 @@ export function PromptAutomationEditor({ initialConfig, initialEnabled, initialC
                 automationKey="prompt_based"
                 title="Prompt based automation"
                 subtitle="AI replies to every WhatsApp message using your business prompt"
-                pro
                 status={status}
                 enabled={enabled}
                 dirty={dirty}

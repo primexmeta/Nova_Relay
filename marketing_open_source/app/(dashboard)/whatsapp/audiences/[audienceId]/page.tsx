@@ -131,7 +131,7 @@ export default async function WhatsAppAudienceDetailPage({
       </div>
 
       {/* Stats Cards */}
-      <div className="grid gap-3 grid-cols-3">
+      <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
         {audience.is_group ? (
           <>
             <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-blue-200 transition-colors">

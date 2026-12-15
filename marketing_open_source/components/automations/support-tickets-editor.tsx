@@ -71,8 +71,8 @@ export function SupportTicketsEditor({ initialConfig, initialEnabled, initialCha
                 <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>
-                        No business description is set yet, so this can only judge "is this a real issue" from the message alone — it'll be more accurate once you{" "}
-                        <Link href="/whatsapp/automation/prompt_based" className="font-medium underline underline-offset-2">describe your business in Prompt-based automation</Link>, even if you don't turn that automation on.
+                        No business description is set yet, so this can only judge &quot;is this a real issue&quot; from the message alone — it&apos;ll be more accurate once you{" "}
+                        <Link href="/whatsapp/automation/prompt_based" className="font-medium underline underline-offset-2">describe your business in Prompt-based automation</Link>, even if you don&apos;t turn that automation on.
                     </span>
                 </div>
             )}
@@ -149,7 +149,7 @@ function TicketsPanel() {
                     {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                 </button>
             </div>
-            {tickets?.length === 0 && <p className="text-xs text-muted-foreground">No tickets yet. They'll show up here as issues come in.</p>}
+            {tickets?.length === 0 && <p className="text-xs text-muted-foreground">No tickets yet. They&apos;ll show up here as issues come in.</p>}
             <div className="space-y-2 max-h-[560px] overflow-y-auto">
                 {tickets?.map(t => (
                     <div key={t.id} className="rounded-lg border border-border/60 p-3 space-y-1.5">

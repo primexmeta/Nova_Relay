@@ -68,6 +68,7 @@ export function WhatsAppGroupSelector({ audienceId }: WhatsAppGroupSelectorProps
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the groups when the audience changes
     loadData()
   }, [audienceId])
 

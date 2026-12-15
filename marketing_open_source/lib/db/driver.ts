@@ -4,6 +4,7 @@
 import type { Dialect } from "./ddl"
 
 export type Row = Record<string, unknown>
+type SqlValue = import("node:sqlite").SQLInputValue
 
 export interface Driver {
     dialect: Dialect
@@ -14,17 +15,43 @@ export interface Driver {
     close(): Promise<void>
 }
 
+/** Node's built-in SQLite (Node 22.13+), so installing the app compiles and downloads nothing for the database. */
+export const loadSqlite = (): typeof import("node:sqlite") => {
+    // node:sqlite still prints an ExperimentalWarning when it loads; hide only that one line
+    const emit = process.emitWarning
+    process.emitWarning = ((warning: string | Error, ...rest: unknown[]) => {
+        if (String(warning).includes("SQLite is an experimental feature")) return
+        return (emit as (...a: unknown[]) => void).call(process, warning, ...rest)
+    }) as typeof process.emitWarning
+    try {
+        // getBuiltinModule keeps bundlers from trying to resolve node:sqlite
+        return process.getBuiltinModule("node:sqlite")
+    } finally {
+        process.emitWarning = emit
+    }
+}
+
+/** node:sqlite gives null-prototype rows and Uint8Array blobs; hand back plain objects and Buffers like the Postgres side. */
+const plainRow = (r: Record<string, unknown>): Row => {
+    const out: Row = {}
+    for (const k in r) {
+        const v = r[k]
+        out[k] = v instanceof Uint8Array && !Buffer.isBuffer(v) ? Buffer.from(v.buffer, v.byteOffset, v.byteLength) : v
+    }
+    return out
+}
+
 export const openSqlite = async (file: string): Promise<Driver> => {
-    const { default: Database } = await import("better-sqlite3")
-    const db = new Database(file)
+    const { DatabaseSync } = loadSqlite()
+    const db = new DatabaseSync(file)
     // WAL lets the dashboard read while the WhatsApp worker writes; foreign keys are off by default in SQLite
-    db.pragma("journal_mode = WAL")
-    db.pragma("synchronous = NORMAL")
-    db.pragma("foreign_keys = ON")
-    db.pragma("busy_timeout = 5000")
+    db.exec("PRAGMA journal_mode = WAL")
+    db.exec("PRAGMA synchronous = NORMAL")
+    db.exec("PRAGMA foreign_keys = ON")
+    db.exec("PRAGMA busy_timeout = 5000")
     // case-insensitive LIKE is SQLite's default; ilike maps onto it, so make plain LIKE case-sensitive like Postgres
-    db.pragma("case_sensitive_like = ON")
-    const prepared = new Map<string, import("better-sqlite3").Statement>()
+    db.exec("PRAGMA case_sensitive_like = ON")
+    const prepared = new Map<string, import("node:sqlite").StatementSync>()
     const stmt = (sql: string) => {
         let s = prepared.get(sql)
         if (!s) {
@@ -37,11 +64,11 @@ export const openSqlite = async (file: string): Promise<Driver> => {
     return {
         dialect: "sqlite",
         all: async (sql, params = []) => {
-            const s = stmt(sql)
-            return s.reader ? (s.all(...(params as unknown[])) as Row[]) : (s.run(...(params as unknown[])), [])
+            // all() runs any statement; ones without RETURNING give []
+            return stmt(sql).all(...(params as SqlValue[])).map(plainRow)
         },
         run: async (sql, params = []) => {
-            if (params.length) stmt(sql).run(...(params as unknown[]))
+            if (params.length) stmt(sql).run(...(params as SqlValue[]))
             else db.exec(sql)
         },
         close: async () => { db.close() },

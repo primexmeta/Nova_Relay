@@ -71,8 +71,8 @@ export function BookingRequestsEditor({ initialConfig, initialEnabled, initialCh
                 <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     <span>
-                        No business description is set yet, so this can only judge "is this a booking request" from the message alone — it'll be more accurate once you{" "}
-                        <Link href="/whatsapp/automation/prompt_based" className="font-medium underline underline-offset-2">describe your business in Prompt-based automation</Link>, even if you don't turn that automation on.
+                        No business description is set yet, so this can only judge &quot;is this a booking request&quot; from the message alone — it&apos;ll be more accurate once you{" "}
+                        <Link href="/whatsapp/automation/prompt_based" className="font-medium underline underline-offset-2">describe your business in Prompt-based automation</Link>, even if you don&apos;t turn that automation on.
                     </span>
                 </div>
             )}
@@ -152,7 +152,7 @@ function BookingsPanel() {
                     {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                 </button>
             </div>
-            {bookings?.length === 0 && <p className="text-xs text-muted-foreground">No requests yet. They'll show up here as customers ask to book.</p>}
+            {bookings?.length === 0 && <p className="text-xs text-muted-foreground">No requests yet. They&apos;ll show up here as customers ask to book.</p>}
             <div className="space-y-2 max-h-[560px] overflow-y-auto">
                 {bookings?.map(b => (
                     <div key={b.id} className="rounded-lg border border-border/60 p-3 space-y-1.5">

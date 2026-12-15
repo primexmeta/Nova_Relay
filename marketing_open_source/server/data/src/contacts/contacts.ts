@@ -44,7 +44,9 @@ export const addSavedContact = async (input: {
 }): Promise<ServiceResult<SavedContactRow>> => {
     if (!input?.audience_id) return errResult("invalid_input", "audience_id is required");
     if (!String(input.phone_number ?? "").trim()) return errResult("invalid_input", "phone_number is required");
-    const { data, error } = await getDb().from("whatsapp_contacts").insert(input).select().single();
+    // leave out fields not given, so the column defaults apply (ai_auto_reply is NOT NULL)
+    const row = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
+    const { data, error } = await getDb().from("whatsapp_contacts").insert(row).select().single();
     if (error) {
         if (error.code === "23505") return errResult("conflict", "This number is already saved in that audience");
         if (error.code === "23503") return errResult("not_found", `No audience with id ${input.audience_id}`);
@@ -62,7 +64,8 @@ export const updateSavedContact = async (
     const values = Object.fromEntries(Object.entries(patch ?? {}).filter(([, v]) => v !== undefined));
     if (Object.keys(values).length === 0) return errResult("invalid_input", "Nothing to change");
     const { data, error } = await getDb().from("whatsapp_contacts").update(values).eq("id", id).select().maybeSingle();
-    if (error) return errResult(error.code === "23505" ? "conflict" : "internal", error.message);
+    if (error?.code === "23505") return errResult("conflict", "Another contact in this audience already has this phone number.");
+    if (error) return errResult("internal", error.message);
     if (!data) return errResult("not_found", `No contact with id ${id}`);
     return okResult(data as SavedContactRow);
 };

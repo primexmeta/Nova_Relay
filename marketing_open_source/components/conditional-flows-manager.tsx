@@ -66,7 +66,7 @@ export function ConditionalFlowsManager({ platform, flows: initialFlows }: Props
 
     return (
         <div className="bg-card rounded-xl border border-border/60 overflow-hidden">
-            <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between">
+            <div className="px-4 py-3 border-b border-border/60 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                     <GitBranch className="h-4 w-4 text-muted-foreground" />
                     <h2 className="text-sm font-semibold text-foreground">Conditional Flows</h2>

@@ -25,7 +25,7 @@ export const updateInboxMessageStatus = async (
         }
 
         return true;
-    } catch (error) {
+    } catch {
         log.error("Unexpected error in updateInboxMessageStatus");
         return false;
     }

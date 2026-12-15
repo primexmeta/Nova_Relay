@@ -18,7 +18,6 @@ export interface ApiDocsProps {
   authText: string[]
   rateLimitText: string[]
   errors: ErrorRow[]
-  legacyErrorText: string
 }
 
 const GUIDES: Guide[] = [
@@ -121,7 +120,6 @@ function statusTone(status: number) {
 function Endpoint({ r, ex, base }: { r: RouteDoc; ex?: RouteExample; base: string }) {
   const responses = ex?.responses?.length ? ex.responses : r.example ? [{ status: 200, when: "Success", body: r.example }] : []
   const [pick, setPick] = useState(0)
-  useEffect(() => setPick(0), [r])
   const current = responses[Math.min(pick, Math.max(responses.length - 1, 0))]
 
   const pathParams = [...r.path.matchAll(/:([A-Za-z_]+)/g)].map((m) => m[1])
@@ -247,7 +245,6 @@ function GuidePage({ id, props, onOpen }: { id: string; props: ApiDocsProps; onO
             </div>
           ))}
         </div>
-        <p className="text-xs text-muted-foreground">{props.legacyErrorText}</p>
       </article>
     )
   }
@@ -395,7 +392,7 @@ export function ApiDocs(props: ApiDocsProps) {
           </button>
         </div>
 
-        {route ? <Endpoint r={route} ex={examples[keyOf(route)]} base={base} /> : <GuidePage id={open} props={props} onOpen={go} />}
+        {route ? <Endpoint key={keyOf(route)} r={route} ex={examples[keyOf(route)]} base={base} /> : <GuidePage id={open} props={props} onOpen={go} />}
 
         <div className="mt-10 grid grid-cols-2 gap-3 border-t pt-4 text-sm">
           <div>

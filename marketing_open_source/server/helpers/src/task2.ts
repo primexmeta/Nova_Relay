@@ -70,7 +70,7 @@ export const task2 = async (): Promise<void> => {
     }
 
     // Function to send a single message
-    const sendMessage = async (message: any) => {
+    const sendMessage = async (message: (typeof messages)[number]) => {
         try {
             // Format phone number
             const phoneNumber = formatPhoneNumber(message.to_number);
@@ -142,7 +142,7 @@ export const task2 = async (): Promise<void> => {
                             `❌ Failed to send API message to: ${message.to_number}\nError: ${error instanceof Error ? error.message : String(error)}`,
                             { sendSeen: false }
                         );
-                    } catch (notifyError) {
+                    } catch {
                         log.error(`Failed to send notification to ${logGroupId}`);
                     }
                 }

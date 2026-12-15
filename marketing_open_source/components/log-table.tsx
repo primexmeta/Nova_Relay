@@ -12,16 +12,19 @@ import {
     TableRow,
 } from "@/components/ui/table";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- log rows come in several loose shapes, one table shows them all
+export type LogRow = Record<string, any>;
+
 export interface LogColumn {
     key: string;
     label: string;
     type?: "contact" | "campaign" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "platform" | "latency" | "cost" | "tokens" | "default" | "text";
     maxWidth?: string;
-    render?: (value: any, row: any) => React.ReactNode;
+    render?: (value: LogRow[string], row: LogRow) => React.ReactNode;
 }
 
 interface LogTableProps {
-    rows: any[];
+    rows: LogRow[];
     columns: LogColumn[];
     total: number;
     page: number;
@@ -87,7 +90,7 @@ export function LogTable({
         setExpandedRows(newExpandedRows);
     };
 
-    const renderCell = (column: LogColumn, value: any, row: any): React.ReactNode => {
+    const renderCell = (column: LogColumn, value: LogRow[string], row: LogRow): React.ReactNode => {
         // If a custom render function is provided, use it
         if (column.render) {
             return column.render(value, row);
@@ -180,7 +183,6 @@ export function LogTable({
                 <Table>
                     <TableHeader>
                         <TableRow className="bg-muted/40 hover:bg-muted/40">
-                            <TableHead className="w-10 px-4 py-2.5"></TableHead>
                             {columns.map((col) => (
                                 <TableHead
                                     key={col.key}
@@ -189,6 +191,8 @@ export function LogTable({
                                     {col.label}
                                 </TableHead>
                             ))}
+                            {/* the expand toggle sits last, so the row's name is the first (left-aligned) column */}
+                            <TableHead className="w-10 px-4 py-2.5"><span className="sr-only">Details</span></TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -210,18 +214,18 @@ export function LogTable({
                                             className="cursor-pointer group"
                                             onClick={() => toggleRow(i)}
                                         >
-                                            <TableCell className="px-4 py-2.5 text-center">
-                                                {isExpanded ? (
-                                                    <ChevronUp className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
-                                                ) : (
-                                                    <ChevronDown className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
-                                                )}
-                                            </TableCell>
                                             {columns.map((col) => (
                                                 <TableCell key={col.key} className="px-4 py-2.5">
                                                     {renderCell(col, row[col.key], row)}
                                                 </TableCell>
                                             ))}
+                                            <TableCell className="px-4 py-2.5 text-center">
+                                                {isExpanded ? (
+                                                    <ChevronUp className="mx-auto h-4 w-4 text-muted-foreground group-hover:text-foreground" />
+                                                ) : (
+                                                    <ChevronDown className="mx-auto h-4 w-4 text-muted-foreground group-hover:text-foreground" />
+                                                )}
+                                            </TableCell>
                                         </TableRow>
                                         {isExpanded && (
                                             <TableRow className="bg-muted/10 hover:bg-muted/10">

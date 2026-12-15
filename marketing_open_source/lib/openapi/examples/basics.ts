@@ -102,8 +102,8 @@ export const EXAMPLES: ExampleMap = {
         status: 500,
         when: "Checking the credentials failed on the server.",
         body: `{
-  "error": "authentication_failed",
-  "message": "An error occurred during authentication"
+  "error": "internal",
+  "message": "Could not check the credentials. Try again."
 }`,
       },
     ],
@@ -176,17 +176,17 @@ export const EXAMPLES: ExampleMap = {
       {
         status: 400,
         when: "phone_number is missing.",
-        body: `{\n  "error": "phone_number is required"\n}`,
+        body: `{\n  "error": "invalid_input",\n  "message": "phone_number is required"\n}`,
       },
       {
         status: 400,
         when: "Neither message nor media_url is given.",
-        body: `{\n  "error": "Either message or media_url is required"\n}`,
+        body: `{\n  "error": "invalid_input",\n  "message": "Either message or media_url is required"\n}`,
       },
       {
         status: 500,
         when: "The message could not be saved to the queue.",
-        body: `{\n  "error": "Failed to queue message"\n}`,
+        body: `{\n  "error": "internal",\n  "message": "Could not queue the message."\n}`,
       },
     ],
   },
@@ -196,7 +196,7 @@ export const EXAMPLES: ExampleMap = {
     responses: [
       {
         status: 200,
-        when: "Rows of the message queue, newest first.",
+        when: "Outgoing messages in the send queue, newest first. Received messages are not listed.",
         body: `{
   "success": true,
   "count": 1,
@@ -270,26 +270,28 @@ export const EXAMPLES: ExampleMap = {
       {
         status: 400,
         when: "group_id is missing.",
-        body: `{\n  "error": "group_id is required"\n}`,
+        body: `{\n  "error": "invalid_input",\n  "message": "group_id is required"\n}`,
+      },
+      {
+        status: 400,
+        when: "group_id is not a WhatsApp group id, for example a one-to-one chat id ending in @c.us.",
+        body: `{\n  "error": "invalid_input",\n  "message": "group_id must be a WhatsApp group id ending in @g.us"\n}`,
       },
       {
         status: 400,
         when: "Neither message nor media_url is given.",
-        body: `{\n  "error": "Either message or media_url is required"\n}`,
+        body: `{\n  "error": "invalid_input",\n  "message": "Either message or media_url is required"\n}`,
       },
       {
-        status: 400,
-        when: "The id belongs to a one-to-one chat, not a group.",
-        body: `{\n  "error": "The provided ID is not a group"\n}`,
+        status: 404,
+        when: "No group with that id, or this number is not in it.",
+        body: `{\n  "error": "not_found",\n  "message": "No WhatsApp group with id 120363041234567890@g.us"\n}`,
       },
       notReady,
       {
         status: 500,
-        when: "WhatsApp could not send it, or the group was not found. A notice also goes to the API log groups.",
-        body: `{
-  "error": "Failed to send message to group",
-  "details": "Evaluation failed: Error: wid error: invalid wid"
-}`,
+        when: "WhatsApp could not send it. A notice also goes to the API log groups.",
+        body: `{\n  "error": "internal",\n  "message": "Could not send the message to the group."\n}`,
       },
     ],
   },
@@ -321,9 +323,14 @@ export const EXAMPLES: ExampleMap = {
       {
         status: 400,
         when: "phone_number is missing.",
-        body: `{\n  "error": "phone_number is required"\n}`,
+        body: `{\n  "error": "invalid_input",\n  "message": "phone_number is required"\n}`,
       },
       notReady,
+      {
+        status: 500,
+        when: "WhatsApp could not check the number.",
+        body: `{\n  "error": "internal",\n  "message": "Could not check the number on WhatsApp."\n}`,
+      },
     ],
   },
 

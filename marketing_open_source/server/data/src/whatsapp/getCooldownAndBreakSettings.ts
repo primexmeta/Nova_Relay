@@ -24,7 +24,7 @@ export const getCooldownAndBreakSettings = async (): Promise<CooldownAndBreakSet
         }
 
         return (data && data.length > 0) ? (data[0] ?? null) : null;
-    } catch (error) {
+    } catch {
         log.error("Unexpected error in getCooldownAndBreakSettings");
         return null;
     }

@@ -138,12 +138,14 @@ export function WhatsAppQRConnector({ initialRecord = null }: { initialRecord?: 
     source.onerror = () => {
       setStreamUp(false);
       source.close();
+      // eslint-disable-next-line react-hooks/immutability -- connect retries itself later, after it has been declared
       retryRef.current = setTimeout(() => void connect(), 5000);
     };
   }, []);
 
   useEffect(() => {
     void connect();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the status stream on mount
     void refreshRecord();
     const tick = setInterval(() => setNow(Date.now()), 30_000);
     return () => {
@@ -154,6 +156,7 @@ export function WhatsAppQRConnector({ initialRecord = null }: { initialRecord?: 
   }, [connect, refreshRecord]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reloads the saved session after each status change
     void refreshRecord();
   }, [status, refreshRecord]);
 

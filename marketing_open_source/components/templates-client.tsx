@@ -158,7 +158,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
                         </div>
                         <h3 className="text-base font-semibold text-foreground mb-1">No results found</h3>
                         <p className="text-sm text-muted-foreground text-center mb-4">
-                            No templates match "{searchQuery}"
+                            No templates match &quot;{searchQuery}&quot;
                         </p>
                         <Button
                             variant="outline"

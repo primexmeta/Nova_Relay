@@ -19,7 +19,7 @@ export interface BaseContact {
   id: string;
   name?: string | null;
   created_at?: string;
-  custom_fields?: Record<string, any> | null;
+  custom_fields?: Record<string, unknown> | null;
 }
 
 export interface WhatsAppContact extends BaseContact {

@@ -18,7 +18,7 @@ export const getPhoneSecret = async (): Promise<string | null> => {
         }
 
         return data?.[0]?.phone_secret || null;
-    } catch (error) {
+    } catch {
         log.error("Unexpected error in getPhoneSecret");
         return null;
     }

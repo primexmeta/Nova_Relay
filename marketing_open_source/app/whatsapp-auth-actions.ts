@@ -83,7 +83,9 @@ export async function makeWhatsAppRequest(endpoint: string, options: RequestInit
     })
 
     if (!response.ok) {
-      throw new Error(`API request failed: ${response.statusText}`)
+      // the API answers { error, message }; show its plain message (e.g. "WhatsApp is not connected yet")
+      const body = await response.json().catch(() => null) as { message?: string } | null
+      throw new Error(body?.message || `API request failed: ${response.statusText}`)
     }
 
     return await response.json()

@@ -3,8 +3,11 @@ import type { Request, Response } from "express";
 import { MessageMedia } from "whatsapp-web.js";
 import { requireAuth, getIsClientReady, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { getWhatsappLogs } from "../../data";
+import { sendError } from "../../config/src/scopes";
+import { UnsafeUrlError } from "../../../lib/safe-fetch";
 
 const router = Router();
+const GROUP_ID = /^[\d-]{5,40}@g\.us$/;
 
 /**
  * GET /groups
@@ -14,10 +17,7 @@ router.get("/", requireAuth("read"), async (req: Request, res: Response) => {
     try {
         // 503 while WhatsApp is starting, not a 500 from a half-ready client (F15)
         const whatsappClient = getIsClientReady() ? getWhatsAppClient() : null;
-        if (!whatsappClient) {
-            res.status(503).json({ error: "not_ready", message: "WhatsApp is not connected yet. Try again shortly." });
-            return;
-        }
+        if (!whatsappClient) return sendError(res, 503, "not_ready", "WhatsApp is not connected yet. Try again shortly.");
 
         log.api("Fetching groups list");
 
@@ -39,7 +39,7 @@ router.get("/", requireAuth("read"), async (req: Request, res: Response) => {
                             id: chat.id._serialized,
                             name: chat.name
                         };
-                    } catch (error) {
+                    } catch {
                         // If we can't access the group, skip it
                         return null;
                     }
@@ -56,12 +56,9 @@ router.get("/", requireAuth("read"), async (req: Request, res: Response) => {
             count: accessibleGroups.length,
             groups: accessibleGroups
         });
-    } catch (error : any) {
+    } catch (error) {
         log.error(`Error fetching groups: ${error}`);
-        res.status(500).json({
-            error: "Failed to fetch groups",
-            details: error instanceof Error ? error.message : "Unknown error"
-        });
+        sendError(res, 500, "internal", "Could not read the groups from WhatsApp.");
     }
 });
 
@@ -71,40 +68,37 @@ router.get("/", requireAuth("read"), async (req: Request, res: Response) => {
  */
 router.post("/send", requireAuth("write"), async (req: Request, res: Response) => {
     try {
-        const { group_id, message, media_url } = req.body;
+        const { group_id, message, media_url } = req.body ?? {};
 
         // Validate request body
-        if (!group_id) {
-            res.status(400).json({ error: "group_id is required" });
-            return;
-        }
-
-        if (!message && !media_url) {
-            res.status(400).json({ error: "Either message or media_url is required" });
-            return;
-        }
+        if (!group_id || typeof group_id !== "string") return sendError(res, 400, "invalid_input", "group_id is required");
+        // a group id looks like 120363012345678901@g.us
+        if (!GROUP_ID.test(group_id)) return sendError(res, 400, "invalid_input", "group_id must be a WhatsApp group id ending in @g.us");
+        if (!message && !media_url) return sendError(res, 400, "invalid_input", "Either message or media_url is required");
 
         // Get WhatsApp client
         // 503 while WhatsApp is starting, not a 500 from a half-ready client (F15)
         const whatsappClient = getIsClientReady() ? getWhatsAppClient() : null;
-        if (!whatsappClient) {
-            res.status(503).json({ error: "not_ready", message: "WhatsApp is not connected yet. Try again shortly." });
-            return;
-        }
+        if (!whatsappClient) return sendError(res, 503, "not_ready", "WhatsApp is not connected yet. Try again shortly.");
 
         log.api(`Sending message to group ${group_id}`);
 
-        // Verify the chat exists and is a group
-        const chat = await whatsappClient.getChatById(group_id);
-        if (!chat.isGroup) {
-            res.status(400).json({ error: "The provided ID is not a group" });
-            return;
-        }
+        // Verify the chat exists and is a group (whatsapp-web.js throws or returns nothing for an unknown id)
+        const chat = await whatsappClient.getChatById(group_id).catch(() => null);
+        if (!chat || !chat.isGroup) return sendError(res, 404, "not_found", `No WhatsApp group with id ${group_id}`);
 
         // Send message with or without media
         let sentMessage;
         if (media_url) {
-            const media = await mediaFromUrl(media_url);
+            let media;
+            try {
+                media = await mediaFromUrl(media_url);
+            } catch (error) {
+                const text = error instanceof Error ? error.message : String(error);
+                log.warning(`Group media download ${media_url}: ${text}`);
+                const plain = error instanceof UnsafeUrlError || /^The file /.test(text) ? text : "Could not download a file from media_url.";
+                return sendError(res, 400, "invalid_input", plain);
+            }
             sentMessage = await sendMessageWithRetry(whatsappClient, group_id, media, {
                 caption: message || undefined,
                 sendSeen: false
@@ -124,7 +118,7 @@ router.post("/send", requireAuth("write"), async (req: Request, res: Response) =
             groupName: chat.name
         });
     } catch (error) {
-        const { group_id } = req.body;
+        const { group_id } = req.body ?? {};
         log.error(`Group message sending error: ${error}`);
 
         // Send failure notification to api_logs groups
@@ -141,7 +135,7 @@ router.post("/send", requireAuth("write"), async (req: Request, res: Response) =
                             `❌ Failed to send API message to group: ${group_id || 'unknown'}\nError: ${error instanceof Error ? error.message : String(error)}`,
                             { sendSeen: false }
                         );
-                    } catch (notifyError) {
+                    } catch {
                         log.error(`Failed to send notification to ${logGroupId}`);
                     }
                 }
@@ -149,10 +143,7 @@ router.post("/send", requireAuth("write"), async (req: Request, res: Response) =
         }
 
 
-        res.status(500).json({
-            error: "Failed to send message to group",
-            details: error instanceof Error ? error.message : "Unknown error"
-        });
+        sendError(res, 500, "internal", "Could not send the message to the group.");
     }
 });
 

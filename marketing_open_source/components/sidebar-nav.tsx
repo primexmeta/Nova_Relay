@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useCallback } from "react";
+import { useCallback } from "react";
 import {
   Users,
   FileText,
@@ -25,10 +25,18 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { logout } from "@/lib/auth.actions";
 
+/** The signed-in owner, as the dashboard chrome shows it. */
+export type ShellUser = {
+  full_name?: string | null;
+  email?: string | null;
+  company_logo?: string | null;
+  company_name?: string | null;
+} | null;
+
 type NavLink = { href: string; label: string; icon: LucideIcon };
 
 interface SidebarNavProps {
-  user: any;
+  user: ShellUser;
   compact?: boolean;
 }
 const whatsappLinks: NavLink[] = [
@@ -58,21 +66,11 @@ export function SidebarNav({
   const pathname = usePathname();
 
 
-  const [branding, setBranding] = useState<{
-    logo_url?: string;
-    company_name: string;
-  }>({
-    logo_url: "",
-    company_name: "Nova Relay",
-  });
-
-  // Initialize branding from passed `user` (prefer user's company logo/name)
-  useEffect(() => {
-    setBranding({
-      logo_url: user?.company_logo || "",
-      company_name: user?.company_name || "Nova Relay",
-    });
-  }, [user]);
+  // the owner's company logo and name, or the app's own
+  const branding = {
+    logo_url: user?.company_logo || "",
+    company_name: user?.company_name || "Nova Relay",
+  };
 
 
   const handleLogout = async () => {

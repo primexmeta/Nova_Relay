@@ -45,7 +45,7 @@ export function WhatsAppResendCampaignButton({
           router.refresh()
         }
       }
-    } catch (error) {
+    } catch {
       toast.error('Failed to resend campaign')
     } finally {
       setIsLoading(false)
@@ -79,7 +79,7 @@ export function WhatsAppResendCampaignButton({
             </div>
             <div className="rounded-lg bg-amber-50 border border-amber-200 p-4">
               <p className="text-sm text-amber-800">
-                <strong>Note:</strong> The new campaign will be scheduled immediately for all subscribed contacts in the original audience. Only contacts with "subscribed" status will receive messages.
+                <strong>Note:</strong> The new campaign will be scheduled immediately for all subscribed contacts in the original audience. Only contacts with &quot;subscribed&quot; status will receive messages.
               </p>
             </div>
           </div>

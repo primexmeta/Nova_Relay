@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- rows a caller has not typed default to any, as in supabase-js */
 // The database from the browser: the same query chain as on the server, posted to /api/db (owner session cookie), and
 // live row changes from /api/realtime. One EventSource per page carries every subscription.
 

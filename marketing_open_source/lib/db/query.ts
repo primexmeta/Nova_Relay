@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- rows a caller has not typed default to any, as in supabase-js */
 // A small query builder with the chainable shape the app's code was written against:
 //
 //   const { data, error, count } = await db().from("wa_messages").select("id, body").eq("conversation_id", id)

@@ -55,6 +55,7 @@ export function ContactInfo({ db, conversation, onBack }: { db: DbClient; conver
             setStarred((s.data ?? []) as Message[])
             setCounts({ media: m.count ?? 0, links: l.count ?? 0, docs: d.count ?? 0 })
         })
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the previous contact's groups before loading the new ones
         setGroups(null)
         setMembers(null)
         inboxContactProfile(id).then((r) => {

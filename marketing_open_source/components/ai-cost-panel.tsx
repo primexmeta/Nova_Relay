@@ -20,7 +20,7 @@ const FEATURE_LABEL: Record<string, string> = {
 }
 const label = (f: string) => FEATURE_LABEL[f] ?? f
 
-/** Cost of every Claude call, by period, by feature and by contact. Read from ai_interaction_log. */
+/** Cost of every AI call, by period, by feature and by contact. Read from ai_interaction_log. */
 export function AiCostPanel({ summary }: { summary: AiCostSummary }) {
     const { totals, byFeature, byContact, byDay } = summary
     const tiles: Array<[string, AiCostBucket]> = [["Today", totals.today], ["Last 7 days", totals.last7], ["Last 30 days", totals.last30], ["All time", totals.all]]
@@ -35,7 +35,7 @@ export function AiCostPanel({ summary }: { summary: AiCostSummary }) {
                 </div>
                 <div>
                     <p className="text-sm font-semibold text-foreground">AI cost</p>
-                    <p className="text-xs text-muted-foreground">What Claude has cost you, from the token counts of every call</p>
+                    <p className="text-xs text-muted-foreground">What AI has cost you, from the token counts of every call</p>
                 </div>
             </div>
 

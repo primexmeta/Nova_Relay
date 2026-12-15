@@ -1,5 +1,6 @@
 import { db } from "../../../config";
 import { log } from "../../../config";
+import type { Query } from "../../../../lib/db/builder";
 
 export interface WeeklyDigestStats {
     leads: number;
@@ -9,7 +10,7 @@ export interface WeeklyDigestStats {
     sentiment: { positive: number; neutral: number; negative: number };
 }
 
-const countWhere = async (table: string, column: string, since: string, extra?: (q: any) => any): Promise<number> => {
+const countWhere = async (table: string, column: string, since: string, extra?: (q: Query) => Query): Promise<number> => {
     let q = db.from(table).select("*", { count: "exact", head: true }).gte(column, since);
     if (extra) q = extra(q);
     const { count, error } = await q;

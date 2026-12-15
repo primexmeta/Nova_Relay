@@ -72,11 +72,12 @@ app.use((err: Error & { type?: string; status?: number }, _req: Request, res: Re
         return;
     }
     if (err.status && err.status >= 400 && err.status < 500) {
-        res.status(err.status).json({ error: "invalid_request", message: err.message });
+        log.warning(`Bad request: ${err.message}`);
+        res.status(err.status).json({ error: "invalid_input", message: "The request could not be read. Check the body and headers." });
         return;
     }
     log.error(`Internal Server Error: ${err.message}`);
-    res.status(500).json({ error: "internal", message: "Internal Server Error" });
+    res.status(500).json({ error: "internal", message: "Something went wrong on the server. Try again; the server log has the details." });
 });
 
 export default app;

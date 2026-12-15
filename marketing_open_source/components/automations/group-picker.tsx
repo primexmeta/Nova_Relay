@@ -54,7 +54,7 @@ export function GroupPicker({ value, onChange, emptyLabel = "No groups selected"
                     </button>
                 </div>
                 <div className="max-h-48 overflow-y-auto p-1">
-                    {error && <p className="text-xs text-rose-600 p-2">Couldn&apos;t load groups — {error}. Connect WhatsApp and reload.</p>}
+                    {error && <p className="text-xs text-rose-600 p-2">Couldn&apos;t load groups — {error.replace(/[.\s]+$/, "")}. Connect WhatsApp and reload.</p>}
                     {!error && groups && shown.length === 0 && <p className="text-xs text-muted-foreground p-2">No groups found.</p>}
                     {!error && !groups && <p className="text-xs text-muted-foreground p-2">Loading groups…</p>}
                     {shown.map(g => (

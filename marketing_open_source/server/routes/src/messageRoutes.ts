@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import { requireAuth, log } from "../../config";
+import { sendError } from "../../config/src/scopes";
 import { insertInboxMessage } from "../../data";
 
 const router = Router();
@@ -11,18 +12,11 @@ const router = Router();
  */
 router.post("/", requireAuth("write"), async (req: Request, res: Response) => {
     try {
-        const { phone_number, message, media_url } = req.body;
+        const { phone_number, message, media_url } = req.body ?? {};
 
         // Validate request body
-        if (!phone_number) {
-            res.status(400).json({ error: "phone_number is required" });
-            return;
-        }
-
-        if (!message && !media_url) {
-            res.status(400).json({ error: "Either message or media_url is required" });
-            return;
-        }
+        if (!phone_number) return sendError(res, 400, "invalid_input", "phone_number is required");
+        if (!message && !media_url) return sendError(res, 400, "invalid_input", "Either message or media_url is required");
 
         log.api(`Queueing message for ${phone_number}`);
 
@@ -34,10 +28,7 @@ router.post("/", requireAuth("write"), async (req: Request, res: Response) => {
             raw_data: req.body
         });
 
-        if (!inboxMessage) {
-            res.status(500).json({ error: "Failed to queue message" });
-            return;
-        }
+        if (!inboxMessage) return sendError(res, 500, "internal", "Could not queue the message.");
 
         log.success(`Message queued successfully for ${phone_number}`);
 
@@ -48,11 +39,8 @@ router.post("/", requireAuth("write"), async (req: Request, res: Response) => {
             timestamp: inboxMessage.created_at
         });
     } catch (error) {
-        log.error("Message queueing error");
-        res.status(500).json({
-            error: "Failed to queue message",
-            details: error instanceof Error ? error.message : "Unknown error"
-        });
+        log.error(`Message queueing error: ${error instanceof Error ? error.message : error}`);
+        sendError(res, 500, "internal", "Could not queue the message.");
     }
 });
 

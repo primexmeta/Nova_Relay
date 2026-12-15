@@ -332,7 +332,7 @@ function TestPanel({ config }: { config: AutomodConfig }) {
 function GroupStatusPanel({ config }: { config: AutomodConfig }) {
     const [status, setStatus] = useState<AutomodStatus | null>(null)
     const latest = useRef(config)
-    latest.current = config
+    useEffect(() => { latest.current = config })
     // only re-check when the selected groups change, not on every keystroke
     const groupsKey = config.groups.map(g => g.id).join(",")
 

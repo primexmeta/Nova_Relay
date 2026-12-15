@@ -39,7 +39,7 @@ export default async function SystemSettingsPage() {
                 <div className="px-6 py-5 border-b border-border">
                     <h2 className="text-lg font-semibold text-foreground">Branding & Theme</h2>
                     <p className="text-sm text-muted-foreground mt-0.5">
-                        Customize your application with your company's branding and colors
+                        Customize your application with your company&apos;s branding and colors
                     </p>
                 </div>
                 <div className="p-6">

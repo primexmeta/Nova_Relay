@@ -88,7 +88,7 @@ export function SystemSettingsForm({
           `${type === "logo" ? "Logo" : "Favicon"} uploaded successfully!`,
         );
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to upload file");
     } finally {
       setIsUploading(false);
@@ -115,7 +115,7 @@ export function SystemSettingsForm({
           `${type === "logo" ? "Logo" : "Favicon"} deleted successfully!`,
         );
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete file");
     } finally {
       setIsUploading(false);
@@ -169,7 +169,7 @@ export function SystemSettingsForm({
       setTimeout(() => {
         setIsCopied(false);
       }, 2000);
-    } catch (error) {
+    } catch {
       // Silent fail
     } finally {
       setIsCopying(false);
@@ -188,7 +188,7 @@ export function SystemSettingsForm({
         // Store secret in state for copying, but don't reveal it in UI
         setPhoneSecret(result.secret);
       }
-    } catch (error) {
+    } catch {
       // Silent fail
     } finally {
       setIsRegenerating(false);
@@ -212,7 +212,7 @@ export function SystemSettingsForm({
       } else {
         toast.success(result.success || "Phone number saved successfully!");
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to save phone number");
     }
   };
@@ -522,7 +522,7 @@ export function SystemSettingsForm({
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="primary_color">Primary Color</Label>
             <div className="flex gap-2">

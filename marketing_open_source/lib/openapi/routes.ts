@@ -81,11 +81,12 @@ export const ROUTES: RouteDoc[] = [
   {
     method: "POST", path: "/v1/message", tag: "Messaging", summary: "Queue a message to a number", scope: "write", publicKey: true, sends: true,
     body: [S("phone_number", "With country code, e.g. +971501234567"), s("message", "Text; needed unless media_url is given"), s("media_url", "Public URL of an image, PDF or document")],
-    notes: "Sent by the background worker within about a minute, within the API send limits and cooldowns set in Settings. A number that replied STOP or was unsubscribed is not sent to: the outbox row is marked failed (see GET /v1/outbox). Errors: 400 { \"error\": \"phone_number is required\" }.",
+    notes: "Sent by the background worker within about a minute, within the API send limits and cooldowns set in Settings. A number that replied STOP or was unsubscribed is not sent to: the outbox row is marked failed (see GET /v1/outbox). Errors: 400 { \"error\": \"invalid_input\", \"message\": \"phone_number is required\" }.",
     example: `{ "success": true, "messageId": "6f1c...", "status": "pending", "timestamp": "2026-12-15T10:00:00.000Z" }`,
   },
   {
-    method: "GET", path: "/v1/outbox", tag: "Messaging", summary: "Queued messages and their status", scope: "read",
+    method: "GET", path: "/v1/outbox", tag: "Messaging", summary: "Queued outgoing messages and their status", scope: "read",
+    notes: "Only messages queued for sending (POST /v1/message, wa_send_text, wa_send_media). Received messages are not listed here; read them from the inbox routes.",
     query: [s("status", "pending, sent or failed"), s("to_number"), i("limit", "1-200, default 50")],
     example: `{ "success": true, "count": 1, "messages": [{ "id": "6f1c...", "to_number": "+9715...", "status": "sent" }] }`,
   },
@@ -97,7 +98,7 @@ export const ROUTES: RouteDoc[] = [
   {
     method: "POST", path: "/v1/groups/send", tag: "Messaging", summary: "Send a message to a group now", scope: "write", publicKey: true, sends: true,
     body: [S("group_id", "e.g. 120363...@g.us"), s("message"), s("media_url")],
-    notes: "Goes out at once, not through the queue. When the send fails, a notice (\"Failed to send API message to group ...\" and the error) is also posted into every group set as an API log group in Settings > Log groups. 500 { \"error\": \"Failed to send message to group\", \"details\": \"...\" }.",
+    notes: "Goes out at once, not through the queue. When the send fails, a notice (\"Failed to send API message to group ...\" and the error) is also posted into every group set as an API log group in Settings > Log groups. A group id that is not a WhatsApp group id (ending in @g.us) is 400; a group you are not in or that does not exist is 404 { \"error\": \"not_found\", ... }; a failed send is 500 { \"error\": \"internal\", \"message\": \"Could not send the message to the group.\" }.",
     example: `{ "success": true, "messageId": "true_120363...@g.us_3EB0...", "timestamp": 1765792800, "groupName": "Team" }`,
   },
   {

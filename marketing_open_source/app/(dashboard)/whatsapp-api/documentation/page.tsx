@@ -1,6 +1,6 @@
 import { ROUTES, TAGS } from "@/lib/openapi/routes"
 import { EXAMPLES } from "@/lib/openapi/examples"
-import { AUTH_TEXT, ERROR_TEXT, LEGACY_ERROR_TEXT, RATE_LIMIT_TEXT } from "@/lib/openapi/spec"
+import { AUTH_TEXT, ERROR_TEXT, RATE_LIMIT_TEXT } from "@/lib/openapi/spec"
 import { ApiDocs } from "./api-docs"
 
 // Built from lib/openapi/routes.ts and lib/openapi/examples, the same data /v1/openapi.json is made from.
@@ -18,7 +18,6 @@ export default function WhatsAppApiDocsPage() {
       authText={AUTH_TEXT}
       rateLimitText={RATE_LIMIT_TEXT}
       errors={ERROR_TEXT}
-      legacyErrorText={LEGACY_ERROR_TEXT}
     />
   )
 }

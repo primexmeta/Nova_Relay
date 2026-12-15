@@ -11,7 +11,7 @@ export interface AiPromptConfig {
     fallback_mode: "reply" | "silent";
     tone: "friendly" | "professional" | "salesy" | "formal";
     response_length: "short" | "medium" | "detailed";
-    formatting_rules: Record<string, any>;
+    formatting_rules: Record<string, unknown>;
     created_at: string;
     updated_at: string;
 }

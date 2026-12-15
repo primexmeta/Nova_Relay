@@ -75,6 +75,7 @@ function ConnectionDialog({ state, onOpenChange, onSaved }: { state: DialogState
 
     useEffect(() => {
         if (!open) return
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the form each time the dialog opens
         setQuery("")
         if (editing) {
             setType(editing.type)
@@ -216,6 +217,7 @@ function ModelPicker({
     const [pending, start] = useTransition()
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the saved choice when the parent reloads it
         setConn(initialConn)
         setModel(choice?.model ?? "")
     }, [initialConn, choice?.model])

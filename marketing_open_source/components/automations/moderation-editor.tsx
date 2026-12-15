@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { Ban, Users, Gavel, Sparkles, BellRing, FlaskConical, Eye, EyeOff, Loader2, ShieldCheck, ShieldAlert, Search, X, Crown } from "lucide-react"
+import { Ban, Users, Gavel, Sparkles, BellRing, FlaskConical, Eye, EyeOff, Loader2, ShieldCheck, ShieldAlert, Search, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { getModerationStatus, saveModeration, testModeration, type RecentReply } from "@/app/wa-automation-actions"
@@ -51,7 +51,6 @@ export function ModerationEditor({ initialConfig, initialEnabled, status, recent
                 automationKey="hate_speech_prevention"
                 title="AI Hate Speech & Violence Prevention"
                 subtitle="Automatically removes group messages that contain blocked words or abuse"
-                pro
                 status={status}
                 enabled={enabled}
                 dirty={dirty}
@@ -83,10 +82,7 @@ export function ModerationEditor({ initialConfig, initialEnabled, status, recent
 
                     <Section icon={Sparkles} tint="bg-teal-500/10 text-teal-600" title="AI detection" subtitle="Also catch abuse that isn't in your word list — the AI understands context and Hinglish">
                         <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                                <Crown className="h-2.5 w-2.5" />PRO
-                            </span>
-                            <span className="text-[11px] text-muted-foreground">Checks every message that passes the word list — uses AI credits.</span>
+                            <span className="text-[11px] text-muted-foreground">Checks every message that passes the word list. Each check is an AI call on your provider.</span>
                         </div>
                         <ToggleRow label="Use AI detection" checked={config.ai.enabled} onChange={v => patch("ai", { enabled: v })} />
                         {config.ai.enabled && (
@@ -275,7 +271,7 @@ function TestPanel({ config }: { config: ModerationConfig }) {
 function GroupStatusPanel({ config }: { config: ModerationConfig }) {
     const [status, setStatus] = useState<ModerationStatus | null>(null)
     const latest = useRef(config)
-    latest.current = config
+    useEffect(() => { latest.current = config })
     // only re-check when the selected groups change, not on every keystroke
     const groupsKey = config.groups.map(g => g.id).join(",")
 

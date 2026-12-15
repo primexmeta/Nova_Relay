@@ -176,10 +176,10 @@ export const EXAMPLES: ExampleMap = {
       },
       {
         status: 409,
-        when: "The new number is already saved in the same audience. The message is the database's own text.",
+        when: "The new number is already saved in the same audience.",
         body: `{
   "error": "conflict",
-  "message": "UNIQUE constraint failed: whatsapp_contacts.audience_id, whatsapp_contacts.phone_number"
+  "message": "Another contact in this audience already has this phone number."
 }`,
       },
     ],
@@ -500,10 +500,10 @@ export const EXAMPLES: ExampleMap = {
       },
       {
         status: 409,
-        when: "The new number is already in this audience. The message is the database's own text.",
+        when: "The new number is already in this audience.",
         body: `{
   "error": "conflict",
-  "message": "UNIQUE constraint failed: whatsapp_audience_contacts.audience_id, whatsapp_audience_contacts.phone_number"
+  "message": "Another contact in this audience already has this phone number."
 }`,
       },
     ],

@@ -27,7 +27,7 @@ export type WhatsAppContact = {
     name: string | null
     company_name: string | null
     status: string | null
-    custom_fields: any
+    custom_fields: Record<string, unknown> | null
     audience_id: string | null
     subscription_status: string
     source: string | null

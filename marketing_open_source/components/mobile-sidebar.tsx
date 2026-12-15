@@ -2,12 +2,12 @@
 
 import { useState, useEffect } from "react"
 import { X, Menu } from "lucide-react"
-import { SidebarNav } from "./sidebar-nav"
+import { SidebarNav, type ShellUser } from "./sidebar-nav"
 
 interface MobileSidebarProps {
     isOpen: boolean
     onClose: () => void
-    user?: any
+    user?: ShellUser
 }
 
 export function MobileSidebar({ isOpen, onClose, user }: MobileSidebarProps) {
@@ -50,7 +50,7 @@ export function MobileSidebar({ isOpen, onClose, user }: MobileSidebarProps) {
                     <X className="h-5 w-5" />
                 </button>
 
-                <SidebarNav user={user} />
+                <SidebarNav user={user ?? null} />
             </aside>
         </>
     )

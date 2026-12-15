@@ -1,11 +1,11 @@
 "use client";
 
-import { SidebarNav } from "@/components/sidebar-nav";
+import { SidebarNav, type ShellUser } from "@/components/sidebar-nav";
 import { TopNavbar } from "@/components/top-navbar";
 
 type DashboardShellProps = {
   children: React.ReactNode;
-  user: any;
+  user: ShellUser;
 };
 
 export function DashboardShell({ children, user }: DashboardShellProps) {
