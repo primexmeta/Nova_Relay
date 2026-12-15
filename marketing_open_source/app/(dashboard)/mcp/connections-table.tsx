@@ -17,6 +17,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { AppIcon, appKeyOf } from "@/components/brand/app-icon"
 import { LocalTime } from "@/components/local-time"
 import { ConnectionEditor } from "@/components/mcp/connection-editor"
 import { summariseTools } from "@/lib/mcp/catalogue"
@@ -53,9 +54,14 @@ export function ConnectionsTable({ connections, perAppLimit }: { connections: Mc
       <ul className="grid gap-3 md:hidden">
         {connections.map((c) => (
           <li key={c.grant_id} className="rounded-lg border p-3 text-sm">
-            <div className="break-words font-medium text-foreground">{nameOf(c)}</div>
-            <div className="truncate text-xs text-muted-foreground" title={c.client_id}>
-              {c.client_host ?? c.client_id}
+            <div className="flex min-w-0 items-center gap-3">
+              <AppIcon app={appKeyOf(c.client_name)} className="size-9" />
+              <div className="min-w-0">
+                <div className="break-words font-medium text-foreground">{nameOf(c)}</div>
+                <div className="truncate text-xs text-muted-foreground" title={c.client_id}>
+                  {c.client_host ?? c.client_id}
+                </div>
+              </div>
             </div>
             <p className="mt-2 text-xs text-foreground">{summariseTools(c.tools)}</p>
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
@@ -99,9 +105,14 @@ export function ConnectionsTable({ connections, perAppLimit }: { connections: Mc
             {connections.map((c) => (
               <TableRow key={c.grant_id}>
                 <TableCell>
-                  <div className="font-medium text-foreground">{nameOf(c)}</div>
-                  <div className="max-w-[240px] truncate text-xs text-muted-foreground" title={c.client_id}>
-                    {c.client_host ?? c.client_id}
+                  <div className="flex items-center gap-3">
+                    <AppIcon app={appKeyOf(c.client_name)} className="size-9" />
+                    <div className="min-w-0">
+                      <div className="font-medium text-foreground">{nameOf(c)}</div>
+                      <div className="max-w-[240px] truncate text-xs text-muted-foreground" title={c.client_id}>
+                        {c.client_host ?? c.client_id}
+                      </div>
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell className="text-xs">{summariseTools(c.tools)}</TableCell>

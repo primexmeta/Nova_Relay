@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation"
-import { AlertTriangle, ShieldQuestion } from "lucide-react"
+import { AlertTriangle } from "lucide-react"
+import { AppIcon, appKeyOf } from "@/components/brand/app-icon"
 import { AuthShell } from "@/components/auth-shell"
 import { getSession } from "@/lib/auth/owner"
 import { oauthStatus } from "@/server/oauth/src/config"
@@ -63,9 +64,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
           // eslint-disable-next-line @next/next/no-img-element
           <img src={r.logo_uri!} alt="" width={40} height={40} referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-md object-contain" />
         ) : (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-            <ShieldQuestion className="h-5 w-5" />
-          </span>
+          <AppIcon app={appKeyOf(r.client_name)} className="size-10" />
         )}
         <div className="min-w-0 text-sm">
           <p className="break-words font-semibold text-foreground">

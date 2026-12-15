@@ -1,18 +1,19 @@
 "use client"
 
 import { useState } from "react"
-import { ExternalLink, Globe, HardDrive, MousePointerClick, Sparkles, Terminal, type LucideIcon } from "lucide-react"
+import { ExternalLink, HardDrive } from "lucide-react"
+import { AppIcon } from "@/components/brand/app-icon"
 import { Button } from "@/components/ui/button"
 import { CopyBox } from "./copy-box"
 
 type AppKey = "claude-code" | "claude" | "cursor" | "other" | "local"
 
-const APPS: { key: AppKey; label: string; sub: string; icon: LucideIcon }[] = [
-  { key: "claude-code", label: "Claude Code", sub: "Terminal", icon: Terminal },
-  { key: "claude", label: "Claude", sub: "claude.ai and Desktop", icon: Sparkles },
-  { key: "cursor", label: "Cursor", sub: "One click", icon: MousePointerClick },
-  { key: "other", label: "Other", sub: "Any MCP app", icon: Globe },
-  { key: "local", label: "Local", sub: "This computer, no sign-in", icon: HardDrive },
+const APPS: { key: AppKey; label: string; sub: string }[] = [
+  { key: "claude-code", label: "Claude Code", sub: "Terminal" },
+  { key: "claude", label: "Claude", sub: "claude.ai and Desktop" },
+  { key: "cursor", label: "Cursor", sub: "One click" },
+  { key: "other", label: "Other", sub: "Any MCP app" },
+  { key: "local", label: "Local", sub: "This computer, no sign-in" },
 ]
 
 const SERVER_NAME = "marketing-ai"
@@ -52,7 +53,6 @@ export function ConnectPanel({ url }: { url: string }) {
     <div className="grid min-w-0 gap-4">
       <div role="tablist" aria-label="App" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {APPS.map((a) => {
-          const Icon = a.icon
           const on = app === a.key
           return (
             <button
@@ -67,9 +67,13 @@ export function ConnectPanel({ url }: { url: string }) {
                 on ? "border-primary/60 bg-primary/5" : "bg-card hover:bg-muted/50"
               }`}
             >
-              <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-                <Icon className="h-4 w-4" />
-              </span>
+              {a.key === "local" ? (
+                <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-background text-muted-foreground">
+                  <HardDrive className="size-[55%]" />
+                </span>
+              ) : (
+                <AppIcon app={a.key} className="size-10" />
+              )}
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium text-foreground">{a.label}</span>
                 <span className="block truncate text-xs text-muted-foreground">{a.sub}</span>
