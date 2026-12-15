@@ -23,8 +23,10 @@ export interface RequestCaller {
     scopes: Scope[];
     /** OAuth client id, when the caller is an OAuth client */
     clientId?: string;
-    /** userId or phoneNumber from an HS256 token */
+    /** userId or phoneNumber from an HS256 token; MCP OAuth: the grant id */
     subject?: string;
+    /** MCP OAuth: the tools ticked on the grant */
+    tools?: string[];
 }
 
 declare global {

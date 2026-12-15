@@ -3,7 +3,7 @@ import type { Request, Response, NextFunction } from "express";
 import cors, { type CorsOptions } from "cors";
 import routes from "./routes";
 import { log, getWhatsAppClient, getIsClientReady } from "./config";
-import { mountMcpServers } from "./mcp";
+import { mountMcpServer } from "./mcp";
 import dbRoutes from "./routes/src/dbRoutes";
 import { apiLimit } from "./config/src/rateLimit";
 import { createOAuthRouter } from "./oauth";
@@ -52,13 +52,12 @@ app.use("/v1", (req: Request, res: Response) => {
     res.status(404).json({ error: "not_found", message: `No route ${req.method} ${req.originalUrl.split("?")[0]}` });
 });
 
-// Mount the MCP (Model Context Protocol) suite — one server per registry entry
-// at /mcp/<name> (e.g. /mcp/whatsapp), plus discovery at /mcp. Tools resolve the
-// live WhatsApp client only when it is ready, so MCP calls fail cleanly otherwise.
-// MCP OAuth: metadata, register, authorize, token, revoke (server/oauth). Before the MCP servers.
+// MCP OAuth: metadata, register, authorize, token, revoke (server/oauth). Before the MCP endpoint.
 app.use(createOAuthRouter());
 
-mountMcpServers(app, {
+// The one MCP endpoint, /mcp (anything under /mcp/... is a JSON 404). Tools resolve the live WhatsApp client
+// only when it is ready, so MCP calls fail cleanly otherwise.
+mountMcpServer(app, {
     getClient: () => (getIsClientReady() ? getWhatsAppClient() : null),
 });
 

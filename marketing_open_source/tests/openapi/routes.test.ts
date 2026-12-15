@@ -1,6 +1,6 @@
 /**
  * lib/openapi/routes.ts is the one list of REST routes (F18). This fails when it and the mounted Express routes
- * disagree on method, path or scope, and checks /v1/openapi.json, /v1/me, /v1/outbox and /mcp/all (D2).
+ * disagree on method, path or scope, and checks /v1/openapi.json, /v1/me, /v1/outbox and a few MCP tools on /mcp.
  * Throwaway DATA_DIR (tests/setup-data-dir.ts); nothing is sent.
  */
 import { test, expect, describe, beforeAll, afterAll } from "vitest";
@@ -100,33 +100,12 @@ describe("new platform routes", () => {
     });
 });
 
-describe("/mcp/all (D2)", () => {
-    const listNames = async (name: string): Promise<string[]> => {
-        const c = new McpClient({ name: `oa-${name}`, version: "1.0.0" });
-        await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/${name}`), { requestInit: { headers: bearer(await mintMcpToken(name)) } }));
-        const names = (await c.listTools()).tools.map((t) => t.name);
-        await c.close();
-        return names;
-    };
-
-    test("serves exactly the tools of the four servers, and discovery lists it", async () => {
-        const parts = await Promise.all(["whatsapp", "analytics", "crm", "automation"].map(listNames));
-        const all = await listNames("all");
-        const union = parts.flat();
-        expect(new Set(union).size).toBe(union.length);
-        expect([...all].sort()).toEqual([...union].sort());
-
-        const discovery: any = await (await fetch(`${base}/mcp`)).json();
-        expect(discovery.servers.map((s: any) => s.name)).toEqual(["whatsapp", "analytics", "crm", "automation", "all"]);
-    });
-});
-
 describe("tools added by the integrator (T11, T20, T47, T65)", () => {
     test("favorite works without WhatsApp; the live ones fail cleanly when it is down", async () => {
         const { getDb } = await import("../../lib/db");
         await getDb().from("wa_conversations").insert({ chat_id: "15550004444@c.us", phone: "15550004444", name: "Fav Test" });
         const c = new McpClient({ name: "oa-extra", version: "1.0.0" });
-        await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/whatsapp`), { requestInit: { headers: bearer(await mintMcpToken("whatsapp")) } }));
+        await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: bearer(await mintMcpToken()) } }));
         const call = async (name: string, args: Record<string, unknown>) => (await c.callTool({ name, arguments: args })) as any;
 
         const fav = await call("wa_set_chat_favorite", { conversation_id: "15550004444@c.us", favorite: true });
@@ -138,18 +117,5 @@ describe("tools added by the integrator (T11, T20, T47, T65)", () => {
         expect((await call("wa_list_groups", {})).isError).toBe(true);
         expect((await call("wa_refresh_contact", { conversation_id: "15550004444@c.us" })).isError).toBe(true);
         await c.close();
-    });
-});
-
-describe("MCP page catalogue (lib/mcp-catalog.ts)", () => {
-    test("lists exactly the tools each server shows in tools/list", async () => {
-        const { MCP_SERVERS: catalog } = await import("../../lib/mcp-catalog");
-        for (const server of catalog) {
-            const c = new McpClient({ name: `cat-${server.name}`, version: "1.0.0" });
-            await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/${server.name}`), { requestInit: { headers: bearer(await mintMcpToken(server.name)) } }));
-            const live = (await c.listTools()).tools.map((t) => t.name).sort();
-            await c.close();
-            expect({ server: server.name, tools: server.tools.map((t) => t.name).sort() }).toEqual({ server: server.name, tools: live });
-        }
     });
 });

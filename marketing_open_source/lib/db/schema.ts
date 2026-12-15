@@ -740,7 +740,7 @@ export const TABLES: Table[] = [
     },
     {
         name: "mcp_tool_log",
-        comment: "Audit trail of every MCP tool call (whatsapp, crm, analytics, automation servers): tool, outcome, timing, who called (caller kind, OAuth client) and argument names and sizes, never the text.",
+        comment: "Audit trail of every MCP tool call (the /mcp endpoint and the local stdio server): tool, outcome, timing, who called (caller kind, OAuth client) and argument names and sizes, never the text.",
         columns: {
             id,
             server: { type: "text", notNull: true },
@@ -763,10 +763,50 @@ export const TABLES: Table[] = [
         ],
     },
 
+    {
+        name: "mcp_settings",
+        comment: "Always one row: the owner's daily limits for AI apps on MCP: changes a day for all apps together, changes a day for any one app, and deletes a day. Reads are never limited; the day is a UTC day.",
+        rls: "server_only",
+        columns: {
+            id,
+            daily_changes_limit: { type: "int", notNull: true, default: 500, between: [0, 100000] },
+            daily_changes_per_app_limit: { type: "int", notNull: true, default: 200, between: [0, 100000] },
+            daily_deletes_limit: { type: "int", notNull: true, default: 20, between: [0, 100000] },
+            created_at: now,
+            updated_at: now,
+        },
+        seed: [{}],
+    },
+    {
+        name: "mcp_usage",
+        comment: "How many MCP changes and deletes were let through on one UTC day, for all apps together (connection_key '*') and for each connected app (its grant id). Checked and counted before a change runs; rows older than a week are removed.",
+        rls: "server_only",
+        columns: {
+            day: { type: "text", notNull: true }, //            "YYYY-MM-DD", UTC
+            connection_key: { type: "text", notNull: true }, // "*" or an oauth_grants.id (no FK: the day's count outlives a revoke)
+            changes: { type: "int", notNull: true, default: 0 },
+            deletes: { type: "int", notNull: true, default: 0 },
+            updated_at: nowNN,
+        },
+        primaryKey: ["day", "connection_key"],
+        indexes: [{ name: "mcp_usage_day_idx", columns: ["day"] }],
+    },
+    {
+        name: "mcp_repeat_guard",
+        comment: "Fingerprints (tool name plus its arguments, SHA-256) of create-level MCP calls from the last two minutes, so the same create sent twice is done once. Rows older than a day are removed.",
+        rls: "server_only",
+        columns: {
+            fingerprint: { type: "text", pk: true },
+            tool: { type: "text", notNull: true },
+            at: nowNN,
+        },
+        indexes: [{ name: "mcp_repeat_guard_at_idx", columns: ["at"] }],
+    },
+
     // ── MCP OAuth (server/oauth) ───────────────────────────────────────────────────────────────────────────────────
     {
         name: "oauth_clients",
-        comment: "Apps that may ask to connect to the MCP servers over OAuth: registered through /oauth/register (dcr) or known by the URL of their metadata document (cimd). Secrets are stored as SHA-256 hashes.",
+        comment: "Apps that may ask to connect to MCP (/mcp) over OAuth: registered through /oauth/register (dcr) or known by the URL of their metadata document (cimd). Secrets are stored as SHA-256 hashes.",
         rls: "server_only",
         columns: {
             id,
@@ -790,7 +830,7 @@ export const TABLES: Table[] = [
     },
     {
         name: "oauth_authorization_requests",
-        comment: "OAuth sign-in requests waiting on the owner's consent screen (/connect/consent): which app, where to send the answer, PKCE challenge, scopes and MCP server asked for. Valid 10 minutes, used once.",
+        comment: "OAuth sign-in requests waiting on the owner's consent screen (/connect/consent): which app, where to send the answer, PKCE challenge and the MCP URL (resource). Valid 10 minutes, used once.",
         rls: "server_only",
         columns: {
             id: { type: "text", pk: true },
@@ -812,13 +852,15 @@ export const TABLES: Table[] = [
     },
     {
         name: "oauth_grants",
-        comment: "The owner's consent for one app on one MCP server with the given scopes. Revoking it (Connected apps on the MCP page) kills every token issued under it.",
+        comment: "The owner's consent for one app on the MCP endpoint (/mcp): the tools it may use (tools). One active row per app; connecting again updates it. Revoking it (MCP page) kills every token issued under it.",
         rls: "server_only",
         columns: {
             id,
             client_id: { type: "text", notNull: true, references: { table: "oauth_clients", column: "client_id", onDelete: "cascade" } },
             resource: { type: "text", notNull: true },
             scopes: { type: "text[]", notNull: true, default: [] },
+            /** catalogue tool names the owner ticked for this app (lib/mcp/catalogue.ts) */
+            tools: { type: "text[]", notNull: true, default: [] },
             last_used_at: { type: "ts" },
             revoked_at: { type: "ts" },
             created_at: nowNN,
@@ -854,7 +896,7 @@ export const TABLES: Table[] = [
     },
     {
         name: "oauth_tokens",
-        comment: "OAuth access tokens (1 hour) and refresh tokens (30 days, rotated on each use) for the MCP servers, stored as SHA-256 hashes. Each is bound to one MCP server URL (resource) and a grant.",
+        comment: "OAuth access tokens (1 hour) and refresh tokens (30 days, rotated on each use) for MCP, stored as SHA-256 hashes. Each is bound to the MCP URL (resource) and a grant.",
         rls: "server_only",
         columns: {
             id,

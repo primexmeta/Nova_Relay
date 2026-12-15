@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as svc from "../whatsappService";
-import { defineTool, fail, type McpContext } from "../helpers";
+import { defineTool, type McpContext } from "../helpers";
 import { getMessageByWaId, removeMessage, setMessageDeleted, setMessageEdited, setMessageReaction, setMessageStarred } from "../../../inbox";
 import { errResult } from "../../../config/src/apiResult";
 import { chatIdOfMessage, checkImmediateSend, isMessage, liveMessage, recordSent, waIdOf } from "./whatsappShared";
@@ -21,7 +21,6 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         name: "wa_get_message",
         title: "Get message",
         description: "Fetch one message by its WhatsApp id.",
-        scope: "read",
         inputSchema: { messageId: z.string() },
         handler: ({ messageId }) => svc.getMessage(ctx.resolveClient(), messageId),
     });
@@ -30,7 +29,6 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         name: "wa_search_messages",
         title: "Search messages",
         description: "Search message text in all chats, or in one chat. Paged.",
-        scope: "read",
         inputSchema: {
             query: z.string(),
             chatId: z.string().optional(),
@@ -44,7 +42,6 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         name: "wa_get_message_info",
         title: "Get message delivery info",
         description: "Delivered and read times for a message you sent.",
-        scope: "read",
         inputSchema: { messageId: z.string() },
         handler: ({ messageId }) => svc.getMessageInfo(ctx.resolveClient(), messageId),
     });
@@ -53,7 +50,6 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         name: "wa_get_message_reactions",
         title: "Get message reactions",
         description: "List the reactions on a message.",
-        scope: "read",
         inputSchema: { messageId: z.string() },
         handler: ({ messageId }) => svc.getMessageReactions(ctx.resolveClient(), messageId),
     });
@@ -62,7 +58,6 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         name: "wa_react_to_message",
         title: "React to message",
         description: "React to a message with an emoji. An empty string removes your reaction. Shown in the dashboard inbox too.",
-        scope: "write",
         sends: true,
         inputSchema: { messageId: z.string(), reaction: z.string().max(16) },
         handler: async ({ messageId, reaction }) => {
@@ -76,7 +71,6 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         name: "wa_reply_to_message",
         title: "Reply to message",
         description: "Send a text reply that quotes a message. Goes out at once; skips opted-out people; shared limit of 20 immediate sends a minute.",
-        scope: "write",
         sends: true,
         inputSchema: { messageId: z.string(), content: z.string().min(1).max(4096) },
         handler: async ({ messageId, content }) => {
@@ -98,7 +92,6 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         name: "wa_forward_message",
         title: "Forward message",
         description: "Forward a message to another chat (one you have messaged before). Goes out at once; skips opted-out people; shared immediate-send limit.",
-        scope: "write",
         sends: true,
         inputSchema: { messageId: z.string(), toChatId: z.string() },
         handler: async ({ messageId, toChatId }) => {
@@ -117,7 +110,6 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         name: "wa_edit_message",
         title: "Edit message",
         description: "Change the text of a message you sent, within 15 minutes of sending. Shown in the dashboard inbox too.",
-        scope: "write",
         sends: true,
         inputSchema: { messageId: z.string(), content: z.string().min(1).max(4096) },
         handler: async ({ messageId, content }) => {
@@ -134,22 +126,16 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         },
     });
 
-    // Not marked destructive: confirm is only needed when deleting for everyone.
     defineTool(server, {
         name: "wa_delete_message",
         title: "Delete message",
         description:
-            "Delete a message, here and in the dashboard inbox. everyone=true deletes it for every participant too, cannot be undone, and needs confirm: true.",
-        scope: "admin",
+            "Delete a message, here and in the dashboard inbox. everyone=true deletes it for every participant too.",
         inputSchema: {
             messageId: z.string(),
             everyone: z.boolean().optional(),
-            confirm: z.boolean().optional().describe("Must be true when everyone is true. This cannot be undone."),
         },
-        handler: async ({ messageId, everyone, confirm }) => {
-            if (everyone && confirm !== true) {
-                return fail("Deleting for everyone cannot be undone. Call wa_delete_message again with confirm: true to go ahead.");
-            }
+        handler: async ({ messageId, everyone }) => {
             const result = await svc.deleteMessage(ctx.resolveClient(), messageId, everyone);
             if (everyone) await setMessageDeleted(messageId).catch(() => null);
             else {
@@ -164,7 +150,6 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         name: "wa_star_message",
         title: "Star message",
         description: "Star a message.",
-        scope: "write",
         inputSchema: { messageId: z.string() },
         handler: async ({ messageId }) => {
             const result = await svc.starMessage(ctx.resolveClient(), messageId);
@@ -177,7 +162,6 @@ export const registerMessageTools = (server: McpServer, ctx: McpContext): void =
         name: "wa_unstar_message",
         title: "Unstar message",
         description: "Remove the star from a message.",
-        scope: "write",
         inputSchema: { messageId: z.string() },
         handler: async ({ messageId }) => {
             const result = await svc.unstarMessage(ctx.resolveClient(), messageId);

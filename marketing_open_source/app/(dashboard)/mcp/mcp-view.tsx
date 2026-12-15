@@ -1,298 +1,105 @@
-"use client";
+import { KeyRound, Sparkles } from "lucide-react"
+import Link from "next/link"
+import { ConnectPanel } from "@/components/mcp/connect-panel"
+import { CopyBox } from "@/components/mcp/copy-box"
+import { GROUPS, TOOL_NAMES } from "@/lib/mcp/catalogue"
+import { ConnectionsTable } from "./connections-table"
+import { LimitsForm } from "./limits-form"
+import { ToolList } from "./tool-list"
+import type { McpPageData } from "./actions"
 
-import { useEffect, useMemo, useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import {
-  Check,
-  Copy,
-  KeyRound,
-  MessageCircle,
-  TrendingUp,
-  Users,
-  Bot,
-  Sparkles,
-  type LucideIcon,
-} from "lucide-react";
-import { MCP_SERVERS, type McpServerInfo } from "@/lib/mcp-catalog";
-import { getMcpConnectInfo, type McpConnectInfo } from "./actions";
-import { ConnectedAppsPanel } from "@/components/connected-apps-panel";
-
-const ICONS: Record<string, LucideIcon> = {
-  MessageCircle,
-  TrendingUp,
-  Users,
-  Bot,
-};
-
-function CopyButton({ value, label }: { value: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
+function Section({ title, description, children, aside }: { title: string; description?: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="h-7 gap-1.5 px-2 text-xs"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        } catch {
-          /* clipboard unavailable */
-        }
-      }}
-    >
-      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-      {label ?? (copied ? "Copied" : "Copy")}
-    </Button>
-  );
-}
-
-function ServerCard({ server, baseUrl }: { server: McpServerInfo; baseUrl: string }) {
-  const Icon = ICONS[server.icon] ?? Sparkles;
-  const endpoint = `${baseUrl}/mcp/${server.name}`;
-
-  const groups = useMemo(() => {
-    const map = new Map<string, typeof server.tools>();
-    for (const tool of server.tools) {
-      const key = tool.group ?? "Tools";
-      if (!map.has(key)) map.set(key, []);
-      map.get(key)!.push(tool);
-    }
-    return Array.from(map.entries());
-  }, [server.tools]);
-
-  const snippets = connectSnippets(server.name, endpoint);
-
-  return (
-    <Card className="overflow-hidden">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-              style={{ backgroundColor: `${server.accent}18`, color: server.accent }}
-            >
-              <Icon className="h-5 w-5" />
-            </span>
-            <div>
-              <CardTitle className="text-base">{server.title}</CardTitle>
-              <CardDescription className="mt-1 max-w-2xl">{server.description}</CardDescription>
-            </div>
-          </div>
-          <Badge variant="secondary" className="shrink-0">
-            {server.tools.length} tools
-          </Badge>
+    <section className="min-w-0 rounded-xl border bg-card p-4 sm:p-5">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-foreground">{title}</h2>
+          {description ? <p className="mt-0.5 text-sm text-muted-foreground">{description}</p> : null}
         </div>
-
-        {/* Endpoint URL */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 text-sm">
-            {endpoint}
-          </code>
-          <CopyButton value={endpoint} label="Copy URL" />
-        </div>
-
-        <p className="mt-2 text-xs text-muted-foreground">Backed by {server.backedBy}.</p>
-
-        {server.requiresEnv && (
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-amber-600">
-            <KeyRound className="h-3.5 w-3.5" />
-            Requires env: {server.requiresEnv.join(", ")}
-          </p>
-        )}
-      </CardHeader>
-
-      <CardContent>
-        <Accordion type="single" collapsible className="w-full">
-          <AccordionItem value="tools">
-            <AccordionTrigger className="text-sm">
-              Features &amp; functions ({server.tools.length})
-            </AccordionTrigger>
-            <AccordionContent>
-              <div className="space-y-4">
-                {groups.map(([group, tools]) => (
-                  <div key={group}>
-                    {groups.length > 1 && (
-                      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {group}
-                      </p>
-                    )}
-                    <div className="grid gap-1.5 sm:grid-cols-2">
-                      {tools.map((tool) => (
-                        <div
-                          key={tool.name}
-                          className="flex items-start gap-2 rounded-md border bg-card px-2.5 py-1.5"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <code className="truncate text-xs font-medium">{tool.name}</code>
-                              {tool.write && (
-                                <span className="rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-700">
-                                  write
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-muted-foreground">{tool.description}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-
-          <AccordionItem value="integration">
-            <AccordionTrigger className="text-sm">Integration</AccordionTrigger>
-            <AccordionContent>
-              <div className="space-y-3">
-                {snippets.map((sn) => (
-                  <Snippet key={sn.title} title={sn.title} value={sn.value} />
-                ))}
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-      </CardContent>
-    </Card>
-  );
-}
-
-/** How to add one MCP server. No keys: the client signs in with OAuth on first use. */
-function connectSnippets(name: string, endpoint: string): { title: string; value: string }[] {
-  return [
-    { title: "Claude Code (then run /mcp and choose Authenticate)", value: `claude mcp add --transport http marketing-${name} ${endpoint}` },
-    {
-      title: "mcp.json (Cursor, Claude Desktop): the app opens the sign-in page",
-      value: JSON.stringify({ mcpServers: { [`marketing-${name}`]: { type: "http", url: endpoint } } }, null, 2),
-    },
-    { title: "claude.ai: Settings > Connectors > Add custom connector, paste this URL", value: endpoint },
-    { title: "Local stdio on the app's own machine (run in the app folder; no sign-in)", value: `claude mcp add marketing-${name}-local -- npx tsx server/mcp/stdio.ts ${name}` },
-  ];
-}
-
-function Snippet({ title, value }: { title: string; value: string }) {
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground">{title}</span>
-        <CopyButton value={value} />
+        {aside}
       </div>
-      <pre className="overflow-x-auto rounded-md bg-muted px-3 py-2 text-xs leading-relaxed">
-        <code>{value}</code>
-      </pre>
-    </div>
-  );
+      {children}
+    </section>
+  )
 }
 
-export default function McpPage() {
-  const [info, setInfo] = useState<McpConnectInfo | null>(null);
-  const [loadError, setLoadError] = useState("");
-  useEffect(() => {
-    getMcpConnectInfo()
-      .then(setInfo)
-      .catch(() => setLoadError("Could not load the server address."));
-  }, []);
-  // OAuth tokens are bound to this exact origin (APP_PUBLIC_URL), so the page shows it rather than the browser's address
-  const cleanBase = (info?.issuer ?? "").replace(/\/+$/, "");
-  const totalTools = MCP_SERVERS.reduce((n, s) => n + s.tools.length, 0);
-  const allCommand = `claude mcp add --transport http marketing-all ${cleanBase}/mcp/all`;
-
+/** The MCP page: one URL, connected apps with Edit and Revoke, daily limits, and every tool. */
+export default function McpView({ data }: { data: McpPageData }) {
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div>
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-[#128C7E]" />
-          <h1 className="text-xl font-semibold">MCP Servers</h1>
+    <div className="w-full max-w-5xl space-y-5">
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#128C7E] via-[#25D366] to-[#128C7E] p-4">
+        <div className="relative flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/20 backdrop-blur-sm">
+            <Sparkles className="h-5 w-5 text-white" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight text-white">MCP</h1>
+            <p className="text-sm text-white/80">
+              One URL for Claude, Cursor and other AI apps. They sign in with OAuth, you tick the tools each may use, and daily limits cap what they change.
+            </p>
+          </div>
         </div>
-        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          Model Context Protocol servers for Claude Code, Cursor, Claude Desktop and claude.ai: one per area, plus one
-          with every tool. Apps connect by signing in with OAuth, so there is no key to copy. {MCP_SERVERS.length} servers
-          plus /mcp/all · {totalTools} tools.
+      </div>
+
+      {data.error ? (
+        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {data.error}
         </p>
-      </div>
+      ) : null}
 
-      {/* How to connect */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">How to connect</CardTitle>
-          <CardDescription>
-            Paste a server URL into your MCP app. The app opens a sign-in page here; you approve it and pick its
-            permissions. Revoke it any time under Connected apps.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {loadError && <p className="text-xs text-destructive">{loadError}</p>}
-          {info && !info.enabled && (
+      <Section title="Connect an app" description={`Every app uses the same URL. ${TOOL_NAMES.length} tools in ${GROUPS.length} groups; each app gets only the ones you tick.`}>
+        <div className="grid min-w-0 gap-4">
+          {!data.enabled ? (
             <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              OAuth sign-in is off, so no app can connect to MCP: {info.reason}
+              OAuth sign-in is off, so no app can connect to MCP: {data.reason}
             </p>
-          )}
-          <div>
-            <p className="mb-1 text-xs font-medium text-muted-foreground">Server address</p>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="w-full min-w-0 break-all rounded-md bg-muted px-3 py-2 text-sm sm:w-auto sm:flex-1">
-                {cleanBase || "Loading…"}
-              </code>
-              <CopyButton value={`${cleanBase}/mcp`} label="Copy discovery URL" />
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Set by <code>APP_PUBLIC_URL</code>. Use this host exactly: a sign-in made for it does not work on another
-              address for the same app.
+          ) : null}
+          <div className="grid min-w-0 gap-1.5">
+            <p className="text-xs font-medium text-muted-foreground">MCP URL</p>
+            <CopyBox label="MCP URL" value={data.mcpUrl} />
+            <p className="text-xs text-muted-foreground">
+              Set by <code>APP_PUBLIC_URL</code>. Use this address exactly: a sign-in made for it does not work on another address for the same app.
             </p>
           </div>
-          <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-            <li>Pick a server below (or All tools) and copy its URL or a snippet under <strong>Integration</strong>.</li>
-            <li>Add it in your app. In Claude Code run <code>/mcp</code> and choose <strong>Authenticate</strong>; other apps open the sign-in page on their own.</li>
-            <li>Sign in to this dashboard if asked, then approve the app and choose read, write or admin.</li>
-            <li>The server&apos;s tools, listed under <strong>Features &amp; functions</strong>, are now available to the assistant.</li>
+          <ol className="grid gap-1 text-sm text-muted-foreground sm:grid-cols-4 sm:gap-3">
+            {["Add the URL in your AI app.", "The app opens the Allow page here.", "Tick the tools it may use.", "Review and press Allow."].map((s, i) => (
+              <li key={s} className="flex gap-2">
+                <span className="font-semibold text-primary">{i + 1}.</span>
+                {s}
+              </li>
+            ))}
           </ol>
-          <div className="rounded-md border bg-muted/40 px-3 py-2.5">
-            <p className="text-sm font-medium">All tools on one connection</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              <code>{cleanBase}/mcp/all</code> serves all {totalTools} tools from the four servers, so one connection
-              is one sign-in. The servers below stay available for a smaller set.
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <code className="w-full min-w-0 [overflow-wrap:anywhere] rounded bg-background px-2 py-1 text-xs sm:w-auto sm:flex-1">{allCommand}</code>
-              <CopyButton value={allCommand} label="Copy command" />
-            </div>
-          </div>
+          <ConnectPanel url={data.mcpUrl} />
           <div className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
             <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
-              MCP accepts only OAuth sign-ins. API keys and <code>/v1/auth</code> tokens are refused here; they are for
-              the REST API (see the REST API key on the WhatsApp API settings page).
+              MCP accepts only OAuth sign-ins. API keys are for the REST API (see the REST API key on the{" "}
+              <Link href="/whatsapp-api/settings" className="text-[#128C7E] hover:underline">
+                WhatsApp API settings
+              </Link>{" "}
+              page).
             </span>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </Section>
 
-      <ConnectedAppsPanel />
+      <Section
+        title="Connected apps"
+        description="Apps that signed in with OAuth. Edit changes the tools an app may use from its next call; Revoke signs it out at once. Every call is written to the MCP audit log."
+      >
+        <ConnectionsTable connections={data.connections} perAppLimit={data.limits.perApp} />
+      </Section>
 
-      {/* Server cards */}
-      <div className="space-y-4">
-        {MCP_SERVERS.map((server) => (
-          <ServerCard key={server.name} server={server} baseUrl={cleanBase} />
-        ))}
-      </div>
+      <Section
+        title="Daily limits"
+        description="The most AI apps may change in a day. Reads are never limited. A change over the limit is refused and the app is told when it resets. The same create sent twice within 2 minutes is done once."
+      >
+        <LimitsForm limits={data.limits} used={{ changes: data.usage.changes, deletes: data.usage.deletes }} />
+      </Section>
+
+      <Section title="Tools" description="Everything an app can be allowed to use, by group. Tool names are what the app sees.">
+        <ToolList />
+      </Section>
     </div>
-  );
+  )
 }

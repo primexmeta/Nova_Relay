@@ -122,7 +122,7 @@ export function RestApiKeyCard() {
           ) : (
             <>The key was made for this install and is kept in <code>DATA_DIR/secrets.json</code>. Rotating it takes effect at once.</>
           )}{" "}
-          MCP clients do not use this key: they sign in with OAuth on the MCP Servers page.
+          MCP clients do not use this key: they sign in with OAuth on the MCP page.
         </p>
       </div>
     </div>

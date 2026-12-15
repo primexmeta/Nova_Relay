@@ -40,7 +40,6 @@ export const registerWhatsAppMessagingTools = (server: McpServer, ctx: McpContex
         title: "Send WhatsApp text",
         description:
             "Queue a text message to a number. Goes through the outbox queue (cooldown and break limits) and skips opted-out people. Sends within about a minute.",
-        scope: "write",
         sends: true,
         inputSchema: {
             phoneNumber: z.string().describe("Number or WhatsApp id, e.g. +919876543210 or 919876543210@c.us"),
@@ -59,7 +58,6 @@ export const registerWhatsAppMessagingTools = (server: McpServer, ctx: McpContex
         name: "wa_send_media",
         title: "Send WhatsApp media",
         description: "Queue a file (image, document and so on) by URL with an optional caption. Goes through the outbox queue; skips opted-out people.",
-        scope: "write",
         sends: true,
         inputSchema: {
             phoneNumber: z.string(),
@@ -79,7 +77,6 @@ export const registerWhatsAppMessagingTools = (server: McpServer, ctx: McpContex
         name: "wa_send_to_group",
         title: "Send to WhatsApp group",
         description: "Send a message, a file by URL, or both to a group. Goes out at once; shared limit of 20 immediate sends a minute.",
-        scope: "write",
         sends: true,
         inputSchema: {
             groupId: z.string().describe("Group id, e.g. 1203...@g.us"),
@@ -108,7 +105,6 @@ export const registerWhatsAppMessagingTools = (server: McpServer, ctx: McpContex
         title: "List outbox",
         description:
             "The send queue: messages from wa_send_text, wa_send_media and POST /v1/message, newest first, with their status ('pending', 'sent', 'failed'). Filter by status or number.",
-        scope: "read",
         inputSchema: {
             status: z.string().optional(),
             toNumber: z.string().optional(),
@@ -117,12 +113,11 @@ export const registerWhatsAppMessagingTools = (server: McpServer, ctx: McpContex
         handler: ({ status, toNumber, limit }) => listOutbox({ status, toNumber, limit }),
     });
 
-    // Moved to the crm server as crm_set_campaign_status; the old name stays here, hidden, for one release (F28).
+    // Renamed to crm_set_campaign_status; the old name stays here, hidden, for one release (F28).
     defineTool(server, {
         name: "wa_set_campaign_status",
         title: "Set WhatsApp campaign status",
-        description: "Old name of crm_set_campaign_status on the crm server; use that instead. Start (active), pause or complete a campaign.",
-        scope: "write",
+        description: "Old name of crm_set_campaign_status; use that instead. Start (active), pause or complete a campaign.",
         sends: true,
         hidden: true,
         inputSchema: { campaignId: z.string(), status: z.enum(CAMPAIGN_STATUSES) },
@@ -133,7 +128,6 @@ export const registerWhatsAppMessagingTools = (server: McpServer, ctx: McpContex
         name: "wa_get_conversation_summary",
         title: "Get conversation summary",
         description: "The saved AI summary of the conversation with a contact, if there is one.",
-        scope: "read",
         inputSchema: { contactNumber: z.string() },
         handler: async ({ contactNumber }) => ({ contactNumber, summary: await fetchConversationSummary(contactNumber) }),
     });

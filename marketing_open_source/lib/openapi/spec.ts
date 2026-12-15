@@ -7,7 +7,7 @@ export const AUTH_TEXT = [
   "Send one of these on every /v1 request:",
   "x-api-key: <REST API key> (MCP_API_KEY in .env, or the generated key shown on the WhatsApp API settings page): every route, every scope.",
   "x-api-key: <public API key> (API Keys page), or Authorization: Bearer <token> from POST /v1/auth (30 minutes): only the routes marked public, with the read and write scopes.",
-  "The dashboard signs its own requests with a 5-minute owner token. OAuth tokens are for the MCP servers (/mcp/...) only; /v1 refuses them, and /mcp refuses API keys and /v1/auth tokens.",
+  "The dashboard signs its own requests with a 5-minute owner token. OAuth tokens are for MCP (/mcp) only; /v1 refuses them, and /mcp refuses API keys and /v1/auth tokens.",
 ]
 
 export const SCOPE_TEXT = [

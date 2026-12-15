@@ -2,16 +2,16 @@
 // loadConsentRequest and decideConsent (after checking the owner is signed in), so this imports only lib/db.
 
 import { getDb } from "../../../lib/db";
-import type { Scope } from "../../config/src/scopes";
-import { CODE_TTL_S, REQUEST_TTL_S, TOKEN_SCOPES, isLoopbackHost, issuer, serverNameOf } from "./config";
+import { normalizeTools } from "../../../lib/mcp/catalogue";
+import { CODE_TTL_S, REQUEST_TTL_S, TOKEN_SCOPES, isLoopbackHost, issuer } from "./config";
 import { isoIn, newSecret, nowIso, sha256Hex } from "./crypto";
+import { findConnection } from "./connections";
 
 export interface NewAuthorizationRequest {
     client_id: string;
     redirect_uri: string;
     state: string | null;
     code_challenge: string;
-    scopes: Scope[];
     resource: string;
 }
 
@@ -25,7 +25,7 @@ export const createAuthorizationRequest = async (req: NewAuthorizationRequest): 
         state: req.state,
         code_challenge: req.code_challenge,
         code_challenge_method: "S256",
-        scopes: req.scopes,
+        scopes: TOKEN_SCOPES,
         resource: req.resource,
         expires_at: isoIn(REQUEST_TTL_S),
     });
@@ -45,10 +45,10 @@ export interface ConsentView {
     redirect_host: string;
     /** every registered redirect goes to this computer */
     localhost_only: boolean;
-    server: string | null;
     resource: string;
-    requested_scopes: Scope[];
     expires_at: string;
+    /** the app's current connection: Allow updates it instead of adding another */
+    existing: { grant_id: string; tools: string[]; connected_at: string } | null;
 }
 
 const hostOf = (value: string): string => {
@@ -80,6 +80,7 @@ export const loadConsentRequest = async (id: string): Promise<ConsentLoad> => {
     const { data: c } = await db.from("oauth_clients").select("*").eq("client_id", r.client_id).maybeSingle();
     if (!c) return { error: "not_found" };
     const redirects: string[] = c.redirect_uris ?? [];
+    const existing = await findConnection(c.client_id, c.client_name ?? null);
     return {
         data: {
             id: r.id,
@@ -91,10 +92,9 @@ export const loadConsentRequest = async (id: string): Promise<ConsentLoad> => {
             client_id_host: c.kind === "cimd" ? hostOf(c.client_id) : null,
             redirect_host: hostOf(r.redirect_uri),
             localhost_only: redirects.length > 0 && redirects.every(isLoopbackUri),
-            server: serverNameOf(r.resource),
             resource: r.resource,
-            requested_scopes: (r.scopes ?? []) as Scope[],
             expires_at: r.expires_at,
+            existing: existing ? { grant_id: existing.grant_id, tools: existing.tools, connected_at: existing.connected_at } : null,
         },
     };
 };
@@ -111,11 +111,12 @@ const withParams = (base: string, params: Record<string, string | null | undefin
  */
 export const decideConsent = async (
     id: string,
-    decision: { approve: boolean; scopes?: Scope[] }
+    decision: { approve: boolean; tools?: unknown }
 ): Promise<{ redirectTo: string } | { error: string }> => {
     const db = getDb();
-    const scopes = [...new Set((decision.scopes ?? []).filter((s) => TOKEN_SCOPES.includes(s)))];
-    if (decision.approve && !scopes.length) return { error: "Pick at least one permission." };
+    const tools = normalizeTools(decision.tools);
+    // checked before the request is claimed, so the owner can fix it and press Allow again
+    if (decision.approve && !tools.length) return { error: "Pick at least one tool." };
 
     // claim the request: only one answer, and only while it is fresh
     const { data: claimed, error } = await db.from("oauth_authorization_requests")
@@ -133,14 +134,19 @@ export const decideConsent = async (
         return { redirectTo: withParams(r.redirect_uri, { error: "access_denied", error_description: "The owner declined the request", state: r.state, iss }) };
     }
 
-    // one grant per app and MCP server: approving again updates its scopes
-    const { data: existing } = await db.from("oauth_grants").select("id").eq("client_id", r.client_id).eq("resource", r.resource).is("revoked_at", null).limit(1);
-    let grantId: string | undefined = existing?.[0]?.id;
-    if (grantId) {
-        const up = await db.from("oauth_grants").update({ scopes }).eq("id", grantId);
+    // one connection per app: approving again updates it (same client id, else same app name)
+    const { data: client } = await db.from("oauth_clients").select("client_name").eq("client_id", r.client_id).maybeSingle();
+    const found = await findConnection(r.client_id, client?.client_name ?? null);
+    const at = nowIso();
+    let grantId: string;
+    if (found) {
+        grantId = found.grant_id;
+        const up = await db.from("oauth_grants").update({ tools, client_id: r.client_id, scopes: TOKEN_SCOPES, updated_at: at }).eq("id", grantId);
         if (up.error) return { error: up.error.message };
+        // an app that registered again: tokens of its old registration stop working
+        await db.from("oauth_tokens").update({ revoked_at: at }).eq("grant_id", grantId).neq("client_id", r.client_id).is("revoked_at", null);
     } else {
-        const ins = await db.from("oauth_grants").insert({ client_id: r.client_id, resource: r.resource, scopes }).select("id").single();
+        const ins = await db.from("oauth_grants").insert({ client_id: r.client_id, resource: r.resource, scopes: TOKEN_SCOPES, tools }).select("id").single();
         if (ins.error) return { error: ins.error.message };
         grantId = ins.data.id as string;
     }
@@ -152,7 +158,7 @@ export const decideConsent = async (
         client_id: r.client_id,
         redirect_uri: r.redirect_uri,
         code_challenge: r.code_challenge,
-        scopes,
+        scopes: TOKEN_SCOPES,
         resource: r.resource,
         expires_at: isoIn(CODE_TTL_S),
     });

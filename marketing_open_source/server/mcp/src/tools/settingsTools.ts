@@ -13,7 +13,6 @@ export const registerSettingsTools = (server: McpServer): void => {
         name: "wa_connect",
         title: "Connect WhatsApp",
         description: "Start the WhatsApp session. With a saved login it reconnects; otherwise a QR code waits on the dashboard's Connect page. Answers at once.",
-        scope: "write",
         inputSchema: {},
         handler: () => connectWhatsApp(),
     });
@@ -22,7 +21,6 @@ export const registerSettingsTools = (server: McpServer): void => {
         name: "wa_disconnect",
         title: "Disconnect WhatsApp",
         description: "Log the WhatsApp session out. The saved login is kept, so wa_connect brings it back without a QR scan. Sending stops until then.",
-        scope: "admin",
         inputSchema: {},
         handler: () => disconnectWhatsAppSession({ forgetLogin: false }),
     });
@@ -41,7 +39,6 @@ export const registerSettingsTools = (server: McpServer): void => {
         title: "Get sending settings",
         description:
             "Send limits: campaigns (message_count per time_frame_minutes, then a random break) and API/automation sends (the same plus a random cooldown in seconds between messages).",
-        scope: "read",
         inputSchema: {},
         handler: () => getSendingSettings(),
     });
@@ -50,7 +47,6 @@ export const registerSettingsTools = (server: McpServer): void => {
         name: "wa_update_sending_settings",
         title: "Update sending settings",
         description: "Change campaign and/or API send limits, breaks and cooldowns. Fields left out keep their value. Returns the saved settings.",
-        scope: "admin",
         inputSchema: {
             campaign: campaignShape.optional(),
             api: campaignShape
@@ -68,7 +64,6 @@ export const registerSettingsTools = (server: McpServer): void => {
         name: "wa_get_log_groups",
         title: "Get log groups",
         description: "The WhatsApp groups that get a notice when a campaign message fails (campaign_logs) or an API or group send fails (api_logs).",
-        scope: "read",
         inputSchema: {},
         handler: () => getLogGroups(),
     });
@@ -77,7 +72,6 @@ export const registerSettingsTools = (server: McpServer): void => {
         name: "wa_set_log_groups",
         title: "Set log groups",
         description: "Set the campaign and/or API log groups (group ids like 1203…@g.us, see wa_list_chats). An empty list turns those notices off.",
-        scope: "admin",
         inputSchema: {
             campaign_logs: z.array(z.string()).max(20).optional(),
             api_logs: z.array(z.string()).max(20).optional(),

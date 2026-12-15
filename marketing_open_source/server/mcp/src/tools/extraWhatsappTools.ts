@@ -23,7 +23,6 @@ export const registerExtraWhatsAppTools = (server: McpServer, ctx: McpContext): 
         name: "wa_list_groups",
         title: "List groups",
         description: "List only the WhatsApp groups on the phone. Optionally limit the count.",
-        scope: "read",
         inputSchema: { limit: z.number().int().positive().max(1000).optional() },
         handler: async ({ limit }) => {
             const groups = (await svc.listChats(ctx.resolveClient())).filter((c) => c.isGroup);
@@ -35,7 +34,6 @@ export const registerExtraWhatsAppTools = (server: McpServer, ctx: McpContext): 
         name: "wa_set_chat_favorite",
         title: "Favorite a chat",
         description: "Mark or unmark an inbox chat as a favorite (the dashboard star). Only the dashboard sees it.",
-        scope: "write",
         inputSchema: {
             conversation_id: z.string().min(1).describe("Conversation id or WhatsApp chat id"),
             favorite: z.boolean(),
@@ -52,7 +50,6 @@ export const registerExtraWhatsAppTools = (server: McpServer, ctx: McpContext): 
         title: "Send event invite",
         description:
             "Send an event invite (name, start, optional end, description, location) to a chat. Goes out at once; skips opted-out people; shared immediate-send limit.",
-        scope: "write",
         sends: true,
         inputSchema: {
             chatId: z.string(),
@@ -83,7 +80,6 @@ export const registerExtraWhatsAppTools = (server: McpServer, ctx: McpContext): 
         name: "wa_refresh_contact",
         title: "Refresh contact in the inbox",
         description: "Re-read a conversation's name and photo from WhatsApp into the dashboard inbox.",
-        scope: "write",
         inputSchema: { conversation_id: z.string().min(1).describe("Conversation id or WhatsApp chat id") },
         handler: async ({ conversation_id }) => {
             const conv = await conversationOf(conversation_id);

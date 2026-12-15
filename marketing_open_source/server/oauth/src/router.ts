@@ -1,5 +1,5 @@
-// The OAuth endpoints for the MCP servers:
-//   GET  /.well-known/oauth-protected-resource[/mcp/<name>]  RFC 9728
+// The OAuth endpoints for the MCP endpoint (/mcp):
+//   GET  /.well-known/oauth-protected-resource[/mcp]          RFC 9728
 //   GET  /.well-known/oauth-authorization-server              RFC 8414
 //   POST /oauth/register                                      RFC 7591 (DCR)
 //   GET  /oauth/authorize                                     checks the request, then the browser goes to /connect/consent
@@ -8,18 +8,15 @@
 // The SDK's mcpAuthRouter is not used: it hardcodes root paths and has no CIMD flag or `iss`.
 
 import express, { Router, type Request, type Response, type NextFunction } from "express";
-import { MCP_SERVERS } from "../../mcp/src/registry";
-import { parseScopes } from "../../config/src/scopes";
 import { createCounter } from "../../config/src/rateLimit";
 import { log } from "../../config/src/logger";
-import { AS_SCOPES, DEFAULT_SCOPES, TOKEN_SCOPES, issuer, normalizeResource, oauthStatus, resourceUrl, serverNameOf } from "./config";
+import { AS_SCOPES, TOKEN_SCOPES, issuer, isMcpResource, oauthStatus, resourceUrl } from "./config";
 import { authenticateClient, getClient, pickRedirectUri, registerClient } from "./clients";
 import { createAuthorizationRequest } from "./requests";
 import { exchangeCode, refreshTokens, revokeToken } from "./tokens";
 import {
     OAuthError,
     InvalidRequestError,
-    InvalidScopeError,
     InvalidTargetError,
     ServerError,
     TooManyRequestsError,
@@ -27,9 +24,6 @@ import {
     UnsupportedResponseTypeError,
 } from "./errors";
 import { startOAuthCleanup } from "./cleanup";
-
-/** MCP servers a token can be issued for; "all" is the one-connector server (D2). */
-const serverNames = (): string[] => [...new Set([...MCP_SERVERS.map((s) => s.name), "all"])];
 
 const ipOf = (req: Request): string => req.ip ?? req.socket?.remoteAddress ?? "unknown";
 
@@ -83,12 +77,12 @@ const errorPage = (res: Response, status: number, message: string) => {
         .send(`<!doctype html><meta charset="utf-8"><title>Sign-in failed</title><body style="font-family:system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.25rem">This sign-in request cannot be used</h1><p>${safe}</p><p>Start again from the app you were connecting.</p></body>`);
 };
 
-export const protectedResourceMetadata = (serverName: string | null) => ({
-    resource: serverName ? resourceUrl(serverName) : issuer(),
+export const protectedResourceMetadata = () => ({
+    resource: resourceUrl(),
     authorization_servers: [issuer()],
     scopes_supported: TOKEN_SCOPES,
     bearer_methods_supported: ["header"],
-    resource_name: serverName ? `Marketing AI MCP (${serverName})` : "Marketing AI MCP",
+    resource_name: "Marketing AI MCP",
 });
 
 export const authorizationServerMetadata = () => {
@@ -142,26 +136,18 @@ const authorize = async (req: Request, res: Response) => {
         if (!challenge || !/^[A-Za-z0-9\-_]{43,128}$/.test(challenge)) throw new InvalidRequestError("code_challenge is required (PKCE)");
         if (p.code_challenge_method !== "S256") throw new InvalidRequestError("code_challenge_method must be S256");
 
-        const askedRaw = (str(p.scope) ?? "").split(/\s+/).filter(Boolean);
-        const unknown = askedRaw.filter((s) => !AS_SCOPES.includes(s));
-        if (unknown.length) throw new InvalidScopeError(`Unknown scope: ${unknown.join(", ")}`);
-        const asked = parseScopes(askedRaw);
-        const scopes = asked.length ? asked : DEFAULT_SCOPES;
-
+        // scope is accepted and ignored: what an app may do is the tools the owner ticks on the Allow page
         const resourceRaw = str(p.resource);
-        if (!resourceRaw) throw new InvalidTargetError(`resource is required: the MCP server URL, e.g. ${resourceUrl("whatsapp")}`);
-        const resource = normalizeResource(resourceRaw);
-        const name = serverNameOf(resource);
-        if (!name || !serverNames().includes(name)) {
-            throw new InvalidTargetError(`resource must be one of this app's MCP server URLs, e.g. ${resourceUrl("whatsapp")}`);
+        if (resourceRaw && !isMcpResource(resourceRaw)) {
+            throw new InvalidTargetError(`resource must be this app's MCP URL, ${resourceUrl()}`);
         }
+        const resource = resourceUrl();
 
         const id = await createAuthorizationRequest({
             client_id: client.client_id,
             redirect_uri: redirectUri,
             state: state ?? null,
             code_challenge: challenge,
-            scopes,
             resource,
         });
         // Not signed in? The dashboard guard sends the browser to /login and back here.
@@ -212,22 +198,14 @@ const register = async (req: Request, res: Response) => {
     }
 };
 
-/** Mount before the MCP servers. Also starts the hourly cleanup. */
+/** Mount before the MCP endpoint. Also starts the hourly cleanup. */
 export const createOAuthRouter = (): Router => {
     const router = Router();
     const form = express.urlencoded({ extended: false, limit: "64kb" });
     const json = express.json({ limit: "64kb" });
 
-    router.get("/.well-known/oauth-protected-resource", requireEnabled, (_req, res) => {
-        res.json(protectedResourceMetadata(null));
-    });
-    router.get("/.well-known/oauth-protected-resource/mcp/:name", requireEnabled, (req, res) => {
-        const name = String(req.params.name);
-        if (!serverNames().includes(name)) {
-            res.status(404).json({ error: "not_found", message: `No MCP server named ${name}` });
-            return;
-        }
-        res.json(protectedResourceMetadata(name));
+    router.get(["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"], requireEnabled, (_req, res) => {
+        res.json(protectedResourceMetadata());
     });
     router.get("/.well-known/oauth-authorization-server", requireEnabled, (_req, res) => {
         res.json(authorizationServerMetadata());

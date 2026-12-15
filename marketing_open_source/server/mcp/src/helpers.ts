@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { Client } from "whatsapp-web.js";
-import type { Scope, RequestCaller } from "../../config/src/scopes";
+import type { RequestCaller } from "../../config/src/scopes";
+import { levelOf } from "../../../lib/mcp/catalogue";
 import { setToolPolicy } from "./audit";
 import { callerFromAuthInfo } from "./auth";
 
@@ -83,13 +84,10 @@ export interface ToolCallContext {
 }
 
 export interface ToolSpec<Shape extends z.ZodRawShape> {
+    /** must be in lib/mcp/catalogue.ts (or one of its TOOL_ALIASES); its level comes from there */
     name: string;
-    title?: string;
+    title: string;
     description: string;
-    /** read = looks only, write = changes or sends, admin = delete/block/leave/disconnect/settings */
-    scope: Scope;
-    /** cannot be undone: the caller must pass confirm: true (D10) */
-    destructive?: boolean;
     /** something goes out on WhatsApp or other people can see it */
     sends?: boolean;
     /** callable but left out of tools/list (old names kept as aliases, F28) */
@@ -98,36 +96,31 @@ export interface ToolSpec<Shape extends z.ZodRawShape> {
     handler: (args: z.infer<z.ZodObject<Shape>>, ctx: ToolCallContext) => unknown | Promise<unknown>;
 }
 
-const labelled = (spec: { description: string; destructive?: boolean; sends?: boolean }): string => {
-    const tags = [spec.sends ? "SENDS" : "", spec.destructive ? "DELETES, needs confirm: true" : ""].filter(Boolean);
-    return tags.length ? `${spec.description} [${tags.join("; ")}]` : spec.description;
+const labelled = (description: string, sends: boolean | undefined, isDelete: boolean): string => {
+    const tags = [sends ? "[SENDS]" : "", isDelete ? "[DELETES]" : ""].filter(Boolean);
+    return tags.length ? `${description} ${tags.join(" ")}` : description;
 };
 
 /**
- * Register one MCP tool with scope, confirmation and error handling built in.
- * The server must have had enableAudit() applied first (all builders in server.ts do).
+ * Register one MCP tool with its level (from the catalogue) and error handling built in.
+ * The server must have had enableAudit() applied first (buildMcpServer does).
  *
  *   defineTool(server, {
- *       name: "crm_delete_audience", description: "Delete an audience and its contacts.",
- *       scope: "admin", destructive: true,
+ *       name: "crm_delete_audience", title: "Delete an audience",
+ *       description: "Delete an audience and its contacts.",
  *       inputSchema: { audience_id: z.string().uuid() },
  *       handler: ({ audience_id }) => deleteAudience(audience_id),   // returns { data } or { error, message }
  *   });
  */
 export const defineTool = <Shape extends z.ZodRawShape>(server: McpServer, spec: ToolSpec<Shape>): void => {
-    const shape: z.ZodRawShape = spec.destructive
-        ? { ...spec.inputSchema, confirm: z.boolean().optional().describe("Must be true. This cannot be undone.") }
-        : { ...spec.inputSchema };
+    const level = levelOf(spec.name);
+    if (!level) throw new Error(`Tool ${spec.name} is not in lib/mcp/catalogue.ts`);
 
-    setToolPolicy(server, spec.name, { scope: spec.scope, hidden: spec.hidden });
+    setToolPolicy(server, spec.name, { level, hidden: spec.hidden });
 
     const handler = async (args: Record<string, unknown>, extra: { authInfo?: AuthInfo }): Promise<ToolResult> => {
-        const { confirm, ...rest } = args ?? {};
-        if (spec.destructive && confirm !== true) {
-            return fail(`${spec.name} cannot be undone. Call it again with confirm: true to go ahead.`);
-        }
         try {
-            const value = await spec.handler(rest as z.infer<z.ZodObject<Shape>>, {
+            const value = await spec.handler((args ?? {}) as z.infer<z.ZodObject<Shape>>, {
                 caller: callerFromAuthInfo(extra?.authInfo),
                 authInfo: extra?.authInfo,
             });
@@ -141,11 +134,12 @@ export const defineTool = <Shape extends z.ZodRawShape>(server: McpServer, spec:
         spec.name,
         {
             title: spec.title,
-            description: labelled(spec),
-            inputSchema: shape,
+            description: labelled(spec.description, spec.sends, level === "delete"),
+            inputSchema: { ...spec.inputSchema },
             annotations: {
-                readOnlyHint: spec.scope === "read",
-                destructiveHint: Boolean(spec.destructive),
+                readOnlyHint: level === "read",
+                idempotentHint: level === "read",
+                destructiveHint: level === "edit" || level === "delete",
                 openWorldHint: Boolean(spec.sends),
             },
         },

@@ -49,17 +49,17 @@ const req = async (method: string, p: string, body?: unknown) => {
 
 beforeAll(async () => {
     const { default: routes } = await import("../../server/routes");
-    const { mountMcpServers } = await import("../../server/mcp");
+    const { mountMcpServer } = await import("../../server/mcp");
     const app = express();
     app.use(express.json());
     app.use("/v1", routes);
-    mountMcpServers(app, { getClient: () => null });
+    mountMcpServer(app, { getClient: () => null });
     await new Promise<void>((r) => {
         httpServer = app.listen(0, () => r());
     });
     base = `http://127.0.0.1:${(httpServer.address() as { port: number }).port}`;
     crm = new McpClient({ name: "crm-test", version: "1.0.0" });
-    await crm.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/crm`), { requestInit: { headers: bearer(await mintMcpToken("crm")) } }));
+    await crm.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: bearer(await mintMcpToken()) } }));
 });
 
 afterAll(async () => {
@@ -96,7 +96,7 @@ test("audience, contacts and opt-outs over REST", async () => {
     expect((await req("POST", "/audience", {})).body.error).toBe("invalid_input");
 });
 
-test("templates and campaigns skip opted-out numbers; deletes need confirm on MCP", async () => {
+test("templates and campaigns skip opted-out numbers; a delete runs without confirm", async () => {
     const audiences = await call("crm_list_audiences");
     const audienceId = audiences.parsed.find((a: any) => a.name === "Leads").id;
 
@@ -116,9 +116,7 @@ test("templates and campaigns skip opted-out numbers; deletes need confirm on MC
     expect(paused.body.status).toBe("paused");
     expect((await req("POST", "/campaigns/nope/status", { status: "paused" })).status).toBe(404);
 
-    const refused = await call("crm_delete_campaign", { campaign_id: sched.parsed.campaign_id });
-    expect(refused.isError).toBe(true);
-    const deleted = await call("crm_delete_campaign", { campaign_id: sched.parsed.campaign_id, confirm: true });
+    const deleted = await call("crm_delete_campaign", { campaign_id: sched.parsed.campaign_id });
     expect(deleted.isError).toBe(false);
 
     const old = await call("crm_list_whatsapp_audiences");

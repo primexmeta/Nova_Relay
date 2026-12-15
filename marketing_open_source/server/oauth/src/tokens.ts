@@ -3,17 +3,18 @@
 
 import { getDb } from "../../../lib/db";
 import { seal, open } from "../../../lib/secret-box";
-import { parseScopes, type Scope } from "../../config/src/scopes";
+import { normalizeTools } from "../../../lib/mcp/catalogue";
 import {
     ACCESS_PREFIX,
     ACCESS_TTL_S,
     REFRESH_PREFIX,
     REFRESH_REUSE_GRACE_S,
     REFRESH_TTL_S,
+    TOKEN_SCOPES,
     normalizeResource,
 } from "./config";
 import { isValidVerifier, isoIn, newSecret, nowIso, pkceChallenge, safeEqual, sha256Hex } from "./crypto";
-import { InvalidGrantError, InvalidRequestError, InvalidScopeError, InvalidTargetError } from "./errors";
+import { InvalidGrantError, InvalidRequestError, InvalidTargetError } from "./errors";
 import type { OAuthClientRow } from "./clients";
 
 export interface TokenResponse {
@@ -54,17 +55,17 @@ const revokeGrantAndTokens = async (grantId: string): Promise<void> => {
     await db.from("oauth_tokens").update({ revoked_at: at }).eq("grant_id", grantId).is("revoked_at", null);
 };
 
-const issuePair = async (p: { grantId: string; clientId: string; resource: string; scopes: Scope[]; codeId?: string | null; parentId?: string | null }): Promise<TokenResponse> => {
+const issuePair = async (p: { grantId: string; clientId: string; resource: string; codeId?: string | null; parentId?: string | null }): Promise<TokenResponse> => {
     const access = newSecret(ACCESS_PREFIX);
     const refresh = newSecret(REFRESH_PREFIX);
-    const common = { grant_id: p.grantId, client_id: p.clientId, resource: p.resource, scopes: p.scopes, code_id: p.codeId ?? null };
+    const common = { grant_id: p.grantId, client_id: p.clientId, resource: p.resource, scopes: TOKEN_SCOPES, code_id: p.codeId ?? null };
     const { error } = await getDb().from("oauth_tokens").insert([
         { ...common, kind: "access", token_hash: sha256Hex(access), expires_at: isoIn(ACCESS_TTL_S) },
         { ...common, kind: "refresh", token_hash: sha256Hex(refresh), expires_at: isoIn(REFRESH_TTL_S), parent_id: p.parentId ?? null },
     ]);
     if (error) throw new Error(error.message);
     await getDb().from("oauth_clients").update({ last_used_at: nowIso() }).eq("client_id", p.clientId);
-    return { access_token: access, token_type: "Bearer", expires_in: ACCESS_TTL_S, refresh_token: refresh, scope: p.scopes.join(" ") };
+    return { access_token: access, token_type: "Bearer", expires_in: ACCESS_TTL_S, refresh_token: refresh, scope: TOKEN_SCOPES.join(" ") };
 };
 
 /** grant_type=authorization_code */
@@ -92,7 +93,7 @@ export const exchangeCode = async (client: OAuthClientRow, params: Record<string
     }
     if (!(await grantIsActive(row.grant_id))) throw new InvalidGrantError("The connection was revoked");
 
-    return issuePair({ grantId: row.grant_id, clientId: client.client_id, resource: row.resource, scopes: parseScopes(row.scopes), codeId: row.id });
+    return issuePair({ grantId: row.grant_id, clientId: client.client_id, resource: row.resource, codeId: row.id });
 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -122,12 +123,7 @@ export const refreshTokens = async (client: OAuthClientRow, params: Record<strin
         throw new InvalidTargetError("resource does not match the token");
     }
 
-    let scopes = parseScopes(row.scopes);
-    if (typeof params.scope === "string" && params.scope.trim()) {
-        const asked = parseScopes(params.scope);
-        if (!asked.length || asked.some((s) => !scopes.includes(s))) throw new InvalidScopeError("A refresh can only keep or narrow the scopes");
-        scopes = asked;
-    }
+    // a scope param is accepted and ignored: the grant's ticked tools decide what the token may do
 
     const handleReuse = async (rotatedAt: string | null): Promise<TokenResponse> => {
         const age = rotatedAt ? (Date.now() - new Date(rotatedAt).getTime()) / 1000 : Infinity;
@@ -147,7 +143,7 @@ export const refreshTokens = async (client: OAuthClientRow, params: Record<strin
         const { data: now } = await db.from("oauth_tokens").select("rotated_at").eq("id", row.id).maybeSingle();
         return handleReuse(now?.rotated_at ?? null);
     }
-    const pair = await issuePair({ grantId: row.grant_id, clientId: client.client_id, resource: row.resource, scopes, codeId: row.code_id, parentId: row.id });
+    const pair = await issuePair({ grantId: row.grant_id, clientId: client.client_id, resource: row.resource, codeId: row.code_id, parentId: row.id });
     await db.from("oauth_tokens").update({ reissue_enc: seal(JSON.stringify(pair)) }).eq("id", row.id);
     return pair;
 };
@@ -168,7 +164,9 @@ export interface VerifiedAccess {
     tokenId: string;
     grantId: string;
     clientId: string;
-    scopes: Scope[];
+    scopes: string[];
+    /** the tools ticked on the grant, read on every request so an edit applies at once */
+    tools: string[];
     resource: string;
     expiresAt: number;
 }
@@ -183,13 +181,14 @@ const touch = (row: { id: string; grant_id: string }): void => {
     lastTouched.set(row.id, now);
     if (lastTouched.size > 5000) for (const [k, t] of lastTouched) if (t < now - TOUCH_EVERY_MS) lastTouched.delete(k);
     const at = new Date(now).toISOString();
-    void getDb().from("oauth_tokens").update({ last_used_at: at }).eq("id", row.id);
-    void getDb().from("oauth_grants").update({ last_used_at: at }).eq("id", row.grant_id);
+    // the query builder runs only when awaited or then-ed, so `void` alone would never write
+    void getDb().from("oauth_tokens").update({ last_used_at: at }).eq("id", row.id).then(undefined, () => undefined);
+    void getDb().from("oauth_grants").update({ last_used_at: at }).eq("id", row.grant_id).then(undefined, () => undefined);
 };
 
 /**
- * The /mcp check: a live access token whose audience is exactly `audience` (the MCP server URL being called).
- * Null for anything else, including a token for another MCP server.
+ * The /mcp check: a live access token whose audience is exactly `audience` (the MCP URL) under an active grant.
+ * Null for anything else, including a token for an old /mcp/<name> URL.
  */
 export const verifyAccessToken = async (token: string, audience: string): Promise<VerifiedAccess | null> => {
     if (!token.startsWith(ACCESS_PREFIX)) return null;
@@ -197,13 +196,15 @@ export const verifyAccessToken = async (token: string, audience: string): Promis
     const row = data as TokenRow | null;
     if (!row || row.revoked_at || isPast(row.expires_at)) return null;
     if (row.resource !== normalizeResource(audience)) return null;
-    if (!(await grantIsActive(row.grant_id))) return null;
+    const { data: grant } = await getDb().from("oauth_grants").select("revoked_at, tools").eq("id", row.grant_id).maybeSingle();
+    if (!grant || grant.revoked_at) return null;
     touch(row);
     return {
         tokenId: row.id,
         grantId: row.grant_id,
         clientId: row.client_id,
-        scopes: parseScopes(row.scopes),
+        scopes: row.scopes ?? [],
+        tools: normalizeTools(grant.tools ?? []),
         resource: row.resource,
         expiresAt: Math.floor(new Date(row.expires_at).getTime() / 1000),
     };

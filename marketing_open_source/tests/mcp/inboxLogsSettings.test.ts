@@ -30,7 +30,7 @@ let convId = "";
 
 const connect = async (name: string) => {
     const c = new McpClient({ name: `ils-${name}`, version: "1.0.0" });
-    await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/${name}`), { requestInit: { headers: bearer(await mintMcpToken(name)) } }));
+    await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: bearer(await mintMcpToken()) } }));
     return c;
 };
 
@@ -71,11 +71,11 @@ beforeAll(async () => {
     await db.from("ai_interaction_log").insert({ feature: "ai_reply", contact_identifier: "15550001111@c.us", model: "m", status: "success", cost_usd: 0.01, input_tokens: 10, output_tokens: 5 });
 
     const { default: routes } = await import("../../server/routes");
-    const { mountMcpServers } = await import("../../server/mcp");
+    const { mountMcpServer } = await import("../../server/mcp");
     const app = express();
     app.use(express.json());
     app.use("/v1", routes);
-    mountMcpServers(app, { getClient: () => null });
+    mountMcpServer(app, { getClient: () => null });
     await new Promise<void>((r) => { httpServer = app.listen(0, () => r()); });
     base = `http://127.0.0.1:${(httpServer.address() as { port: number }).port}`;
     wa = await connect("whatsapp");

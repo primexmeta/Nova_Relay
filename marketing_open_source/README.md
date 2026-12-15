@@ -1,7 +1,7 @@
 # Marketing AI
 
 Self-hosted WhatsApp marketing and automation: link a number by QR code, then run audiences, campaigns, a live inbox,
-AI and rule-based automations, a public REST API and MCP servers from one dashboard.
+AI and rule-based automations, a public REST API and MCP from one dashboard.
 
 ## Quick start
 
@@ -24,25 +24,28 @@ AI features (replies, summaries, lead capture, tags, translation, moderation, th
 DeepSeek, xAI, a local Ollama, or any OpenAI-compatible server), pick a main and a fast model, and optionally give a single
 feature its own model. Keys are checked with the provider, then stored encrypted in the database with the app's secret.
 
-One Node process (`server.ts`) serves everything on `PORT`: the dashboard (Next.js), the REST API under `/v1`, the MCP
-servers under `/mcp` and `/health`. The WhatsApp session, the campaign scheduler and the automations run in the same process.
+One Node process (`server.ts`) serves everything on `PORT`: the dashboard (Next.js), the REST API under `/v1`, MCP at
+`/mcp` and `/health`. The WhatsApp session, the campaign scheduler and the automations run in the same process.
 
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Development server with reload |
 | `npm run build` / `npm start` | Production build and server |
 | `npm run typecheck` / `npm test` | Type-check and unit/e2e tests |
-| `npm run --silent mcp:stdio -- <server>` | Local stdio MCP server on the app's own machine (runs as the owner, no sign-in) |
+| `npm run --silent mcp:stdio` | Local stdio MCP server on the app's own machine (runs as the owner, every tool, no sign-in) |
 
 ## REST API and MCP
 
 - **REST API (`/v1`)**: send `x-api-key: <REST API key>`. The key is `MCP_API_KEY` in `.env`, or generated on first run
   and shown (with copy and rotate) on the dashboard's WhatsApp API settings page. The routes are listed at
   `/v1/openapi.json` and on the API Docs page.
-- **MCP (`/mcp/<server>` and `/mcp/all`)**: OAuth sign-in only, no keys. Paste a server URL from the MCP Servers page
-  into Claude Code, Cursor, Claude Desktop or claude.ai; the app opens a consent page where you approve it and pick its
-  permissions (read, write, admin). Revoke apps under Connected apps on the same page. Set `APP_PUBLIC_URL` to the
-  app's public https address; clients must use that exact host. `GET /mcp` lists the servers.
+- **MCP (`/mcp`)**: one URL, OAuth sign-in only, no keys. Add `<your address>/mcp` to Claude Code, Cursor, Claude
+  Desktop or claude.ai; the app opens an Allow page listing every tool by group (chats, messages, groups, contacts,
+  templates, campaigns, automations, logs, settings, connection) and level (read, create, edit, delete). Tick what the
+  app may use and press Allow; connecting the same app again updates what it has. On the MCP page you can change an
+  app's tools (Edit), revoke it, and set daily limits for changes and deletes (reads are never limited; the count
+  starts again at midnight UTC). Set `APP_PUBLIC_URL` to the app's public https address; clients must use that exact
+  host.
 
 ## License
 

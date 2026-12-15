@@ -1,7 +1,5 @@
 // MCP OAuth settings. Imported by the Express server and by the Next consent page, so it reads only process.env.
 
-import type { Scope } from "../../config/src/scopes";
-
 export const ACCESS_TTL_S = 60 * 60; //              1 hour (D7)
 export const REFRESH_TTL_S = 30 * 24 * 60 * 60; //   30 days, rotated on each use (D7)
 export const CODE_TTL_S = 60;
@@ -11,12 +9,10 @@ export const REFRESH_REUSE_GRACE_S = 60; //          a retried refresh inside th
 export const ACCESS_PREFIX = "mkt_at_";
 export const REFRESH_PREFIX = "mkt_rt_";
 
-/** Scopes a token can carry. */
-export const TOKEN_SCOPES: Scope[] = ["read", "write", "admin"];
-/** Picked on the consent screen unless the owner changes it. */
-export const DEFAULT_SCOPES: Scope[] = ["read", "write"];
+/** The one scope a token carries. What an app may do is the tools ticked on its grant, not a scope. */
+export const TOKEN_SCOPES: string[] = ["mcp"];
 /** Advertised by the authorization server; offline_access is accepted and ignored (a refresh token is always issued). */
-export const AS_SCOPES = ["read", "write", "admin", "offline_access"];
+export const AS_SCOPES = ["mcp", "offline_access"];
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
@@ -63,21 +59,13 @@ export const oauthStatus = (): { enabled: true } | { enabled: false; reason: str
     return { enabled: true };
 };
 
-/** "https://x.com/mcp/crm/" -> "https://x.com/mcp/crm" */
+/** "https://x.com/mcp/" -> "https://x.com/mcp" */
 export const normalizeResource = (value: string): string => value.trim().replace(/\/+$/, "");
 
-/** The exact URL a token for one MCP server is bound to. */
-export const resourceUrl = (serverName: string): string => `${issuer()}/mcp/${serverName}`;
+/** The one MCP URL; every token is bound to it. */
+export const resourceUrl = (): string => `${issuer()}/mcp`;
 
-/** The MCP server name inside a resource URL of this issuer, or null. */
-export const serverNameOf = (resource: string): string | null => {
-    const prefix = `${issuer()}/mcp/`;
-    const r = normalizeResource(resource);
-    if (!r.startsWith(prefix)) return null;
-    const name = r.slice(prefix.length);
-    return /^[a-z0-9_-]+$/i.test(name) ? name : null;
-};
+export const isMcpResource = (resource: string): boolean => normalizeResource(resource) === resourceUrl();
 
-/** Where the protected-resource metadata for one MCP path lives, e.g. /mcp/crm. */
-export const resourceMetadataUrl = (mcpPath: string): string =>
-    `${issuer()}/.well-known/oauth-protected-resource${mcpPath.startsWith("/") ? mcpPath : `/${mcpPath}`}`;
+/** Where the protected-resource metadata for /mcp lives. */
+export const resourceMetadataUrl = (): string => `${issuer()}/.well-known/oauth-protected-resource/mcp`;

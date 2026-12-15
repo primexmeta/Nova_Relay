@@ -33,7 +33,6 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         name: "analytics_get_api_send_limit",
         title: "API send limit",
         description: "REST API and automation messages sent in the current window against the limit (whatsapp_api_settings), and whether it is hit.",
-        scope: "read",
         inputSchema: {},
         handler: () => getApiSendLimit(),
     });
@@ -42,7 +41,6 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         name: "analytics_get_campaign_send_limit",
         title: "Campaign send limit",
         description: "Campaign messages sent in the current window against the limit (whatsapp_settings), and whether it is hit.",
-        scope: "read",
         inputSchema: {},
         handler: () => getCampaignSendLimit(),
     });
@@ -52,7 +50,6 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         name: "analytics_list_auto_replies",
         title: "Automation replies",
         description: "Automatic replies sent (AI, FAQ, commands, flows, moderation...), newest first. Filter by reply type or contact.",
-        scope: "read",
         inputSchema: {
             type: z.enum(REPLY_TYPES).optional(),
             contact: z.string().optional().describe("The chat id the reply went to"),
@@ -65,7 +62,6 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         name: "analytics_list_sending_log",
         title: "Campaign sending log",
         description: "One row per campaign message (pending, sent, delivered, read, failed), newest first, with the campaign name and contact.",
-        scope: "read",
         inputSchema: {
             campaign_id: z.string().optional(),
             status: z.enum(["pending", "sent", "delivered", "read", "failed"]).optional(),
@@ -78,7 +74,6 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         name: "analytics_list_ai_interactions",
         title: "AI call log",
         description: "Every AI request the app made, newest first: feature, model, status, tokens, cost, latency, input and answer. full: true adds the prompts and raw answer.",
-        scope: "read",
         inputSchema: {
             feature: z.string().optional(),
             status: z.enum(["success", "error"]).optional(),
@@ -93,7 +88,6 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         name: "analytics_get_ai_costs",
         title: "AI cost summary",
         description: "AI cost in USD and tokens: today, last 7 and 30 days, all time; by feature; top 15 contacts; each of the last 14 days.",
-        scope: "read",
         inputSchema: {},
         handler: () => getAiCosts(),
     });
@@ -102,7 +96,6 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         name: "analytics_list_mcp_calls",
         title: "MCP audit log",
         description: "MCP tool calls, newest first: server, tool, outcome, latency, caller kind, OAuth client and argument names and sizes (never the values).",
-        scope: "read",
         inputSchema: {
             server: z.string().optional(),
             tool: z.string().optional(),
@@ -118,7 +111,6 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         name: "analytics_get_ai_status",
         title: "AI status",
         description: "Whether AI is set up, the main and fast models and their connections, per-feature overrides and each key's last 4 characters. Never a key.",
-        scope: "read",
         inputSchema: {},
         handler: () => getAiSettings(),
     });
@@ -126,8 +118,8 @@ export const registerAnalyticsTools = (server: McpServer): void => {
     // ── old names, kept callable for one release (F28) ──────────────────────────────────────────────────────────
     defineTool(server, {
         name: "analytics_whatsapp_inbox_limit",
+        title: "API send limit",
         description: "Old name of analytics_get_api_send_limit.",
-        scope: "read",
         hidden: true,
         inputSchema: {},
         handler: async () => {
@@ -138,8 +130,8 @@ export const registerAnalyticsTools = (server: McpServer): void => {
 
     defineTool(server, {
         name: "analytics_whatsapp_limit",
+        title: "Campaign send limit",
         description: "Old name of analytics_get_campaign_send_limit.",
-        scope: "read",
         hidden: true,
         inputSchema: {},
         handler: async () => {
@@ -150,8 +142,8 @@ export const registerAnalyticsTools = (server: McpServer): void => {
 
     defineTool(server, {
         name: "analytics_auto_reply_logs",
+        title: "Automation replies",
         description: "Old name of analytics_list_auto_replies.",
-        scope: "read",
         hidden: true,
         inputSchema: {
             platform: z.enum(["whatsapp"]).optional(),
@@ -166,8 +158,8 @@ export const registerAnalyticsTools = (server: McpServer): void => {
 
     defineTool(server, {
         name: "analytics_whatsapp_logs_config",
-        description: "Old name of wa_get_log_groups (now on the whatsapp server).",
-        scope: "read",
+        title: "Get log groups",
+        description: "Old name of wa_get_log_groups.",
         hidden: true,
         inputSchema: {},
         handler: async () => {

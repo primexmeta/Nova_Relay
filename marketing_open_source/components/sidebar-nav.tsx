@@ -47,7 +47,7 @@ const whatsappLinks: NavLink[] = [
   { href: "/whatsapp-api/documentation", label: "API", icon: Code2 },
   { href: "/logs/whatsapp", label: "WhatsApp Logs", icon: MessageCircle },
   { href: "/logs/ai", label: "AI Logs", icon: ClipboardList },
-  { href: "/mcp", label: "MCP Servers", icon: Sparkles },
+  { href: "/mcp", label: "MCP", icon: Sparkles },
 ];
 
 

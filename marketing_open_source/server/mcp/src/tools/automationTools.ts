@@ -55,34 +55,34 @@ export const registerAutomationTools = (server: McpServer): void => {
     // ─── Status and cards ─────────────────────────────────────────────────────
     defineTool(server, {
         name: "automation_get_status",
+        title: "Automation status",
         description: "Worker, WhatsApp and AI status, plus every card's on/off state.",
-        scope: "read",
         inputSchema: {},
         handler: () => getAutomationStatus(),
     });
 
     defineTool(server, {
         name: "automation_list",
+        title: "List automation cards",
         description: "All 21 automation cards: key, title, enabled, channel, last updated.",
-        scope: "read",
         inputSchema: {},
         handler: () => listAutomationCards(),
     });
 
     defineTool(server, {
         name: "automation_get_config",
+        title: "Get a card's settings",
         description: "One card's config (defaults filled in), enabled and channel. conditions_based returns its flows.",
-        scope: "read",
         inputSchema: { key: cardKey },
         handler: ({ key }) => getAutomationCard(key),
     });
 
     defineTool(server, {
         name: "automation_save_config",
+        title: "Save a card's settings",
         description:
             "Save a card's whole config with the same checks as the dashboard editor. Read it first with automation_get_config and send it back changed. " +
             "Leave enabled out to keep the card's on/off state. Not for conditions_based (use automation_save_flow).",
-        scope: "write",
         inputSchema: {
             key: cardKey,
             config: z.record(z.string(), z.any()),
@@ -93,8 +93,8 @@ export const registerAutomationTools = (server: McpServer): void => {
 
     defineTool(server, {
         name: "automation_set_enabled",
+        title: "Turn a card on or off",
         description: "Switch a card on or off. When on, the bot starts acting on WhatsApp by itself.",
-        scope: "write",
         sends: true,
         inputSchema: { key: cardKey, enabled: z.boolean() },
         handler: ({ key, enabled }) => setAutomationCardEnabled(key, enabled),
@@ -103,11 +103,11 @@ export const registerAutomationTools = (server: McpServer): void => {
     // ─── Previews and tests (nothing is sent) ─────────────────────────────────
     defineTool(server, {
         name: "automation_preview",
+        title: "Preview a card",
         description:
             "Preview a card on sample input; nothing is sent. Uses the saved config unless config is given. " +
             "prompt_based needs conversation (calls the AI model, costs money); faq needs input; command_based needs text. " +
             "invite_tracker, scheduled_actions, giveaway and quiz_poll_challenge need nothing else.",
-        scope: "read",
         inputSchema: {
             key: z.enum(PREVIEW_KEYS),
             config: configArg,
@@ -127,9 +127,9 @@ export const registerAutomationTools = (server: McpServer): void => {
 
     defineTool(server, {
         name: "automation_test_moderation",
+        title: "Test moderation on a message",
         description:
             "Would automod or hate-speech moderation act on this message? Nothing is deleted. hate_speech_prevention may call the AI model.",
-        scope: "read",
         inputSchema: {
             key: z.enum(MODERATION_KEYS),
             config: configArg,
@@ -144,8 +144,8 @@ export const registerAutomationTools = (server: McpServer): void => {
 
     defineTool(server, {
         name: "automation_get_moderation_status",
+        title: "Moderation admin check",
         description: "Is the bot an admin in each group automod or hate-speech moderation watches.",
-        scope: "read",
         inputSchema: { key: z.enum(MODERATION_KEYS), config: configArg },
         handler: ({ key, config }) => moderationStatusCard(key, config),
     });
@@ -153,8 +153,8 @@ export const registerAutomationTools = (server: McpServer): void => {
     // ─── Sends now ────────────────────────────────────────────────────────────
     defineTool(server, {
         name: "automation_send_scheduled_now",
+        title: "Send a scheduled message now",
         description: "Send one scheduled message to its numbers and groups right now. Uses the saved config unless config is given.",
-        scope: "write",
         sends: true,
         inputSchema: { item_id: z.string(), config: configArg },
         handler: ({ item_id, config }) => sendScheduledNow(config, item_id),
@@ -162,8 +162,8 @@ export const registerAutomationTools = (server: McpServer): void => {
 
     defineTool(server, {
         name: "automation_post_engagement_now",
+        title: "Post engagement now",
         description: "Post a quiz, poll or daily challenge in its groups right now.",
-        scope: "write",
         sends: true,
         inputSchema: { id: z.string(), config: configArg },
         handler: ({ id, config }) => postEngagementNow(config, id),
@@ -171,8 +171,8 @@ export const registerAutomationTools = (server: McpServer): void => {
 
     defineTool(server, {
         name: "automation_end_giveaway_now",
+        title: "End a giveaway now",
         description: "End a giveaway now: draw the winners and announce them in the groups.",
-        scope: "write",
         sends: true,
         inputSchema: { id: z.string(), config: configArg },
         handler: ({ id, config }) => endGiveawayNowCard(config, id),
@@ -180,8 +180,8 @@ export const registerAutomationTools = (server: McpServer): void => {
 
     defineTool(server, {
         name: "automation_reroll_giveaway",
+        title: "Pick another giveaway winner",
         description: "Pick one more giveaway winner and announce it.",
-        scope: "write",
         sends: true,
         inputSchema: { id: z.string(), config: configArg },
         handler: ({ id, config }) => rerollGiveawayCard(config, id),
@@ -190,49 +190,48 @@ export const registerAutomationTools = (server: McpServer): void => {
     // ─── Lists owned by cards ─────────────────────────────────────────────────
     defineTool(server, {
         name: "automation_get_invite_leaderboard",
+        title: "Invite leaderboard",
         description: "Invite tracker leaderboard per group.",
-        scope: "read",
         inputSchema: {},
         handler: () => getInviteLeaderboard(),
     });
 
     defineTool(server, {
         name: "automation_reset_invite_counts",
+        title: "Reset a group's invite counts",
         description: "Delete one group's invite counts.",
-        scope: "admin",
-        destructive: true,
         inputSchema: { group_id: z.string().describe("WhatsApp group id, ends with @g.us") },
         handler: ({ group_id }) => resetInviteCounts(group_id),
     });
 
     defineTool(server, {
         name: "automation_list_unanswered_faq",
+        title: "Unanswered FAQ questions",
         description: "Questions the FAQ menu could not match, most asked first.",
-        scope: "read",
         inputSchema: { limit: z.number().int().min(1).max(500).optional() },
         handler: ({ limit }) => listUnansweredFaqQuestions(limit ?? 10),
     });
 
     defineTool(server, {
         name: "automation_list_command_submissions",
+        title: "Command flow answers",
         description: "Answers collected by command flows, newest first.",
-        scope: "read",
         inputSchema: { limit: z.number().int().min(1).max(1000).optional() },
         handler: ({ limit }) => getCommandSubmissions(limit ?? 200),
     });
 
     defineTool(server, {
         name: "automation_list_drip_enrollments",
+        title: "List drip enrollments",
         description: "Contacts in the drip sequence, most recently enrolled first.",
-        scope: "read",
         inputSchema: { status: z.enum(DRIP_STATUSES).optional(), limit: z.number().int().min(1).max(500).optional() },
         handler: ({ status, limit }) => listDripEnrollments({ status, limit }),
     });
 
     defineTool(server, {
         name: "automation_stop_drip_enrollment",
+        title: "Stop a drip enrollment",
         description: "Stop the drip sequence for one enrollment.",
-        scope: "write",
         inputSchema: { id: z.string() },
         handler: ({ id }) => stopDripEnrollment(id),
     });
@@ -240,16 +239,16 @@ export const registerAutomationTools = (server: McpServer): void => {
     // ─── Conditional flows ────────────────────────────────────────────────────
     defineTool(server, {
         name: "automation_list_flows",
+        title: "List flows",
         description: "Conditional (keyword-triggered) flows, newest first.",
-        scope: "read",
         inputSchema: { platform },
         handler: () => listFlows(),
     });
 
     defineTool(server, {
         name: "automation_save_flow",
+        title: "Create or change a flow",
         description: "Create a flow (name required) or, with id, change only the fields given.",
-        scope: "write",
         inputSchema: { id: z.string().optional(), ...flowFields },
         handler: (args) => saveFlow(args),
     });
@@ -257,8 +256,8 @@ export const registerAutomationTools = (server: McpServer): void => {
     // old name, kept for one release (F28)
     defineTool(server, {
         name: "automation_upsert_flow",
+        title: "Create or change a flow",
         description: "Old name of automation_save_flow.",
-        scope: "write",
         hidden: true,
         inputSchema: { platform, id: z.string().optional(), ...flowFields },
         handler: ({ platform: _p, ...args }) => saveFlow(args),
@@ -266,17 +265,16 @@ export const registerAutomationTools = (server: McpServer): void => {
 
     defineTool(server, {
         name: "automation_delete_flow",
+        title: "Delete a flow",
         description: "Delete a conditional flow.",
-        scope: "admin",
-        destructive: true,
         inputSchema: { id: z.string() },
         handler: ({ id }) => deleteFlow(id),
     });
 
     defineTool(server, {
         name: "automation_generate_flow",
+        title: "Draft a flow with AI",
         description: "AI draft of a conditional flow from a plain-English request (or an edit of current). Saves nothing; save it with automation_save_flow. Calls the AI model.",
-        scope: "read",
         inputSchema: { prompt: z.string().min(3).max(2000), current: z.record(z.string(), z.any()).optional() },
         handler: ({ prompt, current }) => generateFlowDraft(prompt, current),
     });
@@ -284,16 +282,16 @@ export const registerAutomationTools = (server: McpServer): void => {
     // ─── Master switches ──────────────────────────────────────────────────────
     defineTool(server, {
         name: "automation_get_settings",
+        title: "Get master switches",
         description: "Master switches: AI replies on, conditional flows on, AI reply delay in seconds.",
-        scope: "read",
         inputSchema: { platform },
         handler: () => getAutomationMasterSettings(),
     });
 
     defineTool(server, {
         name: "automation_update_settings",
+        title: "Change master switches",
         description: "Change the master switches. Only the fields given change.",
-        scope: "write",
         inputSchema: {
             platform,
             ai_enabled: z.boolean().optional(),

@@ -6,7 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Client } from "whatsapp-web.js";
 import { mcpAuth } from "./auth";
 import { log } from "../../config/src/logger";
-import { MCP_SERVERS, type McpServerDef } from "./registry";
+import { buildMcpServer } from "./server";
 import { hostHeaderValidation } from "@modelcontextprotocol/sdk/server/middleware/hostHeaderValidation.js";
 import { issuer } from "../../oauth/src/config";
 
@@ -58,7 +58,7 @@ const allowedHosts = (): string[] => {
 const checkHost: AuthMiddleware = (req, res, next) => hostHeaderValidation(allowedHosts())(req, res, next);
 
 /**
- * Mount a single Streamable-HTTP MCP server at `path`.
+ * Mount the Streamable-HTTP MCP server at `path`.
  *
  * Stateful sessions: an `initialize` POST (no session id) spins up a transport +
  * server bound to a generated `mcp-session-id` and to the caller who opened it;
@@ -152,50 +152,28 @@ const mountMcpEndpoint = (app: Express, { path, buildServer, authenticate }: Mou
     app.delete(path, checkHost, authenticate, handleSessionRequest);
 };
 
-export interface MountMcpServersOptions {
+export interface MountMcpServerOptions {
     /** Returns the live, ready WhatsApp client, or null when unavailable. */
     getClient: () => Client | null;
-    /** Base path for the suite. Defaults to "/mcp". */
-    basePath?: string;
+    /** Defaults to "/mcp". */
+    path?: string;
     /** Override the auth guard (used by tests). Defaults to {@link mcpAuth}. */
     authenticate?: AuthMiddleware;
-    /** Override which servers to mount. Defaults to the full {@link MCP_SERVERS} registry. */
-    servers?: McpServerDef[];
 }
 
 /**
- * Mount the whole MCP suite on an existing Express app — one independent MCP
- * server per registry entry at `${basePath}/${name}` — plus an unauthenticated
- * discovery route at `${basePath}` listing the available servers.
+ * Mount the one MCP endpoint (default /mcp). There is no discovery listing; anything under /mcp/... (the old
+ * per-server URLs) answers a JSON 404 that names the one URL.
  */
-export const mountMcpServers = (app: Express, options: MountMcpServersOptions): void => {
-    const basePath = options.basePath ?? "/mcp";
-    const authenticate = options.authenticate ?? mcpAuth;
-    const servers = options.servers ?? MCP_SERVERS;
-
-    for (const def of servers) {
-        mountMcpEndpoint(app, {
-            path: `${basePath}/${def.name}`,
-            buildServer: () => def.build({ getClient: options.getClient }),
-            authenticate,
-        });
-    }
-
-    // Discovery: list the mounted MCP servers and their endpoints.
-    app.get(basePath, (_req: Request, res: Response) => {
-        res.json({
-            servers: servers.map((s) => ({
-                name: s.name,
-                title: s.title,
-                description: s.description,
-                endpoint: `${basePath}/${s.name}`,
-            })),
-        });
+export const mountMcpServer = (app: Express, options: MountMcpServerOptions): void => {
+    const path = options.path ?? "/mcp";
+    mountMcpEndpoint(app, {
+        path,
+        buildServer: () => buildMcpServer({ getClient: options.getClient, serverKey: "mcp" }),
+        authenticate: options.authenticate ?? mcpAuth,
     });
-    // Anything else on the bare path (a client pointed at /mcp instead of a server URL): JSON, not Express's HTML 404.
-    app.all(basePath, (_req: Request, res: Response) => {
-        res.status(404).json({ error: "not_found", message: `Use a server endpoint: ${servers.map((s) => `${basePath}/${s.name}`).join(", ")}` });
+    app.all(`${path}/*splat`, (_req: Request, res: Response) => {
+        res.status(404).json({ error: "not_found", message: `There is one MCP URL: ${issuer()}${path}` });
     });
-
-    log.api(`MCP suite mounted: ${servers.map((s) => `${basePath}/${s.name}`).join(", ")}`);
+    log.api(`MCP mounted: ${path}`);
 };

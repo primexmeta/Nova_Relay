@@ -51,22 +51,22 @@ const req = async (method: string, p: string, body?: unknown) => {
 
 beforeAll(async () => {
     const { default: routes } = await import("../../server/routes");
-    const { mountMcpServers } = await import("../../server/mcp");
+    const { mountMcpServer } = await import("../../server/mcp");
     const app = express();
     app.use(express.json());
     app.use("/v1", routes);
-    mountMcpServers(app, { getClient: () => null });
+    mountMcpServer(app, { getClient: () => null });
     await new Promise<void>((r) => {
         httpServer = app.listen(0, () => r());
     });
     base = `http://127.0.0.1:${(httpServer.address() as { port: number }).port}`;
     const connect = async (p: string) => {
         const c = new McpClient({ name: `test${p}`, version: "1.0.0" });
-        await c.connect(new StreamableHTTPClientTransport(new URL(`${base}${p}`), { requestInit: { headers: bearer(await mintMcpToken(p.split("/").pop()!)) } }));
+        await c.connect(new StreamableHTTPClientTransport(new URL(`${base}${p}`), { requestInit: { headers: bearer(await mintMcpToken()) } }));
         return c;
     };
-    auto = await connect("/mcp/automation");
-    crm = await connect("/mcp/crm");
+    auto = await connect("/mcp");
+    crm = await connect("/mcp");
 });
 
 afterAll(async () => {
@@ -122,9 +122,9 @@ test("master settings upsert and flows", async () => {
     // old name still works (F28)
     expect((await callAuto("automation_upsert_flow", { platform: "whatsapp", id, name: "Prices" })).parsed.name).toBe("Prices");
 
-    expect((await callAuto("automation_delete_flow", { id })).isError).toBe(true); // no confirm
-    expect((await callAuto("automation_delete_flow", { id, confirm: true })).isError).toBe(false);
-    const missing = await callAuto("automation_delete_flow", { id, confirm: true });
+    // deletes need no confirm: the delete level and the daily delete limit guard them
+    expect((await callAuto("automation_delete_flow", { id })).isError).toBe(false);
+    const missing = await callAuto("automation_delete_flow", { id });
     expect(missing.isError).toBe(true);
     expect(missing.text).toMatch(/No flow/);
 });
@@ -156,6 +156,6 @@ test("lists and webhook contacts", async () => {
     expect((await req("POST", "/webhook-contacts", { username: "Dup", contact_number: "15550001111" })).status).toBe(409);
     const off = await callCrm("crm_update_webhook_contact", { id: added.body.id, is_active: false });
     expect(off.parsed.is_active).toBe(false);
-    expect((await callCrm("crm_delete_webhook_contact", { id: added.body.id, confirm: true })).isError).toBe(false);
+    expect((await callCrm("crm_delete_webhook_contact", { id: added.body.id })).isError).toBe(false);
     expect((await req("DELETE", `/webhook-contacts/${added.body.id}`)).status).toBe(404);
 });

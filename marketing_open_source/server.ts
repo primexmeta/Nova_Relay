@@ -1,7 +1,7 @@
 /**
  * The whole app in one Node process.
  *
- *   /v1/*, /mcp, /mcp/*, /health  -> the Express API (server/app.ts)
+ *   /v1/*, /mcp, /mcp/*, /health  -> the Express API (server/app.ts); /mcp is the one MCP URL, /mcp/* a JSON 404
  *   /oauth/*, /.well-known/oauth-* -> MCP OAuth (server/oauth)
  *   /files/*, /api/db, /api/realtime -> files and the dashboard's database access (server/routes/src/dbRoutes.ts)
  *   everything else               -> Next.js (the dashboard, /api routes, static files)
@@ -25,8 +25,8 @@ const API_PREFIXES = ["/v1", "/mcp", "/health", "/files", "/api/db", "/api/realt
     "/oauth", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"];
 const isApiPath = (pathname: string) =>
     API_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
-// "/mcp" is both the API's server list (JSON) and the dashboard's MCP page: a browser page load, a Next client
-// navigation (RSC header) or a server action (Next-Action header) goes to Next, everything else to the API.
+// "/mcp" is both the MCP endpoint and the dashboard's MCP page: a browser page load, a Next client navigation
+// (RSC header) or a server action (Next-Action header) goes to Next, everything else to the API.
 const isDashboardMcpPage = (pathname: string, req: import("node:http").IncomingMessage) =>
     pathname === "/mcp" &&
     Boolean(req.headers["next-action"] || req.headers["rsc"] || (req.method === "GET" && String(req.headers.accept ?? "").includes("text/html")));

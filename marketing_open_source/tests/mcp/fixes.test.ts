@@ -71,11 +71,11 @@ const rawPost = (p: string, headers: Record<string, string>, body: unknown): Pro
 
 beforeAll(async () => {
     const { default: routes } = await import("../../server/routes");
-    const { mountMcpServers } = await import("../../server/mcp");
+    const { mountMcpServer } = await import("../../server/mcp");
     const app = express();
     app.use(express.json());
     app.use("/v1", routes);
-    mountMcpServers(app, { getClient: () => null });
+    mountMcpServer(app, { getClient: () => null });
     httpServer = await listen(app);
     port = (httpServer.address() as { port: number }).port;
     base = `http://127.0.0.1:${port}`;
@@ -190,7 +190,7 @@ describe("automation settings with no row yet (F2)", () => {
 
         await getDb().from("automation_settings").delete().eq("platform", "whatsapp");
         const client = new McpClient({ name: "fixes-automation", version: "1.0.0" });
-        await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/automation`), { requestInit: { headers: bearer(await mintMcpToken("automation")) } }));
+        await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: bearer(await mintMcpToken()) } }));
         const r: any = await client.callTool({ name: "automation_update_settings", arguments: { conditional_enabled: true } });
         expect(r.isError).toBeFalsy();
         await client.close();
@@ -274,40 +274,41 @@ describe("REST API key on the REST API page (F22)", () => {
 
 describe("MCP sessions (F19)", () => {
     test("unknown session id gets 404", async () => {
-        const crmAuth = bearer(await mintMcpToken("crm"));
-        const res = await fetch(`${base}/mcp/crm`, {
+        const crmAuth = bearer(await mintMcpToken());
+        const res = await fetch(`${base}/mcp`, {
             method: "POST",
             headers: { ...mcpHeaders, ...crmAuth, "mcp-session-id": "00000000-0000-0000-0000-000000000000" },
             body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
         });
         expect(res.status).toBe(404);
-        const del = await fetch(`${base}/mcp/crm`, { method: "DELETE", headers: { ...crmAuth, "mcp-session-id": "nope" } });
+        const del = await fetch(`${base}/mcp`, { method: "DELETE", headers: { ...crmAuth, "mcp-session-id": "nope" } });
         expect(del.status).toBe(404);
     });
 
     test("a Host that is not this server is refused", async () => {
-        const crmAuth = bearer(await mintMcpToken("crm"));
-        const bad = await rawPost("/mcp/crm", { ...mcpHeaders, ...crmAuth, host: "evil.example" }, initBody);
+        const crmAuth = bearer(await mintMcpToken());
+        const bad = await rawPost("/mcp", { ...mcpHeaders, ...crmAuth, host: "evil.example" }, initBody);
         expect(bad.status).toBe(403);
-        const good = await rawPost("/mcp/crm", { ...mcpHeaders, ...crmAuth, host: `localhost:${port}` }, initBody);
+        const good = await rawPost("/mcp", { ...mcpHeaders, ...crmAuth, host: `localhost:${port}` }, initBody);
         expect(good.status).toBe(200);
         expect(good.headers["mcp-session-id"]).toBeTruthy();
     });
 
     test("a session belongs to the caller who opened it, and ends after 30 idle minutes", async () => {
-        const { mountMcpServers, MCP_SERVERS } = await import("../../server/mcp");
+        const { mountMcpServer } = await import("../../server/mcp");
+        const { everyTool } = await import("../../lib/mcp/catalogue");
         const { MCP_SESSION_IDLE_MS } = await import("../../server/mcp/src/transport");
         // test auth: the caller is whoever x-test-user names
         const authenticate = (req: Request, _res: Response, next: NextFunction) => {
-            req.caller = { kind: "oauth", scopes: ["read", "write", "admin"], clientId: String(req.headers["x-test-user"] ?? "") };
+            req.caller = { kind: "oauth", scopes: [], clientId: String(req.headers["x-test-user"] ?? ""), subject: String(req.headers["x-test-user"] ?? ""), tools: everyTool() };
             next();
         };
         vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
         const app = express();
         app.use(express.json());
-        mountMcpServers(app, { getClient: () => null, authenticate, servers: MCP_SERVERS.filter((s) => s.name === "analytics") });
+        mountMcpServer(app, { getClient: () => null, authenticate });
         const server = await listen(app);
-        const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/mcp/analytics`;
+        const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/mcp`;
         try {
             const init = await fetch(url, { method: "POST", headers: { ...mcpHeaders, "x-test-user": "alice" }, body: JSON.stringify(initBody) });
             expect(init.status).toBe(200);

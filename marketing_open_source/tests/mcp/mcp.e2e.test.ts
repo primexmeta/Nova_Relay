@@ -1,7 +1,7 @@
 /**
- * End-to-end test for the WhatsApp MCP server.
+ * End-to-end test for the MCP endpoint.
  *
- * Boots a real Express app, mounts the MCP suite at /mcp/<name> over the real
+ * Boots a real Express app, mounts the one MCP server at /mcp over the real
  * Streamable-HTTP transport, then drives it with a real MCP SDK client over
  * HTTP — initialize handshake, tools/list and tools/call — asserting on the
  * structured results. The live WhatsApp client is replaced with an in-memory
@@ -15,10 +15,10 @@ import type { Server } from "http";
 import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { makeFakeClient } from "./fakeClient";
-import { mintMcpTokens } from "../oauthToken";
+import { mintMcpToken } from "../oauthToken";
 
 // Ensure the env vars that server/config/src/env.ts requires exist BEFORE importing
-// any backend module (mountMcpServers → auth → jwt → env). Real values from .env
+// any backend module (mountMcpServer → auth → jwt → env). Real values from .env
 // are kept if already present; otherwise these dummies let the module load.
 const ENV_DEFAULTS: Record<string, string> = {
     APP_SECRET: "test-app-secret",
@@ -29,8 +29,8 @@ for (const [k, v] of Object.entries(ENV_DEFAULTS)) {
 const MCP_API_KEY = "e2e-test-mcp-key";
 process.env.MCP_API_KEY = MCP_API_KEY;
 // MCP is OAuth only: tokens are minted through server/oauth (tests/oauthToken.ts)
-const tokens: Record<string, string> = {};
-const authFor = (serverPath: string) => ({ authorization: `Bearer ${tokens[serverPath.split("/").pop()!]}` });
+let token = "";
+const authFor = () => ({ authorization: `Bearer ${token}` });
 
 let httpServer: Server;
 let basePort: number;
@@ -48,12 +48,12 @@ const makeCaller = (client: McpClient) => async (name: string, args: Record<stri
     return { isError: Boolean(result?.isError), text, parsed };
 };
 
-/** Connect a fresh MCP client to one of the suite's servers on the shared app. */
-const connectTo = async (serverPath: string): Promise<McpClient> => {
-    const client = new McpClient({ name: `e2e${serverPath.replace(/\//g, "-")}`, version: "1.0.0" });
+/** Connect a fresh MCP client to /mcp on the shared app. */
+const connectTo = async (name: string): Promise<McpClient> => {
+    const client = new McpClient({ name: `e2e-${name}`, version: "1.0.0" });
     await client.connect(
-        new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${basePort}${serverPath}`), {
-            requestInit: { headers: authFor(serverPath) },
+        new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${basePort}/mcp`), {
+            requestInit: { headers: authFor() },
         })
     );
     return client;
@@ -63,23 +63,23 @@ const callJson = (name: string, args: Record<string, unknown> = {}) => makeCalle
 
 beforeAll(async () => {
     // Dynamic import so the env defaults above are in place first.
-    const { mountMcpServers } = await import("../../server/mcp");
-    Object.assign(tokens, await mintMcpTokens(["whatsapp", "analytics", "crm", "automation", "all"]));
+    const { mountMcpServer } = await import("../../server/mcp");
+    token = await mintMcpToken();
 
     const app = express();
     app.use(express.json());
-    mountMcpServers(app, { getClient: () => makeFakeClient() });
+    mountMcpServer(app, { getClient: () => makeFakeClient() });
 
     await new Promise<void>((resolve) => {
         httpServer = app.listen(0, () => resolve());
     });
     basePort = (httpServer.address() as { port: number }).port;
-    const url = new URL(`http://127.0.0.1:${basePort}/mcp/whatsapp`);
+    const url = new URL(`http://127.0.0.1:${basePort}/mcp`);
 
     mcp = new McpClient({ name: "mcp-e2e-test", version: "1.0.0" });
     await mcp.connect(
         new StreamableHTTPClientTransport(url, {
-            requestInit: { headers: authFor("/mcp/whatsapp") },
+            requestInit: { headers: authFor() },
         })
     );
 });
@@ -89,12 +89,12 @@ afterAll(async () => {
     await new Promise<void>((resolve) => httpServer?.close(() => resolve()));
 });
 
-describe("WhatsApp MCP server (e2e over HTTP)", () => {
+describe("MCP endpoint (e2e over HTTP)", () => {
     test("lists a broad set of grouped tools", async () => {
         const { tools } = await mcp.listTools();
         const names = tools.map((t) => t.name);
 
-        expect(tools.length).toBeGreaterThan(40);
+        expect(tools.length).toBe(171);
         // one representative tool per domain
         for (const expected of [
             "wa_list_contacts",
@@ -126,15 +126,12 @@ describe("WhatsApp MCP server (e2e over HTTP)", () => {
         expect(Array.isArray(res.parsed)).toBe(true);
     });
 
-    test("destructive tools need confirm: true", async () => {
-        const refused = await callJson("wa_leave_group", { groupId: "120363000000000000@g.us" });
-        expect(refused.isError).toBe(true);
-        expect(refused.text).toContain("confirm: true");
-        const left = await callJson("wa_leave_group", { groupId: "120363000000000000@g.us", confirm: true });
+    test("a delete runs without confirm", async () => {
+        const left = await callJson("wa_leave_group", { groupId: "120363000000000000@g.us" });
         expect(left.isError).toBe(false);
-
-        const everyone = await callJson("wa_delete_message", { messageId: "abc@c.us", everyone: true });
-        expect(everyone.isError).toBe(true);
+        // confirm is no longer an argument: sending it is a validation error
+        const extra = await callJson("wa_leave_group", { groupId: "120363000000000000@g.us", confirm: true });
+        expect(extra.isError).toBe(true);
 
         const noTarget = await callJson("wa_approve_membership_requests", { groupId: "120363000000000000@g.us" });
         expect(noTarget.isError).toBe(true);
@@ -249,42 +246,27 @@ describe("WhatsApp MCP server (e2e over HTTP)", () => {
     });
 });
 
-describe("Analytics / CRM / Automation MCP servers (e2e over HTTP)", () => {
-    test("the suite exposes one server per channel via discovery", async () => {
-        const res = await fetch(`http://127.0.0.1:${basePort}/mcp`);
-        const body: any = await res.json();
-        const names = body.servers.map((s: any) => s.name);
+describe("Analytics / CRM / Automation tools on the one endpoint", () => {
+    test("/mcp/whatsapp is a JSON 404 and there is no discovery listing", async () => {
+        const old = await fetch(`http://127.0.0.1:${basePort}/mcp/whatsapp`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+        expect(old.status).toBe(404);
+        const body: any = await old.json();
+        expect(body.message).toContain("/mcp");
+        const discovery = await fetch(`http://127.0.0.1:${basePort}/mcp`);
+        expect(discovery.status).toBe(401); // GET /mcp is the MCP stream, behind sign-in; no server list
+    });
+
+    test("analytics and crm tools are listed on /mcp", async () => {
+        const client = await connectTo("lists");
+        const names = (await client.listTools()).tools.map((t) => t.name);
         expect(names).toEqual(
-            expect.arrayContaining([
-                "whatsapp",
-                "analytics",
-                "crm",
-                "automation",
-            ])
+            expect.arrayContaining(["analytics_get_api_send_limit", "analytics_list_auto_replies", "crm_list_audiences", "crm_check_opt_out", "crm_mark_opted_out", "crm_schedule_campaign", "crm_list_templates"])
         );
-        for (const gone of ["email", "sms", "insta"]) expect(names).not.toContain(gone);
-        // every server advertises its endpoint path
-        for (const s of body.servers) expect(s.endpoint).toBe(`/mcp/${s.name}`);
+        await client.close();
     });
 
-    test("analytics + crm servers list their tools", async () => {
-        const analytics = await connectTo("/mcp/analytics");
-        const aNames = (await analytics.listTools()).tools.map((t) => t.name);
-        expect(aNames).toEqual(
-            expect.arrayContaining(["analytics_get_api_send_limit", "analytics_list_auto_replies"])
-        );
-        await analytics.close();
-
-        const crm = await connectTo("/mcp/crm");
-        const cNames = (await crm.listTools()).tools.map((t) => t.name);
-        expect(cNames).toEqual(
-            expect.arrayContaining(["crm_list_audiences", "crm_check_opt_out", "crm_mark_opted_out", "crm_schedule_campaign", "crm_list_templates"])
-        );
-        await crm.close();
-    });
-
-    test("automation server lists tools and validates input", async () => {
-        const automation = await connectTo("/mcp/automation");
+    test("automation tools are listed and validate input", async () => {
+        const automation = await connectTo("automation");
         const call = makeCaller(automation);
         const names = (await automation.listTools()).tools.map((t) => t.name);
         expect(names).toEqual(
@@ -318,7 +300,7 @@ describe("MCP auth", () => {
         params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "auth-test", version: "1.0.0" } },
     };
     const post = (headers: Record<string, string>) =>
-        fetch(`http://127.0.0.1:${basePort}/mcp/whatsapp`, {
+        fetch(`http://127.0.0.1:${basePort}/mcp`, {
             method: "POST",
             headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers },
             body: JSON.stringify(initBody),
@@ -333,7 +315,7 @@ describe("MCP auth", () => {
     test("refuses a request with no credentials and points at the OAuth metadata", async () => {
         const res = await post({});
         expect(res.status).toBe(401);
-        expect(res.headers.get("www-authenticate") ?? "").toContain("/.well-known/oauth-protected-resource/mcp/whatsapp");
+        expect(res.headers.get("www-authenticate") ?? "").toContain("/.well-known/oauth-protected-resource/mcp\"");
     });
 
     test("refuses x-api-key on /mcp (MCP is OAuth only; the key is for REST)", async () => {
@@ -347,13 +329,29 @@ describe("MCP auth", () => {
         expect(res.status).toBe(401);
     });
 
-    test("refuses an OAuth token minted for another MCP server", async () => {
-        const res = await post({ authorization: `Bearer ${tokens.crm}` });
+    test("refuses a token whose resource is an old /mcp/<name> URL", async () => {
+        const { getDb } = await import("../../lib/db");
+        const { newSecret, sha256Hex, isoIn } = await import("../../server/oauth/src/crypto");
+        const { issuer } = await import("../../server/oauth/src/config");
+        const db = getDb();
+        const live = await db.from("oauth_tokens").select("grant_id, client_id").eq("kind", "access").limit(1).single();
+        const old = newSecret("mkt_at_");
+        const ins = await db.from("oauth_tokens").insert({
+            kind: "access",
+            token_hash: sha256Hex(old),
+            grant_id: live.data.grant_id,
+            client_id: live.data.client_id,
+            resource: `${issuer()}/mcp/crm`,
+            scopes: ["read"],
+            expires_at: isoIn(3600),
+        });
+        expect(ins.error).toBeNull();
+        const res = await post({ authorization: `Bearer ${old}` });
         expect(res.status).toBe(401);
     });
 
-    test("accepts the OAuth token for this server", async () => {
-        const res = await post(authFor("/mcp/whatsapp"));
+    test("accepts the OAuth token for /mcp", async () => {
+        const res = await post(authFor());
         expect(res.status).toBe(200);
     });
 
@@ -377,19 +375,19 @@ describe("WhatsApp MCP server — client not ready", () => {
     let mcp2: McpClient;
 
     beforeAll(async () => {
-        const { mountMcpServers } = await import("../../server/mcp");
+        const { mountMcpServer } = await import("../../server/mcp");
         const app = express();
         app.use(express.json());
         // getClient returns null → tools should fail cleanly, not crash.
-        mountMcpServers(app, { getClient: () => null });
+        mountMcpServer(app, { getClient: () => null });
         await new Promise<void>((resolve) => {
             server2 = app.listen(0, () => resolve());
         });
         const port = (server2.address() as { port: number }).port;
         mcp2 = new McpClient({ name: "mcp-e2e-test-2", version: "1.0.0" });
         await mcp2.connect(
-            new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp/whatsapp`), {
-                requestInit: { headers: authFor("/mcp/whatsapp") },
+            new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp`), {
+                requestInit: { headers: authFor() },
             })
         );
     });

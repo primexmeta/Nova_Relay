@@ -13,7 +13,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_send_location",
         title: "Send location",
         description: "Send a location pin to a chat. Goes out at once; skips opted-out people; shared limit of 20 immediate sends a minute.",
-        scope: "write",
         sends: true,
         inputSchema: {
             chatId: z.string(),
@@ -37,7 +36,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_send_poll",
         title: "Send poll",
         description: "Send a poll (2 to 12 options) to a chat. Goes out at once; skips opted-out people; shared immediate-send limit.",
-        scope: "write",
         sends: true,
         inputSchema: {
             chatId: z.string(),
@@ -60,7 +58,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_get_poll_votes",
         title: "Get poll votes",
         description: "The votes on a poll message.",
-        scope: "read",
         inputSchema: { messageId: z.string() },
         handler: ({ messageId }) => svc.getPollVotes(ctx.resolveClient(), messageId),
     });
@@ -69,7 +66,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_send_contact_card",
         title: "Send contact card",
         description: "Share a contact's card in a chat. Goes out at once; skips opted-out people; shared immediate-send limit.",
-        scope: "write",
         sends: true,
         inputSchema: { chatId: z.string(), contactId: z.string() },
         handler: async ({ chatId, contactId }) => {
@@ -89,7 +85,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_list_labels",
         title: "List labels",
         description: "List the WhatsApp Business labels.",
-        scope: "read",
         inputSchema: {},
         handler: () => svc.listLabels(ctx.resolveClient()),
     });
@@ -98,7 +93,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_get_chat_labels",
         title: "Get chat labels",
         description: "The labels on a chat.",
-        scope: "read",
         inputSchema: { chatId: z.string() },
         handler: ({ chatId }) => svc.getChatLabels(ctx.resolveClient(), chatId),
     });
@@ -107,7 +101,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_get_chats_by_label",
         title: "Get chats by label",
         description: "List the chats that have a label.",
-        scope: "read",
         inputSchema: { labelId: z.string() },
         handler: ({ labelId }) => svc.getChatsByLabel(ctx.resolveClient(), labelId),
     });
@@ -117,7 +110,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         title: "Set chat labels",
         description:
             "Replace the labels on one or more chats: each chat ends up with exactly labelIds. Labels not in the list are removed; an empty list removes them all.",
-        scope: "write",
         inputSchema: { chatIds: z.array(z.string()).min(1), labelIds: z.array(z.string()) },
         handler: ({ chatIds, labelIds }) => svc.setChatLabels(ctx.resolveClient(), chatIds, labelIds),
     });
@@ -127,7 +119,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_set_presence",
         title: "Set presence",
         description: "Show the account as online (available) or offline.",
-        scope: "write",
         sends: true,
         inputSchema: { available: z.boolean() },
         handler: ({ available }) => svc.setPresence(ctx.resolveClient(), available),
@@ -137,7 +128,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_set_status",
         title: "Set About text",
         description: "Change the account's About text.",
-        scope: "write",
         sends: true,
         inputSchema: { status: z.string().max(139) },
         handler: ({ status }) => svc.setStatus(ctx.resolveClient(), status),
@@ -147,7 +137,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_set_display_name",
         title: "Set display name",
         description: "Change the account's display name.",
-        scope: "write",
         sends: true,
         inputSchema: { displayName: z.string().min(1).max(25) },
         handler: ({ displayName }) => svc.setDisplayName(ctx.resolveClient(), displayName),
@@ -157,7 +146,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_send_typing_state",
         title: "Send typing or recording state",
         description: "Show typing or recording in a chat, or stop it.",
-        scope: "write",
         sends: true,
         inputSchema: { chatId: z.string(), state: z.enum(["typing", "recording", "stop"]) },
         handler: ({ chatId, state }) => svc.sendTypingState(ctx.resolveClient(), chatId, state),
@@ -168,7 +156,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_get_state",
         title: "Get connection state",
         description: "The WhatsApp Web connection state (e.g. CONNECTED).",
-        scope: "read",
         inputSchema: {},
         handler: () => svc.getState(ctx.resolveClient()),
     });
@@ -178,7 +165,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         title: "Get connection info",
         description:
             "The account (number, name, platform) and state, plus the saved connection row: whether it should be connected (desired), status and the last error (status_detail).",
-        scope: "read",
         inputSchema: {},
         handler: async () => {
             const connection = await readConnection();
@@ -199,7 +185,6 @@ export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
         name: "wa_get_wweb_version",
         title: "Get WhatsApp Web version",
         description: "The WhatsApp Web version running now.",
-        scope: "read",
         inputSchema: {},
         handler: () => svc.getWWebVersion(ctx.resolveClient()),
     });

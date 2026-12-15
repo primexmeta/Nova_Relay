@@ -41,7 +41,7 @@ export const REVIEW_PAGES: ReviewPage[] = [
   { route: "/whatsapp-api/documentation", title: "WhatsApp API docs", tables: ["whatsapp_api_settings"] },
   { route: "/logs/whatsapp", title: "WhatsApp logs", tables: ["whatsapp_sending_log", "whatsapp_inbox_messages"] },
   { route: "/logs/ai", title: "AI logs", tables: ["ai_interaction_log"] },
-  { route: "/mcp", title: "MCP", tables: ["mcp_tool_log"] },
+  { route: "/mcp", title: "MCP", tables: ["mcp_tool_log", "oauth_grants", "mcp_settings", "mcp_usage"] },
   { route: "/profile", title: "Profile", tables: ["app_owner"] },
   { route: "/system-settings", title: "System settings", tables: ["system_settings", "settings"] },
 ]

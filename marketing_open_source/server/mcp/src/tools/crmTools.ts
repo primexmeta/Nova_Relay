@@ -27,7 +27,7 @@ const contactInput = z.object({
 });
 
 /**
- * crm server: audiences and their contacts and groups, the Contacts page, the opt-out list, plus templates, media and
+ * Audiences and their contacts and groups, the Contacts page, the opt-out list, plus templates, media and
  * campaigns (campaignTools.ts). Every tool calls the same server/data functions as the dashboard and /v1.
  */
 export const registerCrmTools = (server: McpServer): void => {
@@ -36,14 +36,13 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_list_audiences",
         title: "List audiences",
         description: "List audiences, newest first, with is_group and contact_count (phone contacts, or linked groups for a group audience).",
-        scope: "read",
         inputSchema: {},
         handler: () => listAudiences({ withCounts: true }),
     });
     defineTool(server, {
         name: "crm_list_whatsapp_audiences",
+        title: "List audiences",
         description: "Old name of crm_list_audiences.",
-        scope: "read",
         hidden: true,
         inputSchema: {},
         handler: () => listAudiences({ withCounts: true }),
@@ -53,7 +52,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_get_audience",
         title: "Get an audience",
         description: "One audience with a page of its contacts (newest first) and the total count.",
-        scope: "read",
         inputSchema: {
             audience_id: z.string(),
             limit: z.number().int().min(1).max(500).optional().describe("Contacts per page, default 100"),
@@ -66,7 +64,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_create_audience",
         title: "Create an audience",
         description: "Create an audience. is_group true makes a group audience (link WhatsApp groups to it); otherwise it holds phone contacts.",
-        scope: "write",
         inputSchema: {
             name: z.string().min(1).max(200),
             description: z.string().max(1000).optional(),
@@ -79,8 +76,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_delete_audience",
         title: "Delete an audience",
         description: "Delete an audience with all its contacts and linked groups. Campaigns that used it stay, without an audience.",
-        scope: "admin",
-        destructive: true,
         inputSchema: { audience_id: z.string() },
         handler: ({ audience_id }) => deleteAudience(audience_id),
     });
@@ -90,14 +85,13 @@ export const registerCrmTools = (server: McpServer): void => {
         title: "Add contacts to an audience",
         description:
             "Add phone contacts to an audience (up to 5000). A number may be in several audiences; one already in this audience is reported per row in `failed`.",
-        scope: "write",
         inputSchema: { audience_id: z.string(), contacts: z.array(contactInput).min(1).max(5000) },
         handler: ({ audience_id, contacts }) => addAudienceContacts(audience_id, contacts, "mcp_upload"),
     });
     defineTool(server, {
         name: "crm_add_whatsapp_contacts",
+        title: "Add contacts to an audience",
         description: "Old name of crm_add_audience_contacts.",
-        scope: "write",
         hidden: true,
         inputSchema: {
             audienceId: z.string(),
@@ -110,7 +104,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_update_audience_contact",
         title: "Edit an audience contact",
         description: "Change a contact's number, name, company, custom fields or subscription. Only the fields given change.",
-        scope: "write",
         inputSchema: {
             audience_id: z.string(),
             contact_id: z.string(),
@@ -127,8 +120,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_delete_audience_contacts",
         title: "Delete audience contacts",
         description: "Delete contacts from an audience, with their campaign sending history.",
-        scope: "admin",
-        destructive: true,
         inputSchema: { audience_id: z.string(), contact_ids: z.array(z.string()).min(1).max(5000) },
         handler: ({ audience_id, contact_ids }) => deleteAudienceContacts(contact_ids, audience_id),
     });
@@ -137,7 +128,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_unsubscribe_audience_contacts",
         title: "Unsubscribe audience contacts",
         description: "Mark contacts unsubscribed. Campaigns, API messages and MCP sends then skip their numbers.",
-        scope: "write",
         inputSchema: { audience_id: z.string(), contact_ids: z.array(z.string()).min(1).max(5000) },
         handler: ({ audience_id, contact_ids }) => unsubscribeAudienceContacts(contact_ids, audience_id),
     });
@@ -146,7 +136,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_list_audience_groups",
         title: "List an audience's groups",
         description: "WhatsApp groups linked to a group audience.",
-        scope: "read",
         inputSchema: { audience_id: z.string() },
         handler: ({ audience_id }) => listAudienceGroups(audience_id),
     });
@@ -155,7 +144,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_link_audience_groups",
         title: "Link groups to an audience",
         description: "Link WhatsApp groups (ids ending in @g.us, see wa_list_groups) to a group audience. Already linked groups are listed in already_linked.",
-        scope: "write",
         inputSchema: {
             audience_id: z.string(),
             groups: z.array(z.object({ group_id: z.string(), group_name: z.string().max(200).optional() })).min(1).max(500),
@@ -167,7 +155,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_unlink_audience_group",
         title: "Unlink a group",
         description: "Remove one WhatsApp group from a group audience. The group itself is not touched.",
-        scope: "write",
         inputSchema: { audience_id: z.string(), group_id: z.string() },
         handler: ({ audience_id, group_id }) => unlinkAudienceGroup(audience_id, group_id),
     });
@@ -177,7 +164,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_list_contacts",
         title: "List saved contacts",
         description: "Contacts on the Contacts page (saved numbers with the per-contact AI reply switch), newest first.",
-        scope: "read",
         inputSchema: {
             search: z.string().max(100).optional().describe("Part of a name or number"),
             audience_id: z.string().optional(),
@@ -191,7 +177,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_add_contact",
         title: "Add a saved contact",
         description: "Save a number on the Contacts page, in a contact audience.",
-        scope: "write",
         inputSchema: {
             audience_id: z.string(),
             phone_number: phone,
@@ -205,7 +190,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_set_contact_ai_reply",
         title: "AI reply on or off for a contact",
         description: "Turn AI auto-replies on or off for one saved contact.",
-        scope: "write",
         inputSchema: { contact_id: z.string(), enabled: z.boolean() },
         handler: ({ contact_id, enabled }) => setSavedContactAiReply(contact_id, enabled),
     });
@@ -216,7 +200,6 @@ export const registerCrmTools = (server: McpServer): void => {
         title: "Check opt-out",
         description:
             "Is this number opted out (replied STOP, or unsubscribed in an audience)? Any format works: +91..., 91..., 91...@c.us. Opted-out numbers get no campaigns or one-to-one sends.",
-        scope: "read",
         inputSchema: {
             contact: z.string().optional().describe("Phone number or WhatsApp id"),
             contactIdentifier: z.string().optional().describe("Old name of contact"),
@@ -229,7 +212,6 @@ export const registerCrmTools = (server: McpServer): void => {
         name: "crm_mark_opted_out",
         title: "Opt a number out",
         description: "Add a number to the opt-out list (as if it replied STOP). Campaigns, API messages, MCP sends and automations then skip it.",
-        scope: "write",
         inputSchema: {
             contact: z.string().optional().describe("Phone number or WhatsApp id"),
             contactIdentifier: z.string().optional().describe("Old name of contact"),

@@ -105,7 +105,7 @@ export default function WhatsAppApiDocsPage() {
         <p className="mt-2 text-muted-foreground">
           Every REST route, {ROUTES.length} in all. The same list is served as an OpenAPI file at{" "}
           <a href={`${base}/v1/openapi.json`} className="font-mono text-[#128C7E] hover:underline" target="_blank" rel="noreferrer">/v1/openapi.json</a>.
-          For AI assistants, use the <Link href="/mcp" className="text-[#128C7E] hover:underline">MCP servers</Link>.
+          For AI assistants, use the <Link href="/mcp" className="text-[#128C7E] hover:underline">MCP</Link>.
         </p>
       </div>
 

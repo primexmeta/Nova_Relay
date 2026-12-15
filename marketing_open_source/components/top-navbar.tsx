@@ -25,7 +25,7 @@ const routeTitles: Record<string, string> = {
   "/whatsapp-api/documentation": "Documentation",
   "/system-settings": "Settings",
   "/ai-settings": "AI",
-  "/mcp": "MCP Servers",
+  "/mcp": "MCP",
   "/profile": "Profile",
   "/logs/whatsapp": "WhatsApp Logs",
   "/logs/ai": "AI Logs",

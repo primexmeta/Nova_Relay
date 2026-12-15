@@ -14,7 +14,6 @@ export const registerInboxTools = (server: McpServer, ctx: McpContext): void => 
         title: "List inbox conversations",
         description:
             "The dashboard inbox chat list, newest activity first, with unread counts, labels and last message. Filter by unread, archived, favorite, pinned, groups, blocked, label, open/closed status or a search on name, phone or chat id.",
-        scope: "read",
         inputSchema: {
             unread: z.boolean().optional().describe("true = only chats with unread messages"),
             archived: z.boolean().optional().describe("true = archived only, false = not archived; leave out for both"),
@@ -35,7 +34,6 @@ export const registerInboxTools = (server: McpServer, ctx: McpContext): void => 
         name: "wa_get_conversation",
         title: "Get an inbox conversation",
         description: "One inbox conversation by its id or its WhatsApp chat id (e.g. 9198…@c.us, 1203…@g.us).",
-        scope: "read",
         inputSchema: { conversation_id: z.string().min(1).describe("Conversation id or WhatsApp chat id") },
         handler: ({ conversation_id }) => getInboxConversation(conversation_id),
     });
@@ -45,7 +43,6 @@ export const registerInboxTools = (server: McpServer, ctx: McpContext): void => 
         title: "List a conversation's messages",
         description:
             "Messages of one inbox conversation, oldest first within the page. Without a cursor: the newest messages. Pass next_before from the answer as `before` to go further back, or next_after as `after` to go forward.",
-        scope: "read",
         inputSchema: {
             conversation_id: z.string().min(1).describe("Conversation id or WhatsApp chat id"),
             before: z.string().optional().describe("Message id or ISO time: older messages"),
@@ -59,7 +56,6 @@ export const registerInboxTools = (server: McpServer, ctx: McpContext): void => 
         name: "wa_search_conversation_messages",
         title: "Search inbox messages",
         description: "Search stored inbox messages across all chats (or one): by text, media (photos, videos, files, voice notes) or starred. Newest first.",
-        scope: "read",
         inputSchema: {
             q: z.string().max(200).optional().describe("Words to find; needed for kind text"),
             kind: z.enum(["text", "media", "starred"]).optional().describe("Default text"),
@@ -74,7 +70,6 @@ export const registerInboxTools = (server: McpServer, ctx: McpContext): void => 
         name: "wa_start_conversation",
         title: "Start an inbox conversation",
         description: "Find or create an inbox conversation with a phone number (or a WhatsApp id), so a message can be sent to it next. Nothing is sent.",
-        scope: "write",
         inputSchema: {
             phone: z.string().max(30).optional().describe("Phone number with country code, any format"),
             name: z.string().max(120).optional().describe("Your own name for the contact"),
@@ -95,7 +90,6 @@ export const registerInboxTools = (server: McpServer, ctx: McpContext): void => 
         name: "wa_update_conversation",
         title: "Update an inbox conversation",
         description: "Rename a conversation (your own name for the contact), open or close it, or set its dashboard lists (replaces the current lists). Nothing is sent.",
-        scope: "write",
         inputSchema: {
             conversation_id: z.string().min(1),
             name: z.string().max(120).nullable().optional().describe("Empty string or null clears your name"),
@@ -114,7 +108,6 @@ export const registerInboxTools = (server: McpServer, ctx: McpContext): void => 
         title: "Import chats into the inbox",
         description:
             "Copy the phone's chats into the dashboard inbox (name, last message, unread count, pinned, archived, muted). Files, names and photos fill in afterwards. Nothing is sent.",
-        scope: "write",
         inputSchema: {},
         handler: () => importChats(ctx.resolveClient()),
     });

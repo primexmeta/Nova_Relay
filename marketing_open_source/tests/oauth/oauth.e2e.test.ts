@@ -1,7 +1,7 @@
 /**
  * MCP OAuth end to end, against an in-process Express app on a temp DATA_DIR:
  * metadata, the 401 challenge, DCR and CIMD, authorize with PKCE S256, consent, token, refresh rotation and reuse,
- * revoke, audience and scope checks, and the full flow with the MCP SDK's own OAuth client.
+ * revoke, audience checks, per-tool permission, and the full flow with the MCP SDK's own OAuth client.
  * The WhatsApp client is the in-memory fake; nothing is sent.
  *
  * Run:  npx vitest run tests/oauth
@@ -18,6 +18,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { makeFakeClient } from "../mcp/fakeClient";
+import { everyTool, readTools } from "../../lib/mcp/catalogue";
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "oauth-test-"));
 process.env.DATA_DIR = dataDir;
@@ -46,13 +47,14 @@ const register = async (meta: Record<string, unknown> = {}) => {
     const res = await fetch(`${base}/oauth/register`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ client_name: "Test app", redirect_uris: [REDIRECT], token_endpoint_auth_method: "none", ...meta }),
+        // a fresh name each time: apps with the same name share one connection
+        body: JSON.stringify({ client_name: `Test app ${randomBytes(4).toString("hex")}`, redirect_uris: [REDIRECT], token_endpoint_auth_method: "none", ...meta }),
     });
     return { status: res.status, body: (await res.json()) as Record<string, any> };
 };
 
 /** authorize -> consent (approved in-process, as the signed-in owner would) -> code */
-const getCode = async (clientId: string, opts: { resource?: string; scopes?: ("read" | "write" | "admin")[]; redirect?: string } = {}) => {
+const getCode = async (clientId: string, opts: { resource?: string; tools?: string[]; redirect?: string } = {}) => {
     const { verifier, challenge } = pkce();
     const u = new URL(`${base}/oauth/authorize`);
     u.searchParams.set("response_type", "code");
@@ -62,13 +64,13 @@ const getCode = async (clientId: string, opts: { resource?: string; scopes?: ("r
     u.searchParams.set("code_challenge_method", "S256");
     u.searchParams.set("state", "st-1");
     u.searchParams.set("scope", "read write");
-    u.searchParams.set("resource", opts.resource ?? `${base}/mcp/whatsapp`);
+    u.searchParams.set("resource", opts.resource ?? `${base}/mcp`);
     const res = await fetch(u, { redirect: "manual" });
     expect(res.status).toBe(302);
     const loc = res.headers.get("location")!;
     expect(loc.startsWith("/connect/consent?req=")).toBe(true);
     const id = new URL(loc, base).searchParams.get("req")!;
-    const decided = await oauth.decideConsent(id, { approve: true, scopes: opts.scopes ?? ["read", "write"] });
+    const decided = await oauth.decideConsent(id, { approve: true, tools: opts.tools ?? everyTool() });
     if (!("redirectTo" in decided)) throw new Error(decided.error);
     const back = new URL(decided.redirectTo);
     expect(back.searchParams.get("state")).toBe("st-1");
@@ -89,11 +91,11 @@ const mcpInit = (endpoint: string, headers: Record<string, string>) =>
 beforeAll(async () => {
     oauth = await import("../../server/oauth");
     db = await import("../../lib/db");
-    const { mountMcpServers } = await import("../../server/mcp");
+    const { mountMcpServer } = await import("../../server/mcp");
     const app = express();
     app.use(express.json());
     app.use(oauth.createOAuthRouter());
-    mountMcpServers(app, { getClient: () => makeFakeClient() });
+    mountMcpServer(app, { getClient: () => makeFakeClient() });
     await new Promise<void>((resolve) => {
         httpServer = app.listen(0, "127.0.0.1", () => resolve());
     });
@@ -108,19 +110,22 @@ afterAll(async () => {
 
 describe("metadata and challenge", () => {
     test("401 on /mcp carries resource_metadata and scope", async () => {
-        const res = await mcpInit("/mcp/crm", {});
+        const res = await mcpInit("/mcp", {});
         expect(res.status).toBe(401);
         const h = res.headers.get("www-authenticate")!;
-        expect(h).toContain(`resource_metadata="${base}/.well-known/oauth-protected-resource/mcp/crm"`);
-        expect(h).toContain('scope="read write"');
+        expect(h).toContain(`resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"`);
+        expect(h).toContain('scope="mcp"');
     });
 
-    test("protected-resource metadata names the exact server URL", async () => {
-        const prm = await (await fetch(`${base}/.well-known/oauth-protected-resource/mcp/crm`)).json();
-        expect(prm.resource).toBe(`${base}/mcp/crm`);
+    test("protected-resource metadata names the one MCP URL", async () => {
+        const prm = await (await fetch(`${base}/.well-known/oauth-protected-resource/mcp`)).json();
+        expect(prm.resource).toBe(`${base}/mcp`);
         expect(prm.authorization_servers).toEqual([base]);
         expect(prm.bearer_methods_supported).toEqual(["header"]);
-        expect((await fetch(`${base}/.well-known/oauth-protected-resource/mcp/nope`)).status).toBe(404);
+        expect(prm.scopes_supported).toEqual(["mcp"]);
+        const root = await (await fetch(`${base}/.well-known/oauth-protected-resource`)).json();
+        expect(root.resource).toBe(`${base}/mcp`);
+        expect((await fetch(`${base}/.well-known/oauth-protected-resource/mcp/crm`)).status).not.toBe(200);
     });
 
     test("authorization-server metadata", async () => {
@@ -130,7 +135,7 @@ describe("metadata and challenge", () => {
         expect(as.client_id_metadata_document_supported).toBe(true);
         expect(as.authorization_response_iss_parameter_supported).toBe(true);
         expect(as.token_endpoint).toBe(`${base}/oauth/token`);
-        expect(as.scopes_supported).toEqual(expect.arrayContaining(["read", "write", "admin", "offline_access"]));
+        expect(as.scopes_supported).toEqual(expect.arrayContaining(["mcp", "offline_access"]));
     });
 
     test("off when dev sign-in is on and the issuer is not loopback", async () => {
@@ -145,14 +150,14 @@ describe("metadata and challenge", () => {
     });
 
     test("x-api-key is refused on /mcp (OAuth only) and the 401 points at the metadata", async () => {
-        const res = await mcpInit("/mcp/whatsapp", { "x-api-key": MCP_API_KEY });
+        const res = await mcpInit("/mcp", { "x-api-key": MCP_API_KEY });
         expect(res.status).toBe(401);
-        expect(res.headers.get("www-authenticate") ?? "").toContain(`resource_metadata="${base}/.well-known/oauth-protected-resource/mcp/whatsapp"`);
+        expect(res.headers.get("www-authenticate") ?? "").toContain(`resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"`);
     });
 
     test("an HS256 token from POST /v1/auth is refused on /mcp", async () => {
         const { generateToken } = await import("../../server/config/src/jwt");
-        const res = await mcpInit("/mcp/crm", { authorization: `Bearer ${generateToken({ userId: "owner" })}` });
+        const res = await mcpInit("/mcp", { authorization: `Bearer ${generateToken({ userId: "owner" })}` });
         expect(res.status).toBe(401);
     });
 });
@@ -177,7 +182,7 @@ describe("registration", () => {
         const auth = (clientId: string) => {
             const u = new URL(`${base}/oauth/authorize`);
             const { challenge } = pkce();
-            Object.entries({ response_type: "code", client_id: clientId, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", resource: `${base}/mcp/crm` })
+            Object.entries({ response_type: "code", client_id: clientId, redirect_uri: REDIRECT, code_challenge: challenge, code_challenge_method: "S256", resource: `${base}/mcp` })
                 .forEach(([k, v]) => u.searchParams.set(k, v));
             return fetch(u, { redirect: "manual" });
         };
@@ -202,7 +207,7 @@ describe("registration", () => {
         const { code } = await getCode(body.client_id, { redirect: "http://127.0.0.1:61000/callback" });
         expect(code).toMatch(/^mkt_ac_/);
         const u = new URL(`${base}/oauth/authorize`);
-        Object.entries({ response_type: "code", client_id: body.client_id, redirect_uri: "https://app.example.com/cb2", code_challenge: pkce().challenge, code_challenge_method: "S256", resource: `${base}/mcp/crm` })
+        Object.entries({ response_type: "code", client_id: body.client_id, redirect_uri: "https://app.example.com/cb2", code_challenge: pkce().challenge, code_challenge_method: "S256", resource: `${base}/mcp` })
             .forEach(([k, v]) => u.searchParams.set(k, v));
         expect((await fetch(u, { redirect: "manual" })).status).toBe(400);
     });
@@ -210,12 +215,12 @@ describe("registration", () => {
     test("missing PKCE or an unknown resource goes back to the app as an error", async () => {
         const { body } = await register();
         const u = new URL(`${base}/oauth/authorize`);
-        Object.entries({ response_type: "code", client_id: body.client_id, redirect_uri: REDIRECT, state: "s", resource: `${base}/mcp/crm` }).forEach(([k, v]) => u.searchParams.set(k, v));
+        Object.entries({ response_type: "code", client_id: body.client_id, redirect_uri: REDIRECT, state: "s", resource: `${base}/mcp` }).forEach(([k, v]) => u.searchParams.set(k, v));
         const noPkce = await fetch(u, { redirect: "manual" });
         expect(new URL(noPkce.headers.get("location")!).searchParams.get("error")).toBe("invalid_request");
         u.searchParams.set("code_challenge", pkce().challenge);
         u.searchParams.set("code_challenge_method", "S256");
-        u.searchParams.set("resource", "https://elsewhere.example.com/mcp/crm");
+        u.searchParams.set("resource", "https://elsewhere.example.com/mcp");
         const badTarget = await fetch(u, { redirect: "manual" });
         const loc = new URL(badTarget.headers.get("location")!);
         expect(loc.searchParams.get("error")).toBe("invalid_target");
@@ -239,22 +244,39 @@ describe("tokens", () => {
         expect(tokens.access_token).toMatch(/^mkt_at_/);
         expect(tokens.refresh_token).toMatch(/^mkt_rt_/);
         expect(tokens.expires_in).toBe(3600);
-        expect((await mcpInit("/mcp/whatsapp", { authorization: `Bearer ${tokens.access_token}` })).status).toBe(200);
+        expect((await mcpInit("/mcp", { authorization: `Bearer ${tokens.access_token}` })).status).toBe(200);
 
         // reuse: refused, and what the code issued is revoked
         const again = await exchange(body.client_id, second.code, second.verifier);
         expect((await again.json()).error).toBe("invalid_grant");
-        expect((await mcpInit("/mcp/whatsapp", { authorization: `Bearer ${tokens.access_token}` })).status).toBe(401);
+        expect((await mcpInit("/mcp", { authorization: `Bearer ${tokens.access_token}` })).status).toBe(401);
     });
 
-    test("a token works only on the MCP server it was issued for", async () => {
+    test("/mcp/crm is gone; the token works on /mcp", async () => {
         const { body } = await register();
-        const c = await getCode(body.client_id, { resource: `${base}/mcp/whatsapp` });
+        const c = await getCode(body.client_id);
         const t = await (await exchange(body.client_id, c.code, c.verifier)).json();
-        expect((await mcpInit("/mcp/whatsapp", { authorization: `Bearer ${t.access_token}` })).status).toBe(200);
-        const wrong = await mcpInit("/mcp/crm", { authorization: `Bearer ${t.access_token}` });
-        expect(wrong.status).toBe(401);
-        expect(wrong.headers.get("www-authenticate")).toContain('error="invalid_token"');
+        expect(t.scope).toBe("mcp");
+        expect((await mcpInit("/mcp", { authorization: `Bearer ${t.access_token}` })).status).toBe(200);
+        const gone = await mcpInit("/mcp/crm", { authorization: `Bearer ${t.access_token}` });
+        expect(gone.status).toBe(404);
+        expect(((await gone.json()) as { message: string }).message).toContain(`${base}/mcp`);
+    });
+
+    test("authorize: scope is accepted and ignored; a missing resource means /mcp; an old server URL is refused", async () => {
+        const { body } = await register();
+        const u = new URL(`${base}/oauth/authorize`);
+        Object.entries({ response_type: "code", client_id: body.client_id, redirect_uri: REDIRECT, code_challenge: pkce().challenge, code_challenge_method: "S256", scope: "read write admin" })
+            .forEach(([k, v]) => u.searchParams.set(k, v));
+        const ok = await fetch(u, { redirect: "manual" });
+        expect(ok.headers.get("location")).toMatch(/^\/connect\/consent\?req=/);
+        const view = await oauth.loadConsentRequest(new URL(ok.headers.get("location")!, base).searchParams.get("req")!);
+        if (!("data" in view)) throw new Error(view.error);
+        expect(view.data.resource).toBe(`${base}/mcp`);
+        expect(view.data.existing).toBeNull();
+        u.searchParams.set("resource", `${base}/mcp/crm`);
+        const old = await fetch(u, { redirect: "manual" });
+        expect(new URL(old.headers.get("location")!).searchParams.get("error")).toBe("invalid_target");
     });
 
     test("refresh rotates; a retry within 60 s gets the same pair; later reuse revokes the grant", async () => {
@@ -276,7 +298,7 @@ describe("tokens", () => {
         await db.getDb().from("oauth_tokens").update({ rotated_at: new Date(Date.now() - 120_000).toISOString() }).eq("token_hash", hash);
         const reuse = await form(`${base}/oauth/token`, { grant_type: "refresh_token", client_id: body.client_id, refresh_token: t1.refresh_token });
         expect((await reuse.json()).error).toBe("invalid_grant");
-        expect((await mcpInit("/mcp/whatsapp", { authorization: `Bearer ${t2.access_token}` })).status).toBe(401);
+        expect((await mcpInit("/mcp", { authorization: `Bearer ${t2.access_token}` })).status).toBe(401);
         const after = await form(`${base}/oauth/token`, { grant_type: "refresh_token", client_id: body.client_id, refresh_token: t2.refresh_token });
         expect((await after.json()).error).toBe("invalid_grant");
     });
@@ -288,17 +310,17 @@ describe("tokens", () => {
         const r = await form(`${base}/oauth/revoke`, { client_id: body.client_id, token: t.access_token });
         expect(r.status).toBe(200);
         expect((await form(`${base}/oauth/revoke`, { client_id: body.client_id, token: "mkt_at_unknown" })).status).toBe(200);
-        expect((await mcpInit("/mcp/whatsapp", { authorization: `Bearer ${t.access_token}` })).status).toBe(401);
+        expect((await mcpInit("/mcp", { authorization: `Bearer ${t.access_token}` })).status).toBe(401);
 
         const c2 = await getCode(body.client_id);
         const t2 = await (await exchange(body.client_id, c2.code, c2.verifier)).json();
-        const listed = await oauth.listConnectedApps();
+        const listed = await oauth.listConnections();
         if (!("data" in listed)) throw new Error(listed.error);
         const app = listed.data.find((a) => a.client_id === body.client_id)!;
-        expect(app.server).toBe("whatsapp");
-        expect(app.scopes).toEqual(["read", "write"]);
-        expect("ok" in (await oauth.revokeGrant(app.grant_id))).toBe(true);
-        expect((await mcpInit("/mcp/whatsapp", { authorization: `Bearer ${t2.access_token}` })).status).toBe(401);
+        expect(app.tools.length).toBe(everyTool().length);
+        expect(app.changes_today).toBe(0);
+        expect("ok" in (await oauth.revokeConnection(app.grant_id))).toBe(true);
+        expect((await mcpInit("/mcp", { authorization: `Bearer ${t2.access_token}` })).status).toBe(401);
     });
 
     test("confidential client must send its secret", async () => {
@@ -309,25 +331,92 @@ describe("tokens", () => {
         expect((await noSecret.json()).error).toBe("invalid_client");
     });
 
-    test("a tools/call outside the token's scopes gets 403 insufficient_scope", async () => {
+    test("a tool not ticked is missing from tools/list and refused on call; ticking it applies on the next request", async () => {
         const { body } = await register();
-        const c = await getCode(body.client_id, { scopes: ["read"] });
+        const c = await getCode(body.client_id, { tools: readTools() });
         const t = await (await exchange(body.client_id, c.code, c.verifier)).json();
-        const client = new McpClient({ name: "scope-test", version: "1" });
-        await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp/whatsapp`), { requestInit: { headers: { authorization: `Bearer ${t.access_token}` } } }));
-        const sessionId = (client.transport as StreamableHTTPClientTransport).sessionId!;
-        const res = await fetch(`${base}/mcp/whatsapp`, {
-            method: "POST",
-            headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${t.access_token}`, "mcp-session-id": sessionId, "mcp-protocol-version": "2025-06-18" },
-            body: JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "wa_leave_group", arguments: { groupId: "1@g.us", confirm: true } } }),
-        });
-        expect(res.status).toBe(403);
-        const h = res.headers.get("www-authenticate")!;
-        expect(h).toContain('error="insufficient_scope"');
-        expect(h).toContain("admin");
-        const tools = await client.listTools();
-        expect(tools.tools.some((x) => x.name === "wa_leave_group")).toBe(false);
+        const client = new McpClient({ name: "tools-test", version: "1" });
+        await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${t.access_token}` } } }));
+        const before = (await client.listTools()).tools.map((x) => x.name);
+        expect(before).toContain("wa_get_state");
+        expect(before).not.toContain("wa_leave_group");
+        const refused: any = await client.callTool({ name: "wa_leave_group", arguments: { groupId: "1@g.us" } });
+        expect(refused.isError).toBe(true);
+        expect(refused.content[0].text).toContain("not switched on for this app");
+
+        const conn = await oauth.findConnection(body.client_id, null);
+        expect(conn).not.toBeNull();
+        expect("error" in (await oauth.saveConnectionTools(conn!.grant_id, []))).toBe(true);
+        const saved = await oauth.saveConnectionTools(conn!.grant_id, [...readTools(), "wa_leave_group"]);
+        if (!("data" in saved)) throw new Error(saved.error);
+        expect(saved.data.tools).toContain("wa_leave_group");
+        // same session, same token: no sign-in again
+        expect((await client.listTools()).tools.map((x) => x.name)).toContain("wa_leave_group");
+        const left: any = await client.callTool({ name: "wa_leave_group", arguments: { groupId: "1@g.us" } });
+        expect(left.isError).toBeFalsy();
         await client.close();
+    });
+});
+
+describe("connections", () => {
+    test("re-consent by the same app updates its one connection", async () => {
+        const { body } = await register();
+        await getCode(body.client_id, { tools: readTools() });
+        const first = await oauth.findConnection(body.client_id, null);
+        // the Allow page sees what it has
+        const u = new URL(`${base}/oauth/authorize`);
+        Object.entries({ response_type: "code", client_id: body.client_id, redirect_uri: REDIRECT, code_challenge: pkce().challenge, code_challenge_method: "S256" })
+            .forEach(([k, v]) => u.searchParams.set(k, v));
+        const loc = (await fetch(u, { redirect: "manual" })).headers.get("location")!;
+        const view = await oauth.loadConsentRequest(new URL(loc, base).searchParams.get("req")!);
+        if (!("data" in view)) throw new Error(view.error);
+        expect(view.data.existing?.grant_id).toBe(first!.grant_id);
+        expect(view.data.existing?.tools).toEqual(readTools());
+
+        await getCode(body.client_id, { tools: ["wa_get_state", "wa_send_text"] });
+        const listed = await oauth.listConnections();
+        if (!("data" in listed)) throw new Error(listed.error);
+        const mine = listed.data.filter((a) => a.client_id === body.client_id);
+        expect(mine).toHaveLength(1);
+        expect(mine[0].grant_id).toBe(first!.grant_id);
+        expect(mine[0].tools).toEqual(["wa_send_text", "wa_get_state"].sort((a, b) => everyTool().indexOf(a) - everyTool().indexOf(b)));
+    });
+
+    test("a new registration with the same app name lands on the same connection and takes its client id", async () => {
+        const name = `Same name ${randomBytes(4).toString("hex")}`;
+        const a = await register({ client_name: name });
+        const ca = await getCode(a.body.client_id, { tools: readTools() });
+        const ta = await (await exchange(a.body.client_id, ca.code, ca.verifier)).json();
+        const grant = (await oauth.findConnection(a.body.client_id, null))!.grant_id;
+
+        const b = await register({ client_name: `  ${name.toUpperCase()} ` });
+        const cb = await getCode(b.body.client_id, { tools: everyTool() });
+        const tb = await (await exchange(b.body.client_id, cb.code, cb.verifier)).json();
+        const conn = await oauth.getConnection(grant);
+        expect(conn?.client_id).toBe(b.body.client_id);
+        expect(conn?.tools.length).toBe(everyTool().length);
+        // the old registration's token stops; the new one works
+        expect((await mcpInit("/mcp", { authorization: `Bearer ${ta.access_token}` })).status).toBe(401);
+        expect((await mcpInit("/mcp", { authorization: `Bearer ${tb.access_token}` })).status).toBe(200);
+    });
+
+    test("approve with no tools is refused before the request is used", async () => {
+        const { body } = await register();
+        const u = new URL(`${base}/oauth/authorize`);
+        Object.entries({ response_type: "code", client_id: body.client_id, redirect_uri: REDIRECT, code_challenge: pkce().challenge, code_challenge_method: "S256" })
+            .forEach(([k, v]) => u.searchParams.set(k, v));
+        const id = new URL((await fetch(u, { redirect: "manual" })).headers.get("location")!, base).searchParams.get("req")!;
+        expect(await oauth.decideConsent(id, { approve: true, tools: ["not_a_tool", "wa_list_inbox_messages"] })).toEqual({ error: "Pick at least one tool." });
+        expect("redirectTo" in (await oauth.decideConsent(id, { approve: true, tools: ["wa_get_state"] }))).toBe(true);
+    });
+
+    test("cleanup revokes grants on old /mcp/<name> URLs", async () => {
+        const { body } = await register();
+        const ins = await db.getDb().from("oauth_grants").insert({ client_id: body.client_id, resource: `${base}/mcp/crm`, scopes: ["read"] }).select("id").single();
+        expect(ins.error).toBeNull();
+        await oauth.cleanupOAuth();
+        const row = await db.getDb().from("oauth_grants").select("revoked_at").eq("id", ins.data.id).single();
+        expect(row.data.revoked_at).toBeTruthy();
     });
 });
 
@@ -350,18 +439,18 @@ describe("full flow with the MCP SDK OAuth client", () => {
             saveCodeVerifier: (v) => { verifier = v; },
             codeVerifier: () => verifier,
         };
-        const serverUrl = new URL(`${base}/mcp/whatsapp`);
+        const serverUrl = new URL(`${base}/mcp`);
         const transport = new StreamableHTTPClientTransport(serverUrl, { authProvider: provider });
         const first = new McpClient({ name: "sdk-oauth", version: "1" });
         await expect(first.connect(transport)).rejects.toBeInstanceOf(UnauthorizedError);
         expect(authUrl).toBeDefined();
         expect(authUrl!.searchParams.get("code_challenge_method")).toBe("S256");
-        expect(authUrl!.searchParams.get("resource")).toBe(`${base}/mcp/whatsapp`);
+        expect(authUrl!.searchParams.get("resource")).toBe(`${base}/mcp`);
 
         // the browser: authorize -> consent (owner approves) -> back to the app
         const res = await fetch(authUrl!, { redirect: "manual" });
         const id = new URL(res.headers.get("location")!, base).searchParams.get("req")!;
-        const decided = await oauth.decideConsent(id, { approve: true, scopes: ["read", "write"] });
+        const decided = await oauth.decideConsent(id, { approve: true, tools: readTools() });
         if (!("redirectTo" in decided)) throw new Error(decided.error);
         await transport.finishAuth(new URL(decided.redirectTo).searchParams.get("code")!);
         expect(tokens?.access_token).toMatch(/^mkt_at_/);
@@ -374,7 +463,7 @@ describe("full flow with the MCP SDK OAuth client", () => {
         expect(state.isError).toBeFalsy();
 
         // the consent request cannot be answered twice
-        expect("error" in (await oauth.decideConsent(id, { approve: true, scopes: ["read"] }))).toBe(true);
+        expect("error" in (await oauth.decideConsent(id, { approve: true, tools: readTools() }))).toBe(true);
         await client.close();
     });
 });

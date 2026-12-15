@@ -3,15 +3,18 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import { insertMcpToolLog } from "../../data";
 import { log } from "../../config/src/logger";
-import type { Scope, RequestCaller } from "../../config/src/scopes";
+import type { RequestCaller } from "../../config/src/scopes";
+import { levelOf, permissionName, toolInfo, type McpLevel } from "../../../lib/mcp/catalogue";
+import { gateChange, releaseClaim } from "./limits";
 
-// Every MCP server gets enableAudit() before its tools are registered. It:
-//  - checks the caller's scope on every call (a tool's scope comes from defineTool, or from its annotations);
-//  - hides tools the caller's scopes do not allow (and hidden aliases) from tools/list;
-//  - logs each call to mcp_tool_log with the caller kind, client id, argument names and sizes (never the text).
+// The MCP server gets enableAudit() before its tools are registered. On every call it:
+//  - refuses a tool the OAuth app was not given (not ticked on its connection);
+//  - checks the owner's daily limits and the 2-minute repeat guard for changes (OAuth callers only);
+//  - logs the call to mcp_tool_log with the caller kind, client id, argument names and sizes (never the text).
+// tools/list leaves out hidden aliases and, for an OAuth app, every tool not ticked for it.
 
 export interface ToolPolicy {
-    scope: Scope;
+    level: McpLevel;
     hidden?: boolean;
 }
 
@@ -27,20 +30,9 @@ const policyMap = (server: McpServer): Map<string, ToolPolicy> => {
     return map;
 };
 
-/** Called by defineTool before it registers, so the audit wrapper knows the tool's scope. */
-/** Tool name -> scope across every server, so /mcp can refuse a tools/call with 403 before the transport (OAuth step-up). */
-export const toolScopeByName = new Map<string, Scope>();
-
+/** Called by defineTool before it registers, so the audit wrapper knows the tool's level. */
 export const setToolPolicy = (server: McpServer, name: string, policy: ToolPolicy): void => {
-    toolScopeByName.set(name, policy.scope);
     policyMap(server).set(name, policy);
-};
-
-/** Tools registered without defineTool: read-only -> read, destructive -> admin, anything else -> write. */
-const scopeFromAnnotations = (annotations: { readOnlyHint?: boolean; destructiveHint?: boolean } | undefined): Scope => {
-    if (annotations?.readOnlyHint) return "read";
-    if (annotations?.destructiveHint) return "admin";
-    return "write";
 };
 
 const argKeysOf = (args: unknown): string[] =>
@@ -63,57 +55,64 @@ const argSizesOf = (args: unknown): Record<string, number> => {
 const callerOf = (authInfo: AuthInfo | undefined): RequestCaller | undefined =>
     authInfo?.extra?.caller as RequestCaller | undefined;
 
+/** Whether the caller may use a tool: an OAuth app only what is ticked on its connection; no caller (stdio, tests) everything. */
+const allowed = (caller: RequestCaller | undefined, name: string): boolean =>
+    caller?.kind !== "oauth" || (caller.tools ?? []).includes(permissionName(name));
+
 /** Replace the server's tools/list handler with one that drops tools the caller may not see. */
 const filterToolsList = (server: McpServer): void => {
     if (listFiltered.has(server)) return;
     const handlers = (server.server as unknown as { _requestHandlers?: Map<string, (req: unknown, extra: any) => Promise<any>> })._requestHandlers;
     const original = handlers instanceof Map ? handlers.get("tools/list") : undefined;
     if (!handlers || !original) {
-        log.warning("MCP: could not filter tools/list by scope (SDK internals changed); every tool is listed");
+        log.warning("MCP: could not filter tools/list (SDK internals changed); every tool is listed");
         listFiltered.add(server);
         return;
     }
     const map = policyMap(server);
     handlers.set("tools/list", async (request, extra) => {
         const result = await original(request, extra);
-        const scopes = (extra?.authInfo as AuthInfo | undefined)?.scopes;
+        const caller = callerOf(extra?.authInfo as AuthInfo | undefined);
         const tools = Array.isArray(result?.tools) ? result.tools : [];
         return {
             ...result,
-            tools: tools.filter((t: { name: string }) => {
-                const policy = map.get(t.name);
-                if (policy?.hidden) return false;
-                return !scopes || !policy || scopes.includes(policy.scope);
-            }),
+            tools: tools.filter((t: { name: string }) => !map.get(t.name)?.hidden && allowed(caller, t.name)),
         };
     });
     listFiltered.add(server);
 };
 
-/**
- * Patch a McpServer so every tool registered *afterwards* is scope-checked and logged.
- * Must be applied BEFORE the tools are registered.
- */
 const isZodSchema = (v: unknown): boolean => !!v && typeof v === "object" && ("_zod" in v || "_def" in v);
 
-export const enableAudit = (server: McpServer, serverKey: string): McpServer => {
+const refusal = (text: string) => ({ content: [{ type: "text", text }], isError: true });
+
+/**
+ * Patch a McpServer so every tool registered *afterwards* is permission-checked, limited and logged.
+ * Must be applied BEFORE the tools are registered. serverKey goes into mcp_tool_log.server.
+ */
+export const enableAudit = (server: McpServer, serverKey: "mcp" | "stdio"): McpServer => {
     const original = server.registerTool.bind(server) as (...a: any[]) => any;
     const map = policyMap(server);
     (server as any).registerTool = (name: string, config: any, handler: (...a: any[]) => any) => {
-        if (!map.has(name)) map.set(name, { scope: scopeFromAnnotations(config?.annotations) });
-        if (!toolScopeByName.has(name)) toolScopeByName.set(name, map.get(name)!.scope);
+        if (!map.has(name)) {
+            const level = levelOf(name);
+            if (!level) throw new Error(`Tool ${name} is not in lib/mcp/catalogue.ts`);
+            map.set(name, { level });
+        }
         const hasInput = Boolean(config?.inputSchema);
         // A plain field map becomes a strict object, so a misspelt field is an error instead of being silently
         // dropped (a template saved with no body because "content" was sent for "message_body").
         if (hasInput && !isZodSchema(config.inputSchema)) config = { ...config, inputSchema: z.strictObject(config.inputSchema) };
 
+        const perm = permissionName(name);
+        const info = toolInfo(name);
+
         const wrapped = async (...handlerArgs: any[]) => {
             // With an input schema the SDK calls (args, extra); without one, (extra)
             const args = hasInput ? handlerArgs[0] : undefined;
             const extra = hasInput ? handlerArgs[1] : handlerArgs[0];
-            const authInfo = extra?.authInfo as AuthInfo | undefined;
-            const caller = callerOf(authInfo);
-            const policy = map.get(name)!;
+            const caller = callerOf(extra?.authInfo as AuthInfo | undefined);
+            const level = map.get(name)!.level;
             const start = Date.now();
             const write = (status: "success" | "error", error_message?: string) =>
                 void insertMcpToolLog({
@@ -128,16 +127,26 @@ export const enableAudit = (server: McpServer, serverKey: string): McpServer => 
                     latency_ms: Date.now() - start,
                 });
 
-            if (authInfo && !authInfo.scopes.includes(policy.scope)) {
-                const message = `insufficient_scope: ${name} needs the "${policy.scope}" scope`;
+            const isOAuth = caller?.kind === "oauth";
+            if (isOAuth && !allowed(caller, name)) {
+                const message = `${info?.title ?? name} (${perm}) is not switched on for this app. The owner can tick it on the MCP page under Connected apps.`;
                 write("error", message);
-                return { content: [{ type: "text", text: message }], isError: true };
+                return refusal(message);
+            }
+            if (isOAuth && level !== "read") {
+                const held = await gateChange({ tool: perm, level, args, grantId: caller!.subject ?? caller!.clientId ?? "" });
+                if (held) {
+                    write("error", held);
+                    return refusal(held);
+                }
             }
             try {
                 const result = await handler(...handlerArgs);
+                if (result?.isError && isOAuth) await releaseClaim({ tool: perm, level, args });
                 write(result?.isError ? "error" : "success", result?.isError ? result?.content?.[0]?.text ?? undefined : undefined);
                 return result;
             } catch (error) {
+                if (isOAuth) await releaseClaim({ tool: perm, level, args });
                 write("error", error instanceof Error ? error.message : String(error));
                 throw error;
             }

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": false,
   "license": "MIT",
-  "description": "Self-hosted WhatsApp marketing and automation: campaigns, live inbox, AI automations, REST API and MCP servers, in one Node process.",
+  "description": "Self-hosted WhatsApp marketing and automation: campaigns, live inbox, AI automations, REST API and MCP, in one Node process.",
   "engines": {
     "node": ">=20.9"
   },
