@@ -5,6 +5,7 @@ import { Check, ChevronLeft, ChevronRight, Copy, Menu, Search, X } from "lucide-
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { Field, RouteDoc } from "@/lib/openapi/routes"
 import type { RouteExample } from "@/lib/openapi/examples"
+import { ApiSwitch } from "../api-tabs"
 
 type Guide = { id: string; title: string }
 type ErrorRow = { status: number; body: string; when: string }
@@ -378,15 +379,21 @@ export function ApiDocs(props: ApiDocsProps) {
   )
 
   return (
-    <div className="flex min-w-0 gap-6 rounded-xl border bg-card">
+    <div className="flex min-w-0 gap-6 rounded-xl border bg-card lg:min-h-[calc(100vh-5.5rem)]">
       <aside className="hidden w-72 shrink-0 border-r lg:block">
-        <div className="sticky top-12 max-h-[calc(100vh-3rem)] overflow-y-auto p-4">{nav}</div>
+        <div className="sticky top-12 max-h-[calc(100vh-3rem)] overflow-y-auto p-4">
+          <ApiSwitch className="mb-4" />
+          {nav}
+        </div>
       </aside>
 
       <div className="min-w-0 flex-1 p-4 sm:p-6">
-        <button type="button" onClick={() => setMenu(true)} className="mb-4 inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm font-medium lg:hidden">
-          <Menu className="h-4 w-4" /> Browse endpoints
-        </button>
+        <div className="mb-4 flex flex-wrap items-center gap-2 lg:hidden">
+          <ApiSwitch />
+          <button type="button" onClick={() => setMenu(true)} className="inline-flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm font-medium">
+            <Menu className="h-4 w-4" /> Browse endpoints
+          </button>
+        </div>
 
         {route ? <Endpoint r={route} ex={examples[keyOf(route)]} base={base} /> : <GuidePage id={open} props={props} onOpen={go} />}
 
