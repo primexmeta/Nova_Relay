@@ -47,6 +47,7 @@
     "lucide-react": "^0.562.0",
     "multer": "^2.5.0",
     "next": "16.4.6",
+    "openai": "^7.74.1",
     "postcss": "^8.5.31",
     "qrcode-terminal": "^0.12.0",
     "radix-ui": "^1.4.3",

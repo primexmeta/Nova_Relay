@@ -1,11 +1,11 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { AiTool } from "../../../lib/ai/providers";
 import { callAiTool } from "../lib/aiCall";
 import { log } from "../../config";
 import type { ExtractedLeadFields } from "../../data";
 import { loadPromptAutomation } from "../prompt-based";
 import type { LeadCaptureConfig } from "./config";
 
-const EXTRACT_TOOL: Anthropic.Tool = {
+const EXTRACT_TOOL: AiTool = {
     name: "record_lead",
     description: "Decide whether this message is a genuine sales/business inquiry (not support, not chit-chat, not an existing customer asking about an order) and, if so, record whatever lead info it contains.",
     input_schema: {

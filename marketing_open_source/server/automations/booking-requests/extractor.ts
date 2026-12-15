@@ -1,10 +1,10 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { AiTool } from "../../../lib/ai/providers";
 import { callAiTool } from "../lib/aiCall";
 import { log } from "../../config";
 import { loadPromptAutomation } from "../prompt-based";
 import type { BookingRequestsConfig } from "./config";
 
-const BOOKING_TOOL: Anthropic.Tool = {
+const BOOKING_TOOL: AiTool = {
     name: "record_booking_intent",
     description: "Decide whether this message is someone asking to book an appointment, demo, call, or visit (not an existing booking's question, not unrelated) and record whatever details it contains.",
     input_schema: {

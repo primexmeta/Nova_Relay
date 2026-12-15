@@ -1,7 +1,7 @@
 import type { Client, GroupChat } from "whatsapp-web.js";
 import { env, log, sendMessageWithRetry } from "../../config";
 import { insertAutoReplyLog } from "../../data";
-import { getAi } from "../../../lib/ai/config";
+import { getAiFor } from "../../../lib/ai/config";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
 import { botAdminStatus, groupInfo } from "../lib/group-admins";
 import { mentionOf, phoneOf, type GroupMessageEvent } from "../group-event";
@@ -122,5 +122,5 @@ export const testModeration = async (rawConfig: unknown, text: string) => {
 export const moderationGroupStatus = async (client: Client | null, rawConfig: unknown) => {
     const cfg = normalizeModerationConfig(rawConfig);
     const groups = await botAdminStatus(client, cfg.groups);
-    return { groups, ai_available: !!(await getAi()), whatsapp_ready: !!client };
+    return { groups, ai_available: !!(await getAiFor("moderation")), whatsapp_ready: !!client };
 };

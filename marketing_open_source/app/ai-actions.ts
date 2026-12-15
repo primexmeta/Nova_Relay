@@ -2,56 +2,57 @@
 
 import { revalidatePath } from "next/cache"
 import { requireOwner } from "@/lib/auth/owner"
-import { getAiStatus, listModels, removeAiKey, saveAiModels, saveAnthropicKey, type AiStatus } from "@/lib/ai/config"
+import { deleteConnection, getAiStatus, listModelsFor, saveChoice, saveConnection, type AiStatus } from "@/lib/ai/config"
+import type { Model } from "@/lib/ai/providers"
 
-// The AI page. The key goes in once, is checked against Anthropic, stored encrypted, and never comes back out:
-// these actions return only its last 4 characters.
+// The AI page. Keys go in once, are checked with the provider, stored encrypted, and never come back out: these
+// actions return only a hint (last 4 characters or the server address).
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 const fail = (e: unknown): { ok: false; error: string } => ({ ok: false, error: e instanceof Error ? e.message : String(e) })
+const done = () => revalidatePath("/ai-settings")
 
 export async function getAiSettings(): Promise<AiStatus> {
     await requireOwner()
     return getAiStatus()
 }
 
-/** Models the saved key can use. */
-export async function getAiModels(): Promise<Result<{ models: { id: string; name: string }[] }>> {
+export async function getConnectionModels(credentialId: string): Promise<Result<{ models: Model[] }>> {
     await requireOwner()
     try {
-        return { ok: true, models: await listModels() }
+        return { ok: true, models: await listModelsFor(credentialId) }
     } catch (e) {
         return fail(e)
     }
 }
 
-export async function saveAiKey(apiKey: string): Promise<Result<{ hint: string }>> {
+export async function saveAiConnection(input: { id?: string; type: string; name: string; fields: { apiKey?: string; baseUrl?: string } }): Promise<Result<{ id: string; models: number }>> {
     await requireOwner()
     try {
-        const { hint } = await saveAnthropicKey(apiKey)
-        revalidatePath("/ai-settings")
-        return { ok: true, hint }
+        const r = await saveConnection(input)
+        done()
+        return { ok: true, ...r }
     } catch (e) {
         return fail(e)
     }
 }
 
-export async function saveAiModelChoice(mainModel: string, fastModel: string): Promise<Result> {
+export async function deleteAiConnection(id: string): Promise<Result> {
     await requireOwner()
     try {
-        await saveAiModels(mainModel, fastModel)
-        revalidatePath("/ai-settings")
+        await deleteConnection(id)
+        done()
         return { ok: true }
     } catch (e) {
         return fail(e)
     }
 }
 
-export async function deleteAiKey(): Promise<Result> {
+export async function saveAiChoice(slot: string, credentialId: string | null, model: string | null): Promise<Result> {
     await requireOwner()
     try {
-        await removeAiKey()
-        revalidatePath("/ai-settings")
+        await saveChoice(slot, credentialId, model)
+        done()
         return { ok: true }
     } catch (e) {
         return fail(e)

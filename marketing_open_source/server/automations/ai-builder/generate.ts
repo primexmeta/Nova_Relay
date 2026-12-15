@@ -1,10 +1,9 @@
-import Anthropic from "@anthropic-ai/sdk";
+import type { AiTool } from "../../../lib/ai/providers";
 import { z } from "zod";
 import { env, log } from "../../config";
 import { insertAiInteractionLog } from "../../data";
 import { costFor } from "../lib/aiUsage";
-import { lowEffort } from "../lib/aiCall";
-import { getAi } from "../../../lib/ai/config";
+import { getAiFor } from "../../../lib/ai/config";
 
 
 
@@ -35,7 +34,7 @@ export const proposalSchema = z
 
 export type FlowProposal = z.infer<typeof proposalSchema>;
 
-const PROPOSE_TOOL: Anthropic.Tool = {
+const PROPOSE_TOOL: AiTool = {
     name: "propose_flow",
     description: "Propose the complete conversation flow: name, trigger keywords and every step. Always the whole flow.",
     input_schema: {
@@ -89,9 +88,9 @@ export type BuilderResult =
 
 /** One call with the fast model from the AI page; the result is validated before it is returned. Usage is logged either way. */
 export const generateFlow = async (prompt: string, currentFlow?: unknown): Promise<BuilderResult> => {
-    const ai = await getAi();
-    if (!ai) return { ok: false, error: "Add an Anthropic API key on the AI page to use the AI builder", inputTokens: 0, outputTokens: 0, costUsd: 0 };
-    const model = ai.fastModel;
+    const ai = await getAiFor("ai_builder");
+    if (!ai) return { ok: false, error: "Connect an AI provider and pick a model on the AI page to use the AI builder", inputTokens: 0, outputTokens: 0, costUsd: 0 };
+    const model = ai.model;
 
     const userContent = currentFlow
         ? `${prompt}\n\nThe flow as it is now (change only what I ask, keep the rest):\n${JSON.stringify(currentFlow)}`
@@ -101,21 +100,19 @@ export const generateFlow = async (prompt: string, currentFlow?: unknown): Promi
     let inputTokens = 0;
     let outputTokens = 0;
     try {
-        // no forced tool_choice or thinking setting: the newest models reject both (see lib/aiCall.ts)
-        const response = await ai.client.messages.create({
+        const response = await ai.provider.chat({
             model,
-            max_tokens: 16000,
-            ...lowEffort(model),
+            maxTokens: 16000,
+            effort: "low",
             system: SYSTEM,
             messages: [{ role: "user", content: userContent }],
-            tools: [PROPOSE_TOOL],
-            tool_choice: { type: "auto" },
+            tool: PROPOSE_TOOL,
         });
         inputTokens = response.usage.input_tokens;
         outputTokens = response.usage.output_tokens;
         const costUsd = (costFor(model, inputTokens, outputTokens) ?? 0);
 
-        const call = response.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+        const call = response.toolInput ? { input: response.toolInput } : null;
         const parsed = call ? proposalSchema.safeParse(call.input) : null;
         const ok = !!parsed?.success;
         const error = !call ? "No flow was returned" : parsed && !parsed.success ? parsed.error.issues.map((i) => i.message).join("; ") : null;

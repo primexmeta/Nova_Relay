@@ -1,9 +1,8 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { env, log } from "../../config";
 import { insertAiInteractionLog } from "../../data";
 import { costFor, recordAiUsage } from "../lib/aiUsage";
-import { lowEffort } from "../lib/aiCall";
-import { getAi } from "../../../lib/ai/config";
+import { getAiFor } from "../../../lib/ai/config";
+import { explainError } from "../../../lib/ai/providers";
 import type { PromptAutomationConfig } from "./config";
 import { GOVERNANCE_FRAMEWORK, buildBusinessPrompt, buildSummaryBlock } from "./prompt";
 
@@ -28,10 +27,12 @@ export interface GeneratedReply {
 }
 
 
-const toMessages = (history: ChatTurn[], incoming: string): Anthropic.MessageParam[] => {
-    const messages: Anthropic.MessageParam[] = history
+type Turn = { role: "user" | "assistant"; content: string };
+
+const toMessages = (history: ChatTurn[], incoming: string): Turn[] => {
+    const messages: Turn[] = history
         .filter((m) => m.body?.trim())
-        .map((m) => ({ role: m.fromMe ? "assistant" : "user", content: m.body }));
+        .map((m): Turn => ({ role: m.fromMe ? "assistant" : "user", content: m.body }));
     const last = messages[messages.length - 1];
     if (!(last?.role === "user" && last.content === incoming)) messages.push({ role: "user", content: incoming });
     // The API requires the first turn to be the customer's.
@@ -39,23 +40,21 @@ const toMessages = (history: ChatTurn[], incoming: string): Anthropic.MessagePar
     return messages;
 };
 
-/** One Claude call for the Prompt-based automation (live replies and dashboard preview). */
+/** One AI call for the Prompt-based automation (live replies and dashboard preview). */
 export const generateReply = async (input: GenerateReplyInput): Promise<GeneratedReply> => {
     const businessPrompt = buildBusinessPrompt(input.config);
     // Stable part first (governance + business config) so it is prompt-cached;
     // the per-contact summary goes after the cache breakpoint.
-    const system: Anthropic.TextBlockParam[] = [
-        { type: "text", text: `${GOVERNANCE_FRAMEWORK}\n\n${businessPrompt}`, cache_control: { type: "ephemeral" } },
-    ];
-    if (input.summary) system.push({ type: "text", text: buildSummaryBlock(input.summary) });
+    const system: { text: string; cache?: boolean }[] = [{ text: `${GOVERNANCE_FRAMEWORK}\n\n${businessPrompt}`, cache: true }];
+    if (input.summary) system.push({ text: buildSummaryBlock(input.summary) });
     const systemPrompt = system.map((b) => b.text).join("\n\n");
 
-    const ai = await getAi();
+    const ai = await getAiFor("ai_reply");
     if (!ai) {
-        log.error("No AI key saved — cannot generate AI reply");
-        return { text: null, systemPrompt, error: "Add an Anthropic API key on the AI page to turn on AI replies" };
+        log.error("No AI model set — cannot generate AI reply");
+        return { text: null, systemPrompt, error: "Connect an AI provider and pick a model on the AI page to turn on AI replies" };
     }
-    const model = ai.mainModel;
+    const model = ai.model;
 
     const messages = toMessages(input.history, input.incoming);
     const started = Date.now();
@@ -70,25 +69,22 @@ export const generateReply = async (input: GenerateReplyInput): Promise<Generate
     };
 
     try {
-        const response = await ai.client.messages.create({
+        const response = await ai.provider.chat({
             model,
-            max_tokens: 16000,
+            maxTokens: 16000,
             // chat replies: low effort keeps latency and cost down (on models that take an effort setting)
-            ...lowEffort(model),
+            effort: "low",
             system,
             messages,
         });
-        const text = response.stop_reason === "refusal"
-            ? null
-            : response.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim() || null;
-
-        const usage = { input_tokens: response.usage.input_tokens, output_tokens: response.usage.output_tokens };
+        const text = response.refused ? null : response.text || null;
+        const usage = response.usage;
         if (input.contactIdentifier) {
             await insertAiInteractionLog({
                 ...logBase,
                 status: "success",
                 response_text: text,
-                raw_response: JSON.parse(JSON.stringify(response)),
+                raw_response: JSON.parse(JSON.stringify(response.raw)),
                 latency_ms: Date.now() - started,
                 feature: "ai_reply",
                 ...usage,
@@ -98,11 +94,9 @@ export const generateReply = async (input: GenerateReplyInput): Promise<Generate
             // dashboard preview chat: no contact, but the tokens are real and billed
             recordAiUsage({ feature: "ai_reply_preview", model, usage, startedAt: started });
         }
-        return { text, systemPrompt, error: text ? undefined : `No reply generated (stop_reason: ${response.stop_reason})` };
+        return { text, systemPrompt, error: text ? undefined : `No reply generated (stop: ${response.stopReason})` };
     } catch (error) {
-        const message = error instanceof Anthropic.APIError
-            ? `Claude API error ${error.status}: ${error.message}`
-            : error instanceof Error ? error.message : String(error);
+        const message = explainError(error, ai.connection.name);
         if (input.contactIdentifier) {
             await insertAiInteractionLog({ ...logBase, status: "error", error_message: message, latency_ms: Date.now() - started });
         }

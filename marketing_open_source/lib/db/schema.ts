@@ -128,12 +128,12 @@ export const TABLES: Table[] = [
         comment: "Saved credentials for outside services (like n8n's): one row per account, its secret fields encrypted with the app secret and never sent to the browser.",
         columns: {
             id,
-            /** what it is for, e.g. "anthropic" */
-            type: { type: "text", notNull: true, oneOf: ["anthropic"] },
+            /** the provider, e.g. "anthropic", "openai", "ollama" (lib/ai/providers.ts) */
+            type: { type: "text", notNull: true, oneOf: ["anthropic", "openai", "gemini", "openrouter", "groq", "mistral", "deepseek", "xai", "ollama", "openai_compatible"] },
             name: { type: "text", notNull: true },
             /** JSON of the secret fields, AES-256-GCM sealed (lib/secret-box.ts) */
             data_enc: { type: "text", notNull: true },
-            /** safe to show: e.g. the key's last 4 characters */
+            /** safe to show: the key's last 4 characters, or the server address */
             hint: { type: "text" },
             created_at: nowNN,
             updated_at: nowNN,
@@ -141,20 +141,18 @@ export const TABLES: Table[] = [
         indexes: [{ name: "credentials_type_idx", columns: ["type", "created_at desc"] }],
     },
     {
-        name: "ai_settings",
-        comment: "Always one row: which saved credential the AI features use and which models they call.",
+        name: "ai_model_choices",
+        comment: "Which saved AI connection and model each role (main, fast) or AI feature uses. A feature with no row uses its role's choice.",
         columns: {
             id,
+            /** "main", "fast", or a feature key such as "ai_reply" or "lead_capture" (lib/ai/features.ts) */
+            slot: { type: "text", notNull: true, unique: true },
             credential_id: { type: "uuid", references: { table: "credentials", column: "id", onDelete: "set null" } },
-            /** replies and moderation */
-            main_model: { type: "text", notNull: true, default: "claude-opus-5-5" },
-            /** summaries, extraction, tags, translation, the AI builder */
-            fast_model: { type: "text", notNull: true, default: "claude-haiku-5-5" },
+            model: { type: "text" },
             created_at: now,
             updated_at: now,
         },
-        indexes: [{ name: "ai_settings_credential_idx", columns: ["credential_id"] }],
-        seed: [{}],
+        indexes: [{ name: "ai_model_choices_credential_idx", columns: ["credential_id"] }],
     },
     {
         name: "whatsapp_api_settings",

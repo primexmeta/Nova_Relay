@@ -16,7 +16,7 @@ export default async function AiSettingsPage() {
                     </div>
                     <div>
                         <h1 className="text-xl font-bold tracking-tight text-white">AI</h1>
-                        <p className="text-sm text-white/80">The key and models behind AI replies, summaries and the other AI features</p>
+                        <p className="text-sm text-white/80">Connect AI providers and choose the model each feature uses</p>
                     </div>
                 </div>
             </div>

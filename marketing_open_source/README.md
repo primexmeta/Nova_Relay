@@ -19,6 +19,11 @@ Everything the app keeps is in `./data` (change it with `DATA_DIR`): the SQLite 
 generated secrets. Back up that folder to back up the app. To use Postgres instead, set `DATABASE_URL=postgres://...`;
 the tables are created on first start. See `.env.example` for every optional setting.
 
+AI features (replies, summaries, lead capture, tags, translation, moderation, the flow builder) are switched on from the
+**AI** page, not the env file. Add one or more connections (Anthropic, OpenAI, Google Gemini, OpenRouter, Groq, Mistral,
+DeepSeek, xAI, a local Ollama, or any OpenAI-compatible server), pick a main and a fast model, and optionally give a single
+feature its own model. Keys are checked with the provider, then stored encrypted in the database with the app's secret.
+
 One Node process (`server.ts`) serves everything on `PORT`: the dashboard (Next.js), the REST API under `/v1`, the MCP
 servers under `/mcp` and `/health`. The WhatsApp session, the campaign scheduler and the automations run in the same process.
 

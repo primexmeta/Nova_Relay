@@ -1,7 +1,6 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { explainError } from "../../../lib/ai/providers";
 import { recordAiUsage } from "../lib/aiUsage";
-import { lowEffort } from "../lib/aiCall";
-import { getAi } from "../../../lib/ai/config";
+import { getAiFor } from "../../../lib/ai/config";
 import { env, log } from "../../config";
 import type { AiCategory } from "./config";
 
@@ -25,43 +24,42 @@ const SYSTEM = `You moderate messages in WhatsApp community groups (often Hindi,
 Flag a message only when it clearly contains one of the listed categories. Jokes, mild slang, criticism, news and normal disagreement are NOT violations.
 Return the category that fits best, and a short reason in English (max 15 words).`;
 
-/** Asks Claude whether a group message breaks the selected categories. Returns null when AI isn't available. */
+/** Asks the AI model whether a group message breaks the selected categories. Returns null when AI isn't available. */
 export const classifyMessage = async (text: string, categories: AiCategory[], contact?: string): Promise<AiVerdict | null> => {
     if (categories.length === 0 || !text.trim()) return null;
-    const ai = await getAi();
+    const ai = await getAiFor("moderation");
     if (!ai) return null;
-    const model = ai.mainModel;
+    const model = ai.model;
     try {
         const startedAt = Date.now();
-        const response = await ai.client.messages.create({
+        // a tool rather than a JSON response format: every provider supports tools
+        const response = await ai.provider.chat({
             model,
-            max_tokens: 2000,
-            output_config: {
-                ...lowEffort(model).output_config,
-                format: {
-                    type: "json_schema",
-                    schema: {
-                        type: "object",
-                        properties: {
-                            flagged: { type: "boolean" },
-                            category: { type: ["string", "null"], enum: [...categories, null] },
-                            reason: { type: "string" },
-                        },
-                        required: ["flagged", "category", "reason"],
-                        additionalProperties: false,
+            maxTokens: 2000,
+            effort: "low",
+            tool: {
+                name: "verdict",
+                description: "Report whether the message breaks one of the listed categories.",
+                input_schema: {
+                    type: "object",
+                    properties: {
+                        flagged: { type: "boolean" },
+                        category: { type: ["string", "null"], enum: [...categories, null] },
+                        reason: { type: "string" },
                     },
+                    required: ["flagged", "category", "reason"],
                 },
             },
             system: `${SYSTEM}\n\nCategories to flag:\n${categories.map((c) => `- ${c}: ${CATEGORY_HINT[c]}`).join("\n")}`,
             messages: [{ role: "user", content: `Message:\n"""${text.slice(0, 2000)}"""` }],
         });
         recordAiUsage({ feature: "moderation", model, usage: response.usage, contact, startedAt });
-        if (response.stop_reason === "refusal") return { flagged: true, category: null, reason: "Model declined to process this message" };
-        const raw = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-        const v = JSON.parse(raw) as AiVerdict;
+        if (response.refused) return { flagged: true, category: null, reason: "Model declined to process this message" };
+        if (!response.toolInput) throw new Error(`Model gave no verdict (stop: ${response.stopReason})`);
+        const v = response.toolInput as AiVerdict;
         return { flagged: !!v.flagged, category: v.category && categories.includes(v.category) ? v.category : null, reason: String(v.reason ?? "") };
     } catch (error) {
-        const msg = error instanceof Anthropic.APIError ? `Claude API error ${error.status}: ${error.message}` : error instanceof Error ? error.message : String(error);
+        const msg = explainError(error, ai.connection.name);
         log.error(`[Moderation] AI check failed: ${msg}`);
         return null;
     }

@@ -1,8 +1,8 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { AiTool } from "../../../lib/ai/providers";
 import { callAiTool } from "../lib/aiCall";
 import { log } from "../../config";
 
-const TRANSLATE_TOOL: Anthropic.Tool = {
+const TRANSLATE_TOOL: AiTool = {
     name: "translate_message",
     description: "Decide whether this message is already written in the target language, and if not, translate it.",
     input_schema: {

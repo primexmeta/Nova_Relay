@@ -1,10 +1,10 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { AiTool } from "../../../lib/ai/providers";
 import { callAiTool } from "../lib/aiCall";
 import { log } from "../../config";
 import { loadPromptAutomation } from "../prompt-based";
 import type { SupportTicketsConfig } from "./config";
 
-const TICKET_TOOL: Anthropic.Tool = {
+const TICKET_TOOL: AiTool = {
     name: "record_issue",
     description: "Decide whether this message reports a problem, complaint, or something that isn't working (not a sales question, not idle chat) and summarize it.",
     input_schema: {

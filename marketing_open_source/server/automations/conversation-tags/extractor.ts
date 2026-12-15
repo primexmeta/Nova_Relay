@@ -1,11 +1,11 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { AiTool } from "../../../lib/ai/providers";
 import { callAiTool } from "../lib/aiCall";
 import { log } from "../../config";
 import type { Intent, Sentiment } from "../../data";
 import { loadPromptAutomation } from "../prompt-based";
 import type { ConversationTagsConfig } from "./config";
 
-const TAG_TOOL: Anthropic.Tool = {
+const TAG_TOOL: AiTool = {
     name: "record_tags",
     description: "Classify this one incoming WhatsApp message.",
     input_schema: {

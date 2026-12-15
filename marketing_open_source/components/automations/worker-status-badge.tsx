@@ -12,7 +12,7 @@ export function WorkerStatusBadge({ status, variant = "light" }: { status: Worke
         : "bg-card text-muted-foreground border-border/60"
 
     const items: Array<[string, boolean]> = online
-        ? [["Worker", true], ["WhatsApp", !!status.whatsapp_ready], ["AI key", !!status.ai_configured]]
+        ? [["Worker", true], ["WhatsApp", !!status.whatsapp_ready], ["AI model", !!status.ai_configured]]
         : [["Worker offline", false]]
 
     return (

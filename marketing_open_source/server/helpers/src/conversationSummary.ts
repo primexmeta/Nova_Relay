@@ -1,6 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { recordAiUsage } from "../../automations/lib/aiUsage";
-import { getAi } from "../../../lib/ai/config";
+import { getAiFor } from "../../../lib/ai/config";
 import { env, log } from "../../config";
 import { getConversationSummary, upsertConversationSummary } from "../../data";
 import type { ChatHistoryMessage } from "./chatHistory";
@@ -114,9 +113,9 @@ export const refreshConversationSummary = async (
 ): Promise<void> => {
     if (messages.length === 0) return;
 
-    const ai = await getAi();
-    if (!ai) return; // silently skip: no AI key saved
-    const model = ai.fastModel;
+    const ai = await getAiFor("summary");
+    if (!ai) return; // silently skip: no AI model set
+    const model = ai.model;
 
     try {
         const existing = await getConversationSummary(contactNumber);
@@ -131,17 +130,17 @@ export const refreshConversationSummary = async (
         const prompt = buildSummaryPrompt(existing?.summary ?? null, messages, totalCount);
 
         const startedAt = Date.now();
-        const response = await ai.client.messages.create({
+        const response = await ai.provider.chat({
             model,
-            max_tokens: maxTokens,
+            maxTokens,
+            system: "You keep short running summaries of WhatsApp conversations for a business.",
             messages: [{ role: "user", content: prompt }],
         });
         recordAiUsage({ feature: "wa_summary", model, usage: response.usage, contact: contactNumber, platform: "whatsapp", startedAt });
 
-        const textBlock = response.content.find((b) => b.type === "text");
-        if (!textBlock || textBlock.type !== "text") return;
+        if (!response.text) return;
 
-        await upsertConversationSummary(contactNumber, textBlock.text.trim(), messages.length);
+        await upsertConversationSummary(contactNumber, response.text, messages.length);
         log.info(`[Summary] Updated summary for ${contactNumber} (${messages.length} msgs)`);
     } catch (error) {
         log.error(
