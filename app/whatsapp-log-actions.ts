@@ -1,6 +1,7 @@
 "use server"
 
-import { createClient } from "@/utils/supabase/server"
+import { requireOwner } from "@/lib/require-user"
+import { getDb } from "@/lib/db";
 
 export interface LogSettings {
   campaign_logs: string | null
@@ -8,10 +9,11 @@ export interface LogSettings {
 }
 
 export async function getLogSettings() {
+    await requireOwner()
   try {
-    const supabase = await createClient()
+    const db = getDb()
     
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("whatsapp_settings")
       .select("campaign_logs, api_logs")
       .single()
@@ -39,17 +41,18 @@ export async function getLogSettings() {
 }
 
 export async function updateLogSettings(campaignLogGroupId: string | null, apiLogGroupId: string | null) {
+    await requireOwner()
   try {
-    const supabase = await createClient()
+    const db = getDb()
     
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from("whatsapp_settings")
       .update({
         campaign_logs: campaignLogGroupId,
         api_logs: apiLogGroupId,
         updated_at: new Date().toISOString()
       })
-      .eq("id", (await supabase.from("whatsapp_settings").select("id").single()).data?.id)
+      .eq("id", (await db.from("whatsapp_settings").select("id").single()).data?.id)
       .select()
       .single()
     

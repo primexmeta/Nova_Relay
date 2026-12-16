@@ -1,7 +1,7 @@
 'use server';
 
-import { put } from '@vercel/blob';
-import { requireUser } from '@/lib/require-user';
+import { requireOwner } from "@/lib/require-user"
+import { uploadToMediaBucket } from '@/lib/media/storage';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;  // 10 MB for non-video
 const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB for video
@@ -39,12 +39,6 @@ export type UploadedFile = {
   url: string;
 };
 
-function sanitizeFilename(filename: string) {
-  const trimmed = filename.trim();
-  const safeName = trimmed.replace(/[^a-zA-Z0-9._-]/g, '_');
-  return safeName || 'file';
-}
-
 function validateFile(file: File) {
   if (!file || file.size === 0) {
     throw new Error('Empty files cannot be uploaded.');
@@ -65,7 +59,7 @@ function validateFile(file: File) {
 }
 
 export async function uploadFiles(formData: FormData): Promise<UploadedFile[]> {
-  await requireUser();
+  await requireOwner();
 
   const files = formData
     .getAll('files')
@@ -90,22 +84,20 @@ export async function uploadFiles(formData: FormData): Promise<UploadedFile[]> {
     files.map(async (file) => {
       validateFile(file);
 
-      const filename = `${Date.now()}-${crypto.randomUUID()}-${sanitizeFilename(file.name)}`;
-      const blob = await put(filename, file, {
-        access: 'private',
-      });
+      const url = await uploadToMediaBucket(file, 'uploads');
 
       return {
         name: file.name,
         size: file.size,
         type: file.type,
-        url: blob.url,
+        url,
       };
     })
   );
 }
 
 export async function uploadFile(formData: FormData) {
+    await requireOwner()
   const [uploadedFile] = await uploadFiles(formData);
   return uploadedFile.url;
 }

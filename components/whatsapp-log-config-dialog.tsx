@@ -49,7 +49,7 @@ export function WhatsAppLogConfigDialog({ groups }: WhatsAppLogConfigDialogProps
       } else {
         toast.error(result.error || "Failed to load log settings")
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to load log settings")
     } finally {
       setLoading(false)
@@ -58,6 +58,7 @@ export function WhatsAppLogConfigDialog({ groups }: WhatsAppLogConfigDialogProps
 
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the settings each time the dialog opens
       loadSettings()
     }
   }, [open])
@@ -76,7 +77,7 @@ export function WhatsAppLogConfigDialog({ groups }: WhatsAppLogConfigDialogProps
       } else {
         toast.error(result.error || "Failed to update log settings")
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to update log settings")
     } finally {
       setSaving(false)

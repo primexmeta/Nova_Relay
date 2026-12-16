@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* light only: nothing sets the .dark class, so dark: utilities never apply (without this line they would follow the OS) */
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -43,121 +44,60 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* 
- * PrimeX Brand Design System
- * Primary Colors:
- *   - Dark Navy: #060524
- *   - Bright Blue: #1BA4E5
- *   - Indigo Blue: #5866D2
- *   - Vivid Purple: #9534CF
- *   - Magenta Pink: #D560C7
- *   - Deep Violet: #574EB6
- * Secondary Colors:
- *   - Light Gray: #EBEBED
- *   - Blue Gray: #232455
- *   - Gradient Blue: #5865D2
- *   - Gradient Cyan: #1AA6E4
- *   - Purple Gray: #5A50A9
+/*
+ * Nova Relay design system: white and WhatsApp green.
+ *   Primary #128C7E, accent green #25D366, text #111B21, muted #6B7280.
  */
 
 :root {
   --radius: 0.75rem;
-  
-  /* Clean Light Theme with PrimeX Brand Colors */
+
+  /* White and green, taken from the logo: #25D366 -> #128C7E */
   --background: #FFFFFF;
-  --foreground: #060524;
-  
+  --foreground: #111B21;
+
   --card: #FFFFFF;
-  --card-foreground: #060524;
-  
+  --card-foreground: #111B21;
+
   --popover: #FFFFFF;
-  --popover-foreground: #060524;
-  
-  /* Primary - Bright Blue */
-  --primary: #1BA4E5;
+  --popover-foreground: #111B21;
+
+  /* Primary - the logo's deep green; the logo's bright green #25D366 is the accent */
+  --primary: #128C7E;
   --primary-foreground: #FFFFFF;
-  
-  /* Secondary - Light subtle background */
-  --secondary: #F8F9FC;
-  --secondary-foreground: #060524;
-  
-  /* Muted - Very light gray */
-  --muted: #F4F5F7;
-  --muted-foreground: #5A50A9;
-  
-  /* Accent - Subtle blue tint */
-  --accent: #F0F7FF;
-  --accent-foreground: #1BA4E5;
-  
-  /* Destructive */
-  --destructive: #EF4444;
-  
-  /* Borders and inputs - Light Gray */
-  --border: #EBEBED;
-  --input: #EBEBED;
-  --ring: #1BA4E5;
-  
-  /* Chart colors using brand palette */
-  --chart-1: #1BA4E5; /* Bright Blue */
-  --chart-2: #5866D2; /* Indigo Blue */
-  --chart-3: #9534CF; /* Vivid Purple */
-  --chart-4: #D560C7; /* Magenta Pink */
-  --chart-5: #574EB6; /* Deep Violet */
-  
-  /* Sidebar - Clean white with subtle accents */
+
+  --secondary: #F7F8FA;
+  --secondary-foreground: #111B21;
+
+  --muted: #F3F4F6;
+  --muted-foreground: #6B7280;
+
+  /* Accent - pale green tint */
+  --accent: #E9FBF0;
+  --accent-foreground: #128C7E;
+
+  --destructive: #DC2626;
+
+  --border: #E5E7EB;
+  --input: #E5E7EB;
+  --ring: #25D366;
+
+  --chart-1: #128C7E;
+  --chart-2: #25D366;
+  --chart-3: #53BDEB;
+  --chart-4: #F59E0B;
+  --chart-5: #8696A0;
+
   --sidebar: #FFFFFF;
-  --sidebar-foreground: #060524;
-  --sidebar-primary: #1BA4E5;
+  --sidebar-foreground: #111B21;
+  --sidebar-primary: #128C7E;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F0F7FF;
-  --sidebar-accent-foreground: #1BA4E5;
-  --sidebar-border: #EBEBED;
-  --sidebar-ring: #1BA4E5;
+  --sidebar-accent: #E9FBF0;
+  --sidebar-accent-foreground: #128C7E;
+  --sidebar-border: #E5E7EB;
+  --sidebar-ring: #128C7E;
 }
 
-.dark {
-  --background: #060524;
-  --foreground: #F8F9FC;
-  
-  --card: #0D0B2E;
-  --card-foreground: #F8F9FC;
-  
-  --popover: #0D0B2E;
-  --popover-foreground: #F8F9FC;
-  
-  --primary: #1BA4E5;
-  --primary-foreground: #FFFFFF;
-  
-  --secondary: #232455;
-  --secondary-foreground: #F8F9FC;
-  
-  --muted: #232455;
-  --muted-foreground: #9CA3AF;
-  
-  --accent: #232455;
-  --accent-foreground: #1BA4E5;
-  
-  --destructive: #EF4444;
-  
-  --border: #232455;
-  --input: #232455;
-  --ring: #1BA4E5;
-  
-  --chart-1: #1BA4E5;
-  --chart-2: #5866D2;
-  --chart-3: #9534CF;
-  --chart-4: #D560C7;
-  --chart-5: #574EB6;
-  
-  --sidebar: #0D0B2E;
-  --sidebar-foreground: #F8F9FC;
-  --sidebar-primary: #1BA4E5;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #232455;
-  --sidebar-accent-foreground: #1BA4E5;
-  --sidebar-border: #232455;
-  --sidebar-ring: #1BA4E5;
-}
 
 @layer base {
   * {
@@ -177,6 +117,16 @@
   /* Better focus states */
   :focus-visible {
     @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /* Tables: the first column (the row's name) left, every other column centred */
+  table th:first-child,
+  table td:first-child {
+    text-align: left !important;
+  }
+  table th:not(:first-child),
+  table td:not(:first-child) {
+    text-align: center !important;
   }
 }
 
@@ -199,21 +149,15 @@
   background: #D1D5DB;
 }
 
-.dark ::-webkit-scrollbar-thumb {
-  background: #232455;
+
+
+/* Brand gradient */
+.brand-gradient {
+  background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
 }
 
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #5A50A9;
-}
-
-/* PrimeX Brand Gradient */
-.primex-gradient {
-  background: linear-gradient(135deg, #1BA4E5 0%, #5866D2 50%, #9534CF 100%);
-}
-
-.primex-gradient-text {
-  background: linear-gradient(135deg, #1BA4E5 0%, #5866D2 50%, #9534CF 100%);
+.brand-gradient-text {
+  background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -236,10 +180,6 @@
   border: 1px solid rgba(235, 235, 237, 0.8);
 }
 
-.dark .glass-card {
-  background: rgba(13, 11, 46, 0.8);
-  border: 1px solid rgba(35, 36, 85, 0.8);
-}
 
 /* =============================================
    Modern Sidebar Styles
@@ -247,7 +187,7 @@
 
 /* CSS variables for sidebar */
 :root {
-  --fg: #060524;
+  --fg: #111B21;
   --muted-fg: #6B7280;
   --muted-fg-light: #9CA3AF;
   --sidebar-border-color: #F0F0F2;
@@ -255,13 +195,14 @@
   --sidebar-active-bg: #F4F7FA;
 }
 
+
 /* Root container */
 .sidebar-root {
   display: flex;
   flex-direction: column;
   height: 100vh;
   width: 100%;
-  background: #FFFFFF;
+  background: var(--sidebar);
   border-right: 1px solid var(--sidebar-border-color);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
 }
@@ -288,9 +229,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #1BA4E5;
+  color: #128C7E;
   background: #eaf5ff;
 }
+
 
 /* Scrollable Nav */
 .sidebar-nav-scroll {
@@ -533,7 +475,9 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #1BA4E5, #5866D2);
+  /* darkened from #128C7E/#25D366 -- the white initial inside only hit ~2.85:1 against the
+     lighter stop, below the 4.5:1 minimum */
+  background: linear-gradient(135deg, #0D6EA8, #3F4FBE);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -541,7 +485,7 @@
 }
 
 .sidebar-user-avatar span {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: #FFFFFF;
   letter-spacing: 0.02em;
@@ -564,8 +508,8 @@
 }
 
 .sidebar-user-email {
-  font-size: 11px;
-  color: var(--muted-fg-light);
+  font-size: 12px;
+  color: var(--muted-fg); /* --muted-fg-light was 2.54:1 on white, below the 4.5:1 minimum */
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -593,6 +537,7 @@
   color: #EF4444;
 }
 
+
 /* Hide scrollbar in sidebar but keep it scrollable */
 .sidebar-nav-scroll::-webkit-scrollbar {
   width: 3px;
@@ -606,6 +551,7 @@
 .sidebar-nav-scroll:hover::-webkit-scrollbar-thumb {
   background: #E5E7EB;
 }
+
 
 /* Compact sidebar mode for inboxx route */
 .sidebar-root-compact .sidebar-logo-area {
@@ -647,4 +593,13 @@
   justify-content: center;
   padding: 4px;
 }
+
+
+/* WhatsApp chat wallpaper: the familiar beige with a faint doodle-like dot pattern */
+.wa-chat-bg {
+  background-color: #efeae2;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
 

@@ -22,7 +22,9 @@ import {
     AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
     AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { GitBranch, Plus, Trash2, Loader2, MessageSquare, Tag } from "lucide-react"
+import { GitBranch, Plus, Trash2, Loader2, MessageSquare, Tag, ListTree, Sparkles } from "lucide-react"
+import { ConditionalFlowStepsEditor } from "./automations/conditional-flow-steps-editor"
+import { FlowAiBuilder } from "./automations/flow-ai-builder"
 
 interface Props {
     platform: AutomationPlatform
@@ -32,6 +34,9 @@ interface Props {
 export function ConditionalFlowsManager({ platform, flows: initialFlows }: Props) {
     const [flows, setFlows] = useState(initialFlows)
     const [isDialogOpen, setIsDialogOpen] = useState(false)
+    const [stepsFlow, setStepsFlow] = useState<ConditionalFlow | null>(null)
+    const [aiFlow, setAiFlow] = useState<ConditionalFlow | null>(null)
+    const [aiNewOpen, setAiNewOpen] = useState(false)
     const [isPending, startTransition] = useTransition()
     const router = useRouter()
 
@@ -60,13 +65,19 @@ export function ConditionalFlowsManager({ platform, flows: initialFlows }: Props
     }
 
     return (
-        <div className="bg-white rounded-xl border border-border/60 overflow-hidden">
-            <div className="px-4 py-3 border-b border-border/60 flex items-center justify-between">
+        <div className="bg-card rounded-xl border border-border/60 overflow-hidden">
+            <div className="px-4 py-3 border-b border-border/60 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                     <GitBranch className="h-4 w-4 text-muted-foreground" />
                     <h2 className="text-sm font-semibold text-foreground">Conditional Flows</h2>
                     <Badge variant="secondary" className="text-[10px]">{flows.length}</Badge>
                 </div>
+                <div className="flex items-center gap-2">
+                {platform === "whatsapp" && (
+                    <Button size="sm" variant="outline" className="gap-1.5 text-xs h-8" onClick={() => setAiNewOpen(true)}>
+                        <Sparkles className="h-3.5 w-3.5 text-teal-600" />AI Builder
+                    </Button>
+                )}
                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                     <DialogTrigger asChild>
                         <Button size="sm" className="gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 h-8">
@@ -101,6 +112,7 @@ export function ConditionalFlowsManager({ platform, flows: initialFlows }: Props
                         </form>
                     </DialogContent>
                 </Dialog>
+                </div>
             </div>
 
             {flows.length === 0 ? (
@@ -112,7 +124,7 @@ export function ConditionalFlowsManager({ platform, flows: initialFlows }: Props
             ) : (
                 <div className="divide-y divide-border/60">
                     {flows.map(flow => (
-                        <div key={flow.id} className="px-4 py-3 flex items-start gap-3 hover:bg-gray-50/50">
+                        <div key={flow.id} className="px-4 py-3 flex items-start gap-3 hover:bg-muted/50">
                             <div className={`h-9 w-9 rounded-lg flex items-center justify-center shrink-0 ${flow.is_active ? "bg-emerald-500/10" : "bg-muted/50"}`}>
                                 <GitBranch className={`h-4 w-4 ${flow.is_active ? "text-emerald-600" : "text-muted-foreground"}`} />
                             </div>
@@ -139,6 +151,14 @@ export function ConditionalFlowsManager({ platform, flows: initialFlows }: Props
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 shrink-0">
+                                {platform === "whatsapp" && (
+                                    <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setAiFlow(flow)}>
+                                        <Sparkles className="h-3.5 w-3.5 text-teal-600" />Ask AI
+                                    </Button>
+                                )}
+                                <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setStepsFlow(flow)}>
+                                    <ListTree className="h-3.5 w-3.5" />Edit steps
+                                </Button>
                                 <Switch
                                     checked={flow.is_active}
                                     onCheckedChange={() => handleToggle(flow.id, flow.is_active)}
@@ -166,6 +186,23 @@ export function ConditionalFlowsManager({ platform, flows: initialFlows }: Props
                         </div>
                     ))}
                 </div>
+            )}
+
+            {aiNewOpen && (
+                <FlowAiBuilder open onOpenChange={setAiNewOpen} onDone={() => router.refresh()} />
+            )}
+            {aiFlow && (
+                <FlowAiBuilder key={aiFlow.id} flow={aiFlow} open onOpenChange={v => { if (!v) setAiFlow(null) }} onDone={() => router.refresh()} />
+            )}
+
+            {stepsFlow && (
+                <ConditionalFlowStepsEditor
+                    platform={platform}
+                    flow={stepsFlow}
+                    open={!!stepsFlow}
+                    onOpenChange={v => { if (!v) setStepsFlow(null) }}
+                    onSaved={() => router.refresh()}
+                />
             )}
         </div>
     )

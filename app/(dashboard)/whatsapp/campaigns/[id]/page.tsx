@@ -92,7 +92,7 @@ export default async function WhatsAppCampaignDetailPage({
 
       {/* Campaign Stats */}
       <div className="grid gap-5 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-        <div className="group relative bg-white rounded-2xl border border-border p-5 hover-lift overflow-hidden">
+        <div className="group relative bg-card rounded-2xl border border-border p-5 hover-lift overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-gray-100/50 to-transparent rounded-bl-full"></div>
           <div className="relative">
             <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-gray-100 to-gray-50 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
@@ -103,10 +103,10 @@ export default async function WhatsAppCampaignDetailPage({
           </div>
         </div>
 
-        <div className="group relative bg-white rounded-2xl border border-border p-5 hover-lift overflow-hidden">
+        <div className="group relative bg-card rounded-2xl border border-border p-5 hover-lift overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-primary/5 to-transparent rounded-bl-full"></div>
           <div className="relative">
-            <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
+            <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
               <Send className="h-5 w-5 text-primary" />
             </div>
             <p className="text-sm font-medium text-muted-foreground">Sent</p>
@@ -114,7 +114,7 @@ export default async function WhatsAppCampaignDetailPage({
           </div>
         </div>
 
-        <div className="group relative bg-white rounded-2xl border border-border p-5 hover-lift overflow-hidden">
+        <div className="group relative bg-card rounded-2xl border border-border p-5 hover-lift overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-emerald-50 to-transparent rounded-bl-full"></div>
           <div className="relative">
             <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-emerald-100 to-emerald-50 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
@@ -126,19 +126,19 @@ export default async function WhatsAppCampaignDetailPage({
           </div>
         </div>
 
-        <div className="group relative bg-white rounded-2xl border border-border p-5 hover-lift overflow-hidden">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-[#9534CF]/5 to-transparent rounded-bl-full"></div>
+        <div className="group relative bg-card rounded-2xl border border-border p-5 hover-lift overflow-hidden">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-[#25D366]/5 to-transparent rounded-bl-full"></div>
           <div className="relative">
-            <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-[#9534CF]/10 to-[#D560C7]/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
-              <Eye className="h-5 w-5 text-[#9534CF]" />
+            <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-[#25D366]/10 to-[#53BDEB]/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
+              <Eye className="h-5 w-5 text-[#25D366]" />
             </div>
             <p className="text-sm font-medium text-muted-foreground">Read</p>
-            <p className="text-3xl font-bold text-[#9534CF] mt-1 tracking-tight">{stats.read}</p>
-            <p className="text-xs text-[#9534CF] mt-1 font-medium">{readRate}% rate</p>
+            <p className="text-3xl font-bold text-[#25D366] mt-1 tracking-tight">{stats.read}</p>
+            <p className="text-xs text-[#25D366] mt-1 font-medium">{readRate}% rate</p>
           </div>
         </div>
 
-        <div className="group relative bg-white rounded-2xl border border-border p-5 hover-lift overflow-hidden">
+        <div className="group relative bg-card rounded-2xl border border-border p-5 hover-lift overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-red-50 to-transparent rounded-bl-full"></div>
           <div className="relative">
             <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-red-100 to-red-50 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
@@ -151,9 +151,9 @@ export default async function WhatsAppCampaignDetailPage({
       </div>
 
       {/* Progress Overview */}
-      <div className="bg-white rounded-2xl border border-border p-6">
+      <div className="bg-card rounded-2xl border border-border p-6">
         <div className="flex items-center gap-3 mb-6">
-          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center">
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center">
             <Activity className="h-5 w-5 text-primary" />
           </div>
           <div>
@@ -173,37 +173,37 @@ export default async function WhatsAppCampaignDetailPage({
 
           <div className="flex items-center justify-between text-sm mt-6">
             <span className="text-muted-foreground">Read Rate</span>
-            <span className="font-semibold text-[#9534CF]">{readRate}%</span>
+            <span className="font-semibold text-[#25D366]">{readRate}%</span>
           </div>
           <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-[#9534CF] to-[#D560C7] rounded-full transition-all duration-1000" style={{ width: `${readRate}%` }}></div>
+            <div className="h-full bg-gradient-to-r from-[#25D366] to-[#53BDEB] rounded-full transition-all duration-1000" style={{ width: `${readRate}%` }}></div>
           </div>
         </div>
       </div>
 
       {/* Campaign Info */}
-      <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-sm">
+      <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
         <div className="px-6 py-5 border-b border-border bg-gradient-to-r from-gray-50/50 to-transparent">
           <h2 className="text-lg font-semibold text-foreground">Campaign Information</h2>
         </div>
         <div className="p-6">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-br from-[#5866D2]/5 to-transparent border border-[#5866D2]/10">
-              <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#5866D2]/10 to-[#9534CF]/10 flex items-center justify-center shrink-0">
-                <Users className="h-6 w-6 text-[#5866D2]" />
+            <div className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-br from-[#25D366]/5 to-transparent border border-[#25D366]/10">
+              <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#25D366]/10 to-[#25D366]/10 flex items-center justify-center shrink-0">
+                <Users className="h-6 w-6 text-[#25D366]" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Audience</p>
-                <p className="font-semibold text-foreground mt-1">{(campaign as any).whatsapp_audiences?.name || 'N/A'}</p>
+                <p className="font-semibold text-foreground mt-1">{campaign.whatsapp_audiences?.name || 'N/A'}</p>
               </div>
             </div>
-            <div className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-br from-[#9534CF]/5 to-transparent border border-[#9534CF]/10">
-              <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#9534CF]/10 to-[#D560C7]/10 flex items-center justify-center shrink-0">
-                <FileText className="h-6 w-6 text-[#9534CF]" />
+            <div className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-br from-[#25D366]/5 to-transparent border border-[#25D366]/10">
+              <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#25D366]/10 to-[#53BDEB]/10 flex items-center justify-center shrink-0">
+                <FileText className="h-6 w-6 text-[#25D366]" />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Template</p>
-                <p className="font-semibold text-foreground mt-1">{(campaign as any).whatsapp_templates?.name || 'N/A'}</p>
+                <p className="font-semibold text-foreground mt-1">{campaign.whatsapp_templates?.name || 'N/A'}</p>
               </div>
             </div>
             <div className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-br from-gray-100/50 to-transparent border border-gray-100">
@@ -243,8 +243,8 @@ export default async function WhatsAppCampaignDetailPage({
       </div>
 
       {/* Message Template Preview */}
-      {(campaign as any).whatsapp_templates?.message_body && (
-        <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-sm">
+      {campaign.whatsapp_templates?.message_body && (
+        <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
           <div className="px-6 py-5 border-b border-border bg-gradient-to-r from-gray-50/50 to-transparent">
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-[#25D366]/10 to-[#128C7E]/10 flex items-center justify-center">
@@ -258,7 +258,7 @@ export default async function WhatsAppCampaignDetailPage({
               <div className="absolute -left-3 top-0 bottom-0 w-1 bg-gradient-to-b from-[#25D366] to-[#128C7E] rounded-full"></div>
               <div className="p-5 bg-gradient-to-br from-[#25D366]/5 to-transparent rounded-xl border border-[#25D366]/10">
                 <p className="text-sm whitespace-pre-wrap text-foreground leading-relaxed">
-                  {(campaign as any).whatsapp_templates.message_body}
+                  {campaign.whatsapp_templates.message_body}
                 </p>
               </div>
             </div>
@@ -267,7 +267,7 @@ export default async function WhatsAppCampaignDetailPage({
       )}
 
       {/* Sending Log */}
-      <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-sm">
+      <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
         <div className="px-6 py-5 border-b border-border bg-gradient-to-r from-gray-50/50 to-transparent">
           <div className="flex items-center justify-between">
             <div>
@@ -286,7 +286,7 @@ export default async function WhatsAppCampaignDetailPage({
 
         {!logs || logs.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 px-4">
-            <div className="h-20 w-20 rounded-full bg-gradient-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center mb-6">
+            <div className="h-20 w-20 rounded-full bg-gradient-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center mb-6">
               <Clock className="h-10 w-10 text-primary" />
             </div>
             <h3 className="text-xl font-semibold text-foreground mb-2">No sending logs yet</h3>
@@ -308,11 +308,11 @@ export default async function WhatsAppCampaignDetailPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {logs.map((log: any) => (
+                {logs.map((log) => (
                   <TableRow key={log.id} className="border-b border-border/50 last:border-0 hover:bg-gradient-to-r hover:from-primary/5 hover:to-transparent">
                     <TableCell className="font-medium py-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center">
+                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center">
                           <Phone className="h-4 w-4 text-primary" />
                         </div>
                         <div>

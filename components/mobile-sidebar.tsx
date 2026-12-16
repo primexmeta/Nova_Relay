@@ -2,16 +2,15 @@
 
 import { useState, useEffect } from "react"
 import { X, Menu } from "lucide-react"
-import { SidebarNav } from "./sidebar-nav"
+import { SidebarNav, type ShellUser } from "./sidebar-nav"
 
 interface MobileSidebarProps {
     isOpen: boolean
     onClose: () => void
-    user?: any
-    enabledSections?: Record<string, boolean> | null
+    user?: ShellUser
 }
 
-export function MobileSidebar({ isOpen, onClose, user, enabledSections }: MobileSidebarProps) {
+export function MobileSidebar({ isOpen, onClose, user }: MobileSidebarProps) {
     // Close on escape key
     useEffect(() => {
         const handleEscape = (e: KeyboardEvent) => {
@@ -40,18 +39,18 @@ export function MobileSidebar({ isOpen, onClose, user, enabledSections }: Mobile
 
             {/* Sidebar */}
             <aside
-                className="fixed inset-y-0 left-0 z-50 w-72 bg-white shadow-xl lg:hidden animate-in slide-in-from-left duration-300"
+                className="fixed inset-y-0 left-0 z-50 w-72 bg-sidebar shadow-xl lg:hidden animate-in slide-in-from-left duration-300"
             >
                 {/* Close Button */}
                 <button
                     onClick={onClose}
-                    className="absolute top-3 right-3 h-8 w-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-gray-100 transition-all z-10"
+                    className="absolute top-3 right-3 h-8 w-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all z-10"
                     aria-label="Close sidebar"
                 >
                     <X className="h-5 w-5" />
                 </button>
 
-                <SidebarNav user={user} enabledSections={enabledSections} />
+                <SidebarNav user={user ?? null} />
             </aside>
         </>
     )

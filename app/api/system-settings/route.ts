@@ -1,6 +1,10 @@
 import { getSystemSettings } from "@/app/actions";
 import { NextResponse } from "next/server";
 
+// Per request, never prerendered: a GET with no dynamic APIs is otherwise baked at build
+// time, freezing whatever branding (or defaults) existed on the build machine.
+export const dynamic = "force-dynamic";
+
 export async function GET() {
     try {
         // This route is public (the login page reads branding from it), so the

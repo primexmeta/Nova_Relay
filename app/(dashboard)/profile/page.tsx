@@ -22,7 +22,7 @@ export default async function ProfilePage() {
             </p>
           </div>
         </header>
-        <div className="bg-white rounded-xl border border-border overflow-hidden">
+        <div className="bg-card rounded-xl border border-border overflow-hidden">
           <div className="px-6 py-5 border-b border-border">
             <h2 className="text-lg font-semibold text-foreground">
               Account Settings
@@ -54,7 +54,7 @@ export default async function ProfilePage() {
       </header>
 
       {/* Profile Card */}
-      <div className="bg-white rounded-xl border border-border overflow-hidden">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
         <div className="px-6 py-5 border-b border-border">
           <h2 className="text-lg font-semibold text-foreground">
             Account Settings

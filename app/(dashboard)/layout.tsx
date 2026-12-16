@@ -1,12 +1,10 @@
 import { SidebarProvider } from "@/components/sidebar-provider";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { getUser } from "@/lib/auth.actions";
-import { getFeatureFlags } from "../actions/featureFlags";
+import { redirect } from "next/navigation";
 
-// Dashboard pages are authenticated (read cookies via getUser) and fetch live
-// data, so they cannot be statically prerendered. Force dynamic rendering so the
-// production build never tries to SSG these routes or query the DB at build time
-// (which was failing intermittently with PostgREST PGRST002 schema-cache errors).
+// Dashboard pages read the sign-in cookie and live data, so they are always
+// rendered per request, never prerendered at build time.
 export const dynamic = "force-dynamic";
 
 export default async function DashboardLayout ({
@@ -15,11 +13,12 @@ export default async function DashboardLayout ({
     children: React.ReactNode;
 }) {
  
+    // The proxy already sends anyone but the signed-in owner to /login; this is the second check.
     const user = await getUser();
-    const flags = getFeatureFlags();
+    if (!user) redirect("/login");
     return (
         <SidebarProvider>
-            <DashboardShell user={user} enabledSections={flags}>{children}</DashboardShell>
+            <DashboardShell user={user}>{children}</DashboardShell>
         </SidebarProvider>
     );
 }

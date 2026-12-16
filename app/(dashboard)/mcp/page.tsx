@@ -1,15 +1,10 @@
-import { redirect } from "next/navigation";
-import { getUser } from "@/lib/auth.actions";
-import McpView from "./mcp-view";
+import McpView from "./mcp-view"
+import { getMcpPageData } from "./actions"
 
-/**
- * MCP Servers page — restricted to super_admin. Non-super-admins are redirected
- * to the dashboard home. The interactive UI lives in ./mcp-view (client).
- */
+export const dynamic = "force-dynamic"
+
+/** The MCP page (owner only, like every dashboard page). Data is read here; ./mcp-view lays it out. */
 export default async function McpPage() {
-  const user = await getUser();
-  if (!user || user.role !== "super_admin") {
-    redirect("/");
-  }
-  return <McpView />;
+  const data = await getMcpPageData()
+  return <McpView data={data} />
 }

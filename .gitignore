@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -44,3 +45,16 @@ next-env.d.ts
 
 .cursor
 
+# alternative build output (NEXT_DIST_DIR)
+/.next-*/
+
+# WhatsApp session data (whatsapp-web.js)
+.wwebjs_auth/
+.wwebjs_cache/
+
+# app data: the SQLite database, uploaded files and generated secrets
+/data/
+
+# editor settings
+.vscode/
+.idea/

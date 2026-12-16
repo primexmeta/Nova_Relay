@@ -88,7 +88,7 @@ export function SystemSettingsForm({
           `${type === "logo" ? "Logo" : "Favicon"} uploaded successfully!`,
         );
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to upload file");
     } finally {
       setIsUploading(false);
@@ -115,7 +115,7 @@ export function SystemSettingsForm({
           `${type === "logo" ? "Logo" : "Favicon"} deleted successfully!`,
         );
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to delete file");
     } finally {
       setIsUploading(false);
@@ -169,7 +169,7 @@ export function SystemSettingsForm({
       setTimeout(() => {
         setIsCopied(false);
       }, 2000);
-    } catch (error) {
+    } catch {
       // Silent fail
     } finally {
       setIsCopying(false);
@@ -188,7 +188,7 @@ export function SystemSettingsForm({
         // Store secret in state for copying, but don't reveal it in UI
         setPhoneSecret(result.secret);
       }
-    } catch (error) {
+    } catch {
       // Silent fail
     } finally {
       setIsRegenerating(false);
@@ -212,7 +212,7 @@ export function SystemSettingsForm({
       } else {
         toast.success(result.success || "Phone number saved successfully!");
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to save phone number");
     }
   };
@@ -234,7 +234,7 @@ export function SystemSettingsForm({
             id="company_name"
             name="company_name"
             type="text"
-            placeholder="Marketing AI"
+            placeholder="Nova Relay"
             defaultValue={initialSettings.company_name}
             required
           />
@@ -246,7 +246,7 @@ export function SystemSettingsForm({
             id="tagline"
             name="tagline"
             type="text"
-            placeholder="Powerful Email & WhatsApp Marketing"
+            placeholder="WhatsApp marketing and automation"
             defaultValue={initialSettings.tagline || ""}
           />
         </div>
@@ -294,7 +294,7 @@ export function SystemSettingsForm({
       <div className="p-5 bg-gradient-to-br from-[#F8F9FC] to-white rounded-xl border-2 border-primary/20">
         <div className="space-y-4">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary/10 to-[#5866D2]/10 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-primary/10 to-[#25D366]/10 flex items-center justify-center">
               <Key className="h-5 w-5 text-primary" />
             </div>
             <div>
@@ -314,7 +314,7 @@ export function SystemSettingsForm({
               <Input
                 value={hasSecret || phoneSecret ? "••••••••••••••••••••••••••••••••" : ""}
                 readOnly
-                className="font-mono text-sm bg-white"
+                className="font-mono text-sm bg-background"
                 placeholder="Click regenerate to generate a new secret"
               />
             </div>
@@ -522,7 +522,7 @@ export function SystemSettingsForm({
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="space-y-2">
             <Label htmlFor="primary_color">Primary Color</Label>
             <div className="flex gap-2">

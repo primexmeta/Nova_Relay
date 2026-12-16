@@ -42,12 +42,12 @@ type Audience = {
 
 // Color palette for cards
 const cardColors = [
-    { bg: 'from-violet-500 to-purple-600', light: 'bg-violet-50 border-violet-100', text: 'text-violet-600' },
+    { bg: 'from-teal-500 to-teal-600', light: 'bg-teal-50 border-teal-100', text: 'text-teal-600' },
     { bg: 'from-blue-500 to-cyan-500', light: 'bg-blue-50 border-blue-100', text: 'text-blue-600' },
     { bg: 'from-emerald-500 to-teal-500', light: 'bg-emerald-50 border-emerald-100', text: 'text-emerald-600' },
     { bg: 'from-orange-500 to-amber-500', light: 'bg-orange-50 border-orange-100', text: 'text-orange-600' },
     { bg: 'from-pink-500 to-rose-500', light: 'bg-pink-50 border-pink-100', text: 'text-pink-600' },
-    { bg: 'from-indigo-500 to-blue-600', light: 'bg-indigo-50 border-indigo-100', text: 'text-indigo-600' },
+    { bg: 'from-emerald-500 to-blue-600', light: 'bg-emerald-50 border-emerald-100', text: 'text-emerald-600' },
 ]
 
 export function AudiencesClient({ audiences: initialAudiences }: { audiences: Audience[] }) {
@@ -83,7 +83,7 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
     return (
         <div className="w-full space-y-5">
             {/* Compact Hero Header */}
-            <div className="relative overflow-hidden rounded-xl bg-linear-to-r from-[#5866D2] via-[#574EB6] to-[#9534CF] p-4">
+            <div className="relative overflow-hidden rounded-xl bg-linear-to-r from-[#25D366] via-[#128C7E] to-[#25D366] p-4">
                 <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='30' cy='30' r='20' stroke='rgba(255,255,255,0.1)' fill='none'/%3E%3C/svg%3E\")" }}></div>
                 <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -99,15 +99,15 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
                     {/* New Audience Dialog */}
                     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                         <DialogTrigger asChild>
-                            <Button size="sm" className="gap-1.5 font-medium bg-white text-[#5866D2] hover:bg-white/90 shadow-sm h-8 text-xs w-full sm:w-auto">
+                            <Button size="sm" className="gap-1.5 font-medium bg-white text-[#25D366] hover:bg-white/90 shadow-sm h-8 text-xs w-full sm:w-auto">
                                 <Plus className="h-3.5 w-3.5" />New Audience
                             </Button>
                         </DialogTrigger>
                         <DialogContent className="sm:max-w-105">
                             <DialogHeader>
                                 <div className="flex items-center gap-3 mb-1">
-                                    <div className="h-10 w-10 rounded-xl bg-linear-to-br from-[#5866D2]/10 to-[#9534CF]/10 flex items-center justify-center">
-                                        <UserPlus className="h-5 w-5 text-[#5866D2]" />
+                                    <div className="h-10 w-10 rounded-xl bg-linear-to-br from-[#25D366]/10 to-[#25D366]/10 flex items-center justify-center">
+                                        <UserPlus className="h-5 w-5 text-[#25D366]" />
                                     </div>
                                     <div>
                                         <DialogTitle className="text-lg">Create New Audience</DialogTitle>
@@ -155,7 +155,7 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
                                             disabled={isPending}
                                             className={`h-9 px-4 font-medium transition-all ${
                                                 isGroup 
-                                                    ? "bg-linear-to-r from-[#5866D2] to-[#9534CF] text-white hover:opacity-90 data-[state=on]:bg-linear-to-r data-[state=on]:from-[#5866D2] data-[state=on]:to-[#9534CF] data-[state=on]:text-white" 
+                                                    ? "bg-linear-to-r from-[#25D366] to-[#25D366] text-white hover:opacity-90 data-[state=on]:bg-linear-to-r data-[state=on]:from-[#25D366] data-[state=on]:to-[#25D366] data-[state=on]:text-white" 
                                                     : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                                             }`}
                                         >
@@ -182,7 +182,7 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
                                         type="submit"
                                         size="sm"
                                         disabled={isPending}
-                                        className="gap-1.5 h-8 bg-linear-to-r from-[#5866D2] to-[#9534CF] hover:opacity-90"
+                                        className="gap-1.5 h-8 bg-linear-to-r from-[#25D366] to-[#25D366] hover:opacity-90"
                                     >
                                         {isPending ? (
                                             <>
@@ -212,7 +212,7 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
                         placeholder="Search audiences..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9 h-9 bg-white border-border/60"
+                        className="pl-9 h-9 bg-background border-border/60"
                     />
                     {searchQuery && (
                         <button
@@ -230,10 +230,10 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
 
             {/* Content */}
             {audiences.length === 0 ? (
-                <div className="bg-white rounded-xl border border-border/60 p-12">
+                <div className="bg-card rounded-xl border border-border/60 p-12">
                     <div className="flex flex-col items-center justify-center">
-                        <div className="h-14 w-14 rounded-full bg-linear-to-br from-[#5866D2]/10 to-[#9534CF]/10 flex items-center justify-center mb-4">
-                            <Users className="h-7 w-7 text-[#5866D2]" />
+                        <div className="h-14 w-14 rounded-full bg-linear-to-br from-[#25D366]/10 to-[#25D366]/10 flex items-center justify-center mb-4">
+                            <Users className="h-7 w-7 text-[#25D366]" />
                         </div>
                         <h3 className="text-base font-semibold text-foreground mb-1">No audiences yet</h3>
                         <p className="text-sm text-muted-foreground text-center mb-4 max-w-sm">
@@ -241,7 +241,7 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
                         </p>
                         <Button
                             size="sm"
-                            className="gap-1.5 font-medium bg-linear-to-r from-[#5866D2] to-[#9534CF] hover:opacity-90 h-8 text-xs"
+                            className="gap-1.5 font-medium bg-linear-to-r from-[#25D366] to-[#25D366] hover:opacity-90 h-8 text-xs"
                             onClick={() => setIsDialogOpen(true)}
                         >
                             <UserPlus className="h-3.5 w-3.5" />Create Audience
@@ -249,14 +249,14 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
                     </div>
                 </div>
             ) : filteredAudiences.length === 0 ? (
-                <div className="bg-white rounded-xl border border-border/60 p-12">
+                <div className="bg-card rounded-xl border border-border/60 p-12">
                     <div className="flex flex-col items-center justify-center">
                         <div className="h-14 w-14 rounded-full bg-gray-100 flex items-center justify-center mb-4">
                             <Search className="h-7 w-7 text-gray-400" />
                         </div>
                         <h3 className="text-base font-semibold text-foreground mb-1">No results found</h3>
                         <p className="text-sm text-muted-foreground text-center mb-4">
-                            No audiences match "{searchQuery}"
+                            No audiences match &quot;{searchQuery}&quot;
                         </p>
                         <Button
                             variant="outline"
@@ -278,7 +278,7 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
                                 href={`/whatsapp/audiences/${audience.id}`}
                                 className="group block"
                             >
-                                <div className="bg-white rounded-xl border border-border/60 overflow-hidden hover:shadow-lg hover:border-transparent transition-all duration-300">
+                                <div className="bg-card rounded-xl border border-border/60 overflow-hidden hover:shadow-lg hover:border-transparent transition-all duration-300">
                                     {/* Colored Top Bar */}
                                     <div className={`h-1.5 bg-linear-to-r ${colorScheme.bg}`} />
 
@@ -290,7 +290,7 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
                                             </div>
                                             <div className="flex items-center gap-1.5">
                                                 {audience.is_group && (
-                                                    <div className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-linear-to-r from-[#5866D2] to-[#9534CF] text-white border border-[#5866D2]/20">
+                                                    <div className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-linear-to-r from-[#25D366] to-[#25D366] text-white border border-[#25D366]/20">
                                                         Groups
                                                     </div>
                                                 )}
@@ -336,11 +336,11 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
                         onClick={() => setIsDialogOpen(true)}
                         className="group block text-left w-full"
                     >
-                        <div className="h-full min-h-45 bg-linear-to-br from-gray-50 to-white rounded-xl border-2 border-dashed border-gray-200 hover:border-[#5866D2]/40 hover:bg-linear-to-br hover:from-[#5866D2]/5 hover:to-[#9534CF]/5 p-4 flex flex-col items-center justify-center transition-all duration-300">
-                            <div className="h-12 w-12 rounded-xl bg-white flex items-center justify-center mb-3 shadow-sm border border-border/60 group-hover:scale-110 group-hover:shadow-md transition-all duration-300">
-                                <Plus className="h-5 w-5 text-[#5866D2]" />
+                        <div className="h-full min-h-45 bg-linear-to-br from-gray-50 to-white rounded-xl border-2 border-dashed border-gray-200 hover:border-[#25D366]/40 hover:bg-linear-to-br hover:from-[#25D366]/5 hover:to-[#25D366]/5 p-4 flex flex-col items-center justify-center transition-all duration-300">
+                            <div className="h-12 w-12 rounded-xl bg-card flex items-center justify-center mb-3 shadow-sm border border-border/60 group-hover:scale-110 group-hover:shadow-md transition-all duration-300">
+                                <Plus className="h-5 w-5 text-[#25D366]" />
                             </div>
-                            <span className="text-sm font-semibold text-[#5866D2]">Create New Audience</span>
+                            <span className="text-sm font-semibold text-[#25D366]">Create New Audience</span>
                             <span className="text-xs text-muted-foreground mt-0.5">Add contacts to target</span>
                         </div>
                     </button>

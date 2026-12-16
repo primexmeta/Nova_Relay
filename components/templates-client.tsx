@@ -45,9 +45,9 @@ const getStatusStyle = (status: string) => {
 
 // Color palette for cards
 const cardColors = [
-    { bg: 'from-purple-500 to-violet-600', light: 'bg-purple-50 border-purple-100', text: 'text-purple-600' },
+    { bg: 'from-teal-500 to-teal-600', light: 'bg-teal-50 border-teal-100', text: 'text-teal-600' },
     { bg: 'from-pink-500 to-rose-500', light: 'bg-pink-50 border-pink-100', text: 'text-pink-600' },
-    { bg: 'from-blue-500 to-indigo-500', light: 'bg-blue-50 border-blue-100', text: 'text-blue-600' },
+    { bg: 'from-blue-500 to-emerald-500', light: 'bg-blue-50 border-blue-100', text: 'text-blue-600' },
     { bg: 'from-cyan-500 to-teal-500', light: 'bg-cyan-50 border-cyan-100', text: 'text-cyan-600' },
     { bg: 'from-orange-500 to-amber-500', light: 'bg-orange-50 border-orange-100', text: 'text-orange-600' },
     { bg: 'from-emerald-500 to-green-500', light: 'bg-emerald-50 border-emerald-100', text: 'text-emerald-600' },
@@ -78,7 +78,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
     return (
         <div className="w-full space-y-5">
             {/* Compact Hero Header */}
-            <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#9534CF] via-[#574EB6] to-[#5866D2] p-4">
+            <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#25D366] via-[#128C7E] to-[#25D366] p-4">
                 <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='15' y='15' width='30' height='30' rx='4' stroke='rgba(255,255,255,0.1)' fill='none'/%3E%3C/svg%3E\")" }}></div>
                 <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -91,7 +91,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
                         </div>
                     </div>
                     <Link href="/whatsapp/templates/new">
-                        <Button size="sm" className="gap-1.5 font-medium bg-white text-[#9534CF] hover:bg-white/90 shadow-sm h-8 text-xs w-full sm:w-auto">
+                        <Button size="sm" className="gap-1.5 font-medium bg-white text-[#25D366] hover:bg-white/90 shadow-sm h-8 text-xs w-full sm:w-auto">
                             <Plus className="h-3.5 w-3.5" />New Template
                         </Button>
                     </Link>
@@ -119,7 +119,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
                         placeholder="Search templates..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9 h-9 bg-white border-border/60"
+                        className="pl-9 h-9 bg-background border-border/60"
                     />
                     {searchQuery && (
                         <button
@@ -134,31 +134,31 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
 
             {/* Content */}
             {templates.length === 0 ? (
-                <div className="bg-white rounded-xl border border-border/60 p-12">
+                <div className="bg-card rounded-xl border border-border/60 p-12">
                     <div className="flex flex-col items-center justify-center">
-                        <div className="h-14 w-14 rounded-full bg-gradient-to-br from-[#9534CF]/10 to-[#D560C7]/10 flex items-center justify-center mb-4">
-                            <FileText className="h-7 w-7 text-[#9534CF]" />
+                        <div className="h-14 w-14 rounded-full bg-gradient-to-br from-[#25D366]/10 to-[#53BDEB]/10 flex items-center justify-center mb-4">
+                            <FileText className="h-7 w-7 text-[#25D366]" />
                         </div>
                         <h3 className="text-base font-semibold text-foreground mb-1">No templates yet</h3>
                         <p className="text-sm text-muted-foreground text-center mb-4 max-w-sm">
                             Create your first message template for WhatsApp campaigns
                         </p>
                         <Link href="/whatsapp/templates/new">
-                            <Button size="sm" className="gap-1.5 font-medium bg-gradient-to-r from-[#9534CF] to-[#D560C7] hover:opacity-90 h-8 text-xs">
+                            <Button size="sm" className="gap-1.5 font-medium bg-gradient-to-r from-[#25D366] to-[#53BDEB] hover:opacity-90 h-8 text-xs">
                                 <FilePlus className="h-3.5 w-3.5" />Create Template
                             </Button>
                         </Link>
                     </div>
                 </div>
             ) : filteredTemplates.length === 0 ? (
-                <div className="bg-white rounded-xl border border-border/60 p-12">
+                <div className="bg-card rounded-xl border border-border/60 p-12">
                     <div className="flex flex-col items-center justify-center">
                         <div className="h-14 w-14 rounded-full bg-gray-100 flex items-center justify-center mb-4">
                             <Search className="h-7 w-7 text-gray-400" />
                         </div>
                         <h3 className="text-base font-semibold text-foreground mb-1">No results found</h3>
                         <p className="text-sm text-muted-foreground text-center mb-4">
-                            No templates match "{searchQuery}"
+                            No templates match &quot;{searchQuery}&quot;
                         </p>
                         <Button
                             variant="outline"
@@ -186,7 +186,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
                                 href={`/whatsapp/templates/${template.id}`}
                                 className="group block"
                             >
-                                <div className="bg-white rounded-xl border border-border/60 overflow-hidden hover:shadow-lg hover:border-transparent transition-all duration-300 h-full">
+                                <div className="bg-card rounded-xl border border-border/60 overflow-hidden hover:shadow-lg hover:border-transparent transition-all duration-300 h-full">
                                     {/* Colored Top Bar */}
                                     <div className={`h-1.5 bg-gradient-to-r ${colorScheme.bg}`} />
 
@@ -203,7 +203,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
                                         </div>
 
                                         {/* Title */}
-                                        <h3 className="text-sm font-semibold text-foreground mb-1 group-hover:text-[#9534CF] transition-colors line-clamp-1">
+                                        <h3 className="text-sm font-semibold text-foreground mb-1 group-hover:text-[#25D366] transition-colors line-clamp-1">
                                             {template.name}
                                         </h3>
 
@@ -243,11 +243,11 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
 
                     {/* Add New Card */}
                     <Link href="/whatsapp/templates/new" className="group block">
-                        <div className="h-full min-h-[220px] bg-gradient-to-br from-gray-50 to-white rounded-xl border-2 border-dashed border-gray-200 hover:border-[#9534CF]/40 hover:bg-gradient-to-br hover:from-[#9534CF]/5 hover:to-[#D560C7]/5 p-4 flex flex-col items-center justify-center transition-all duration-300">
-                            <div className="h-12 w-12 rounded-xl bg-white flex items-center justify-center mb-3 shadow-sm border border-border/60 group-hover:scale-110 group-hover:shadow-md transition-all duration-300">
-                                <Plus className="h-5 w-5 text-[#9534CF]" />
+                        <div className="h-full min-h-[220px] bg-gradient-to-br from-gray-50 to-white rounded-xl border-2 border-dashed border-gray-200 hover:border-[#25D366]/40 hover:bg-gradient-to-br hover:from-[#25D366]/5 hover:to-[#53BDEB]/5 p-4 flex flex-col items-center justify-center transition-all duration-300">
+                            <div className="h-12 w-12 rounded-xl bg-card flex items-center justify-center mb-3 shadow-sm border border-border/60 group-hover:scale-110 group-hover:shadow-md transition-all duration-300">
+                                <Plus className="h-5 w-5 text-[#25D366]" />
                             </div>
-                            <span className="text-sm font-semibold text-[#9534CF]">Create New Template</span>
+                            <span className="text-sm font-semibold text-[#25D366]">Create New Template</span>
                             <span className="text-xs text-muted-foreground mt-0.5 text-center">Design a message for campaigns</span>
                         </div>
                     </Link>

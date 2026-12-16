@@ -163,7 +163,7 @@ export function WebhookAutomationClient({
 
       {/* Stats cards */}
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
-        <div className="bg-white rounded-xl border border-border/60 p-4 hover:border-emerald-200 transition-colors">
+        <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-emerald-200 transition-colors">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-lg bg-emerald-50 flex items-center justify-center">
               <Users className="h-4 w-4 text-emerald-600" />
@@ -174,7 +174,7 @@ export function WebhookAutomationClient({
             </div>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-border/60 p-4 hover:border-emerald-200 transition-colors">
+        <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-emerald-200 transition-colors">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-lg bg-green-50 flex items-center justify-center">
               <CheckCircle2 className="h-4 w-4 text-green-600" />
@@ -185,7 +185,7 @@ export function WebhookAutomationClient({
             </div>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-border/60 p-4 hover:border-slate-200 transition-colors">
+        <div className="bg-card rounded-xl border border-border/60 p-4 hover:border-slate-200 transition-colors">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-lg bg-slate-50 flex items-center justify-center">
               <XCircle className="h-4 w-4 text-slate-400" />
@@ -199,7 +199,7 @@ export function WebhookAutomationClient({
       </div>
 
       {/* Search + Table card */}
-      <div className="bg-white rounded-xl border border-border/60 overflow-hidden">
+      <div className="bg-card rounded-xl border border-border/60 overflow-hidden">
         {/* Search bar */}
         <div className="px-4 py-3 border-b border-border/60">
           <div className="relative max-w-sm">

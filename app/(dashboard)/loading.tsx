@@ -23,7 +23,7 @@ export default function DashboardLoading() {
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="bg-white rounded-xl border border-border p-5">
+          <div key={i} className="bg-card rounded-xl border border-border p-5">
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-8 w-16 mt-3" />
           </div>
@@ -31,7 +31,7 @@ export default function DashboardLoading() {
       </div>
 
       {/* Table Card */}
-      <div className="bg-white rounded-xl border border-border shadow-sm overflow-hidden">
+      <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
         <div className="flex items-center justify-between gap-4 px-6 py-5 border-b border-border">
           <Skeleton className="h-9 w-full max-w-xs" />
           <Skeleton className="h-9 w-24 shrink-0" />

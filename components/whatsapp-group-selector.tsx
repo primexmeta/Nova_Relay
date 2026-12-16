@@ -68,6 +68,7 @@ export function WhatsAppGroupSelector({ audienceId }: WhatsAppGroupSelectorProps
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the groups when the audience changes
     loadData()
   }, [audienceId])
 
@@ -160,7 +161,7 @@ export function WhatsAppGroupSelector({ audienceId }: WhatsAppGroupSelectorProps
               <div
                 key={group.id}
                 className={`flex items-start space-x-3 rounded-lg border p-3 transition-colors ${
-                  isChecked ? "bg-blue-50/50 border-blue-200" : "bg-white border-border/60 hover:border-border"
+                  isChecked ? "bg-blue-50/50 border-blue-200" : "bg-card border-border/60 hover:border-border"
                 }`}
               >
                 <Checkbox

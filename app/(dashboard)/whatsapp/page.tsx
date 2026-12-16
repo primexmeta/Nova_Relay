@@ -58,28 +58,28 @@ export default async function WhatsAppDashboard() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-border p-5 hover-lift">
+        <div className="bg-card rounded-xl border border-border p-5 hover-lift">
           <div className="flex items-center gap-2 text-muted-foreground mb-2">
             <MessageSquare className="h-4 w-4" />
             <span className="text-xs font-semibold uppercase tracking-wide">Campaigns</span>
           </div>
           <p className="text-3xl font-bold text-foreground">{totalCampaigns}</p>
         </div>
-        <div className="bg-white rounded-xl border border-border p-5 hover-lift">
+        <div className="bg-card rounded-xl border border-border p-5 hover-lift">
           <div className="flex items-center gap-2 text-muted-foreground mb-2">
             <Send className="h-4 w-4" />
             <span className="text-xs font-semibold uppercase tracking-wide">Messages Sent</span>
           </div>
           <p className="text-3xl font-bold text-foreground">{totalSent.toLocaleString()}</p>
         </div>
-        <div className="bg-white rounded-xl border border-border p-5 hover-lift">
+        <div className="bg-card rounded-xl border border-border p-5 hover-lift">
           <div className="flex items-center gap-2 text-muted-foreground mb-2">
             <CheckCircle2 className="h-4 w-4" />
             <span className="text-xs font-semibold uppercase tracking-wide">Delivery Rate</span>
           </div>
           <p className="text-3xl font-bold text-foreground">{deliveryRate}%</p>
         </div>
-        <div className="bg-white rounded-xl border border-border p-5 hover-lift">
+        <div className="bg-card rounded-xl border border-border p-5 hover-lift">
           <div className="flex items-center gap-2 text-muted-foreground mb-2">
             <Eye className="h-4 w-4" />
             <span className="text-xs font-semibold uppercase tracking-wide">Read Rate</span>
@@ -91,7 +91,7 @@ export default async function WhatsAppDashboard() {
       {/* Quick Actions */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Link href="/whatsapp/campaigns" className="group">
-          <div className="bg-white rounded-xl border border-border p-6 hover-lift transition-all duration-200">
+          <div className="bg-card rounded-xl border border-border p-6 hover-lift transition-all duration-200">
             <div className="flex items-center justify-between mb-3">
               <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
                 <TrendingUp className="h-5 w-5 text-primary" />
@@ -105,12 +105,12 @@ export default async function WhatsAppDashboard() {
           </div>
         </Link>
         <Link href="/whatsapp/audiences" className="group">
-          <div className="bg-white rounded-xl border border-border p-6 hover-lift transition-all duration-200">
+          <div className="bg-card rounded-xl border border-border p-6 hover-lift transition-all duration-200">
             <div className="flex items-center justify-between mb-3">
-              <div className="h-10 w-10 rounded-lg bg-[#5866D2]/10 flex items-center justify-center group-hover:bg-[#5866D2]/20 transition-colors">
-                <Users className="h-5 w-5 text-[#5866D2]" />
+              <div className="h-10 w-10 rounded-lg bg-[#25D366]/10 flex items-center justify-center group-hover:bg-[#25D366]/20 transition-colors">
+                <Users className="h-5 w-5 text-[#25D366]" />
               </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-[#5866D2] group-hover:translate-x-1 transition-all" />
+              <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-[#25D366] group-hover:translate-x-1 transition-all" />
             </div>
             <h3 className="font-semibold text-foreground mb-1">Audiences</h3>
             <p className="text-sm text-muted-foreground">
@@ -119,12 +119,12 @@ export default async function WhatsAppDashboard() {
           </div>
         </Link>
         <Link href="/whatsapp/templates" className="group">
-          <div className="bg-white rounded-xl border border-border p-6 hover-lift transition-all duration-200">
+          <div className="bg-card rounded-xl border border-border p-6 hover-lift transition-all duration-200">
             <div className="flex items-center justify-between mb-3">
-              <div className="h-10 w-10 rounded-lg bg-[#9534CF]/10 flex items-center justify-center group-hover:bg-[#9534CF]/20 transition-colors">
-                <FileText className="h-5 w-5 text-[#9534CF]" />
+              <div className="h-10 w-10 rounded-lg bg-[#25D366]/10 flex items-center justify-center group-hover:bg-[#25D366]/20 transition-colors">
+                <FileText className="h-5 w-5 text-[#25D366]" />
               </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-[#9534CF] group-hover:translate-x-1 transition-all" />
+              <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-[#25D366] group-hover:translate-x-1 transition-all" />
             </div>
             <h3 className="font-semibold text-foreground mb-1">Templates</h3>
             <p className="text-sm text-muted-foreground">

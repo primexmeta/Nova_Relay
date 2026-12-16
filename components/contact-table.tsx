@@ -12,16 +12,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Mail, MessageCircle } from "lucide-react";
+import { Plus, MessageCircle } from "lucide-react";
 import { formatTs } from "@/components/log-table";
-
-export type ContactType = "whatsapp" | "email";
 
 export interface BaseContact {
   id: string;
   name?: string | null;
   created_at?: string;
-  custom_fields?: Record<string, any> | null;
+  custom_fields?: Record<string, unknown> | null;
 }
 
 export interface WhatsAppContact extends BaseContact {
@@ -34,16 +32,8 @@ export interface WhatsAppContact extends BaseContact {
   ai_auto_reply?: boolean;
 }
 
-export interface EmailContact extends BaseContact {
-  email: string;
-  audience_id?: string | null;
-  ai_auto_reply?: boolean;
-  updated_at?: string;
-}
-
 interface ContactTableProps {
-  type: ContactType;
-  contacts: WhatsAppContact[] | EmailContact[];
+  contacts: WhatsAppContact[];
   onAddContact?: () => void;
   onToggleAiReply?: (contactId: string, enabled: boolean) => Promise<void>;
   emptyMessage?: string;
@@ -58,7 +48,6 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export function ContactTable({
-  type,
   contacts,
   onAddContact,
   onToggleAiReply,
@@ -66,9 +55,6 @@ export function ContactTable({
 }: ContactTableProps) {
   const [loadingToggles, setLoadingToggles] = useState<Set<string>>(new Set());
 
-  const isWhatsApp = type === "whatsapp";
-  const Icon = isWhatsApp ? MessageCircle : Mail;
-  const title = isWhatsApp ? "WhatsApp Contacts" : "Email Contacts";
 
   const handleToggle = async (contactId: string, currentValue: boolean) => {
     if (!onToggleAiReply) return;
@@ -88,15 +74,15 @@ export function ContactTable({
   return (
     <div className="w-full space-y-5">
       {/* Header */}
-      <div className={`relative overflow-hidden rounded-xl bg-gradient-to-r p-4 ${isWhatsApp ? 'from-[#25D366] to-emerald-600' : 'from-blue-600 to-indigo-600'}`}>
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r p-4 from-[#25D366] to-emerald-600">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.1),transparent_70%)]" />
         <div className="relative flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-lg bg-white/20 backdrop-blur-sm flex items-center justify-center">
-              <Icon className="h-5 w-5 text-white" />
+              <MessageCircle className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-white">{title}</h1>
+              <h1 className="text-lg font-bold text-white">WhatsApp Contacts</h1>
               <p className="text-white/80 text-sm">
                 {contacts.length} contact{contacts.length !== 1 ? "s" : ""}
               </p>
@@ -116,13 +102,13 @@ export function ContactTable({
       </div>
 
       {/* Table */}
-      <div className="border border-border rounded-xl bg-white overflow-hidden">
+      <div className="border border-border rounded-xl bg-card overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
               <TableHead className="px-4 py-2.5 text-xs font-semibold">Name</TableHead>
               <TableHead className="px-4 py-2.5 text-xs font-semibold">
-                {isWhatsApp ? "Phone Number" : "Email"}
+                Phone Number
               </TableHead>
               <TableHead className="px-4 py-2.5 text-xs font-semibold">Created</TableHead>
               {onToggleAiReply && (
@@ -136,10 +122,10 @@ export function ContactTable({
             {contacts.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell
-                  colSpan={isWhatsApp ? (onToggleAiReply ? 7 : 6) : (onToggleAiReply ? 4 : 3)}
+                  colSpan={onToggleAiReply ? 4 : 3}
                   className="px-4 py-10 text-center text-sm text-muted-foreground"
                 >
-                  {emptyMessage || `No ${type} contacts found.`}
+                  {emptyMessage || "No WhatsApp contacts found."}
                 </TableCell>
               </TableRow>
             ) : (
@@ -155,9 +141,7 @@ export function ContactTable({
                     </TableCell>
                     <TableCell className="px-4 py-2.5">
                       <span className="font-mono text-xs text-muted-foreground">
-                        {isWhatsApp
-                          ? (contact as WhatsAppContact).phone_number
-                          : (contact as EmailContact).email}
+                        {contact.phone_number}
                       </span>
                     </TableCell>
                     <TableCell className="px-4 py-2.5">
@@ -169,18 +153,9 @@ export function ContactTable({
                       <TableCell className="px-4 py-2.5 text-center">
                         <div className="flex items-center justify-center">
                           <Switch
-                            checked={
-                              isWhatsApp
-                                ? (contact as WhatsAppContact).ai_auto_reply || false
-                                : (contact as EmailContact).ai_auto_reply || false
-                            }
+                            checked={contact.ai_auto_reply || false}
                             onCheckedChange={() =>
-                              handleToggle(
-                                contact.id,
-                                isWhatsApp
-                                  ? (contact as WhatsAppContact).ai_auto_reply || false
-                                  : (contact as EmailContact).ai_auto_reply || false
-                              )
+                              handleToggle(contact.id, contact.ai_auto_reply || false)
                             }
                             disabled={isLoading}
                           />

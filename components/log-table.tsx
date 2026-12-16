@@ -12,16 +12,19 @@ import {
     TableRow,
 } from "@/components/ui/table";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- log rows come in several loose shapes, one table shows them all
+export type LogRow = Record<string, any>;
+
 export interface LogColumn {
     key: string;
     label: string;
-    type?: "contact" | "campaign" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "platform" | "latency" | "default" | "text";
+    type?: "contact" | "campaign" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "platform" | "latency" | "cost" | "tokens" | "default" | "text";
     maxWidth?: string;
-    render?: (value: any, row: any) => React.ReactNode;
+    render?: (value: LogRow[string], row: LogRow) => React.ReactNode;
 }
 
 interface LogTableProps {
-    rows: any[];
+    rows: LogRow[];
     columns: LogColumn[];
     total: number;
     page: number;
@@ -39,8 +42,8 @@ const STATUS_COLORS: Record<string, string> = {
     read: "bg-emerald-100 text-emerald-700",
     failed: "bg-red-100 text-red-700",
     pending: "bg-yellow-100 text-yellow-700",
-    ai: "bg-violet-100 text-violet-700",
-    conditional_flow: "bg-indigo-100 text-indigo-700",
+    ai: "bg-teal-100 text-teal-700",
+    conditional_flow: "bg-emerald-100 text-emerald-700",
     fallback: "bg-orange-100 text-orange-700",
     opt_out_ack: "bg-gray-100 text-gray-600",
 };
@@ -87,7 +90,7 @@ export function LogTable({
         setExpandedRows(newExpandedRows);
     };
 
-    const renderCell = (column: LogColumn, value: any, row: any): React.ReactNode => {
+    const renderCell = (column: LogColumn, value: LogRow[string], row: LogRow): React.ReactNode => {
         // If a custom render function is provided, use it
         if (column.render) {
             return column.render(value, row);
@@ -107,7 +110,7 @@ export function LogTable({
                 );
             }
             case "campaign":
-                return row.campaign?.subject ?? <span className="text-muted-foreground/40">—</span>;
+                return row.campaign?.name ?? <span className="text-muted-foreground/40">—</span>;
             
             case "status":
                 return <StatusBadge value={value} />;
@@ -152,6 +155,22 @@ export function LogTable({
                     <span className="text-muted-foreground/40">—</span>
                 );
             
+            case "cost":
+                return value != null ? (
+                    <span className="text-xs font-medium tabular-nums">${Number(value).toFixed(Number(value) < 0.01 ? 5 : 4)}</span>
+                ) : (
+                    <span className="text-muted-foreground/40">—</span>
+                );
+
+            case "tokens": {
+                const total = (row.input_tokens ?? 0) + (row.output_tokens ?? 0);
+                return row.input_tokens != null ? (
+                    <span className="text-xs text-muted-foreground tabular-nums" title={`${row.input_tokens} in / ${row.output_tokens ?? 0} out`}>{total.toLocaleString()}</span>
+                ) : (
+                    <span className="text-muted-foreground/40">—</span>
+                );
+            }
+
             case "default":
             default:
                 return value != null ? String(value) : <span className="text-muted-foreground/50">—</span>;
@@ -160,11 +179,10 @@ export function LogTable({
 
     return (
         <div className="space-y-3">
-            <div className="rounded-xl border border-border bg-white">
+            <div className="rounded-xl border border-border bg-card">
                 <Table>
                     <TableHeader>
                         <TableRow className="bg-muted/40 hover:bg-muted/40">
-                            <TableHead className="w-10 px-4 py-2.5"></TableHead>
                             {columns.map((col) => (
                                 <TableHead
                                     key={col.key}
@@ -173,6 +191,8 @@ export function LogTable({
                                     {col.label}
                                 </TableHead>
                             ))}
+                            {/* the expand toggle sits last, so the row's name is the first (left-aligned) column */}
+                            <TableHead className="w-10 px-4 py-2.5"><span className="sr-only">Details</span></TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -194,18 +214,18 @@ export function LogTable({
                                             className="cursor-pointer group"
                                             onClick={() => toggleRow(i)}
                                         >
-                                            <TableCell className="px-4 py-2.5 text-center">
-                                                {isExpanded ? (
-                                                    <ChevronUp className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
-                                                ) : (
-                                                    <ChevronDown className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
-                                                )}
-                                            </TableCell>
                                             {columns.map((col) => (
                                                 <TableCell key={col.key} className="px-4 py-2.5">
                                                     {renderCell(col, row[col.key], row)}
                                                 </TableCell>
                                             ))}
+                                            <TableCell className="px-4 py-2.5 text-center">
+                                                {isExpanded ? (
+                                                    <ChevronUp className="mx-auto h-4 w-4 text-muted-foreground group-hover:text-foreground" />
+                                                ) : (
+                                                    <ChevronDown className="mx-auto h-4 w-4 text-muted-foreground group-hover:text-foreground" />
+                                                )}
+                                            </TableCell>
                                         </TableRow>
                                         {isExpanded && (
                                             <TableRow className="bg-muted/10 hover:bg-muted/10">
@@ -270,7 +290,7 @@ export function LogTable({
                     {page > 1 ? (
                         <Link
                             href={pageUrl(page - 1)}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-white hover:bg-muted/50 transition-colors"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card hover:bg-muted/50 transition-colors"
                         >
                             <ChevronLeft className="h-3.5 w-3.5" />
                         </Link>
@@ -285,7 +305,7 @@ export function LogTable({
                     {page < totalPages ? (
                         <Link
                             href={pageUrl(page + 1)}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-white hover:bg-muted/50 transition-colors"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card hover:bg-muted/50 transition-colors"
                         >
                             <ChevronRight className="h-3.5 w-3.5" />
                         </Link>

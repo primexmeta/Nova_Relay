@@ -5,167 +5,110 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Save, Mail, Key } from "lucide-react";
+import { Key, Loader2, LogOut, Mail, Save } from "lucide-react";
+import { PasswordInput } from "@/components/password-input";
+import { updateOwnerName, updateOwnerPassword } from "@/app/profile-actions";
+import { logout } from "@/lib/auth.actions";
+
+const MIN_PASSWORD = 10;
 
 interface ProfileFormProps {
     userEmail?: string;
-    userName: string;
+    userName?: string | null;
 }
 
 export function ProfileForm({ userEmail, userName }: ProfileFormProps) {
     const [isPending, startTransition] = useTransition();
-    const [currentPassword, setCurrentPassword] = useState('');
-    const [newPassword, setNewPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
+    const [name, setName] = useState(userName ?? "");
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const initials = (name || userEmail || "?").split(/[\s@]+/).filter(Boolean).map((n) => n[0]).slice(0, 2).join("").toUpperCase();
 
-    const handlePasswordReset = async (e: React.FormEvent) => {
+    const saveName = (e: React.FormEvent) => {
         e.preventDefault();
-
-        if (newPassword !== confirmPassword) {
-            toast.error("New passwords don't match");
-            return;
-        }
-
-        if (newPassword.length < 8) {
-            toast.error("Password must be at least 8 characters long");
-            return;
-        }
-
         startTransition(async () => {
-            // TODO: Implement password reset via Supabase
-            toast.info("Password reset functionality coming soon");
-            setCurrentPassword('');
-            setNewPassword('');
-            setConfirmPassword('');
+            const r = await updateOwnerName(name);
+            if (r.error) toast.error(r.error);
+            else toast.success("Name saved");
+        });
+    };
+
+    const changePassword = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (newPassword !== confirmPassword) return void toast.error("The new passwords don't match");
+        if (newPassword.length < MIN_PASSWORD) return void toast.error(`Use at least ${MIN_PASSWORD} characters`);
+        startTransition(async () => {
+            const r = await updateOwnerPassword(currentPassword, newPassword);
+            if (r.error) return void toast.error(r.error);
+            toast.success("Password changed");
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
         });
     };
 
     return (
         <div className="space-y-8">
-            {/* User Information */}
-            <div className="space-y-4">
+            <form onSubmit={saveName} className="space-y-4">
                 <div>
-                    <h3 className="text-lg font-semibold">User Information</h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        Your account details
-                    </p>
+                    <h3 className="text-lg font-semibold">Your details</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">The owner of this install</p>
                 </div>
-
-                <div className="space-y-4">
-                    <div className="space-y-2">
-                        <Label>Name</Label>
-                        <div className="flex items-center gap-3 p-3 border rounded-lg bg-muted/30">
-                            <div className="h-10 w-10 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-                                <span className="text-sm font-semibold text-white">
-                                    {userName.split(' ').map(n => n[0]).join('').toUpperCase()}
-                                </span>
-                            </div>
-                            <div>
-                                <p className="text-sm font-medium">{userName}</p>
-                                <p className="text-xs text-muted-foreground">Account Owner</p>
-                            </div>
-                        </div>
+                <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary">
+                        <span className="text-sm font-semibold text-white">{initials}</span>
                     </div>
-
-                    <div className="space-y-2">
-                        <Label>Email</Label>
-                        <div className="flex items-center gap-2 p-3 border rounded-lg bg-muted/30">
-                            <Mail className="h-4 w-4 text-muted-foreground" />
-                            <span className="text-sm">{userEmail}</span>
-                        </div>
+                    <div className="min-w-0 flex-1 space-y-2">
+                        <Label htmlFor="full_name">Name</Label>
+                        <Input id="full_name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" maxLength={80} disabled={isPending} />
                     </div>
                 </div>
-            </div>
+                <div className="space-y-2">
+                    <Label>Email</Label>
+                    <div className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3">
+                        <Mail className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">{userEmail}</span>
+                    </div>
+                </div>
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={isPending || name.trim() === (userName ?? "")}><Save className="mr-2 h-4 w-4" />Save name</Button>
+                </div>
+            </form>
 
-            {/* Password Reset */}
             <div className="space-y-4 border-t pt-6">
                 <div>
-                    <h3 className="text-lg font-semibold">Change Password</h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        Update your account password
-                    </p>
+                    <h3 className="text-lg font-semibold">Change password</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">You sign in with this email and password</p>
                 </div>
-
-                <form onSubmit={handlePasswordReset} className="space-y-4">
+                <form onSubmit={changePassword} className="space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="current_password">Current Password</Label>
-                        <Input
-                            id="current_password"
-                            type="password"
-                            value={currentPassword}
-                            onChange={(e) => setCurrentPassword(e.target.value)}
-                            placeholder="Enter current password"
-                            disabled={isPending}
-                        />
+                        <Label htmlFor="current_password">Current password</Label>
+                        <PasswordInput id="current_password" value={currentPassword} onChange={setCurrentPassword} placeholder="Enter current password" autoComplete="current-password" disabled={isPending} />
                     </div>
-
                     <div className="space-y-2">
-                        <Label htmlFor="new_password">New Password</Label>
-                        <Input
-                            id="new_password"
-                            type="password"
-                            value={newPassword}
-                            onChange={(e) => setNewPassword(e.target.value)}
-                            placeholder="Enter new password"
-                            disabled={isPending}
-                        />
-                        <p className="text-xs text-muted-foreground">
-                            Password must be at least 8 characters long
-                        </p>
+                        <Label htmlFor="new_password">New password</Label>
+                        <PasswordInput id="new_password" value={newPassword} onChange={setNewPassword} placeholder="Enter new password" autoComplete="new-password" disabled={isPending} />
+                        <p className="text-xs text-muted-foreground">At least {MIN_PASSWORD} characters</p>
                     </div>
-
                     <div className="space-y-2">
-                        <Label htmlFor="confirm_password">Confirm New Password</Label>
-                        <Input
-                            id="confirm_password"
-                            type="password"
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            placeholder="Confirm new password"
-                            disabled={isPending}
-                        />
+                        <Label htmlFor="confirm_password">Confirm new password</Label>
+                        <PasswordInput id="confirm_password" value={confirmPassword} onChange={setConfirmPassword} placeholder="Confirm new password" autoComplete="new-password" disabled={isPending} />
                     </div>
-
                     <div className="flex justify-end">
-                        <Button 
-                            type="submit" 
-                            disabled={isPending || !currentPassword || !newPassword || !confirmPassword}
-                        >
-                            {isPending ? (
-                                <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    Updating...
-                                </>
-                            ) : (
-                                <>
-                                    <Key className="mr-2 h-4 w-4" />
-                                    Update Password
-                                </>
-                            )}
+                        <Button type="submit" disabled={isPending || !currentPassword || !newPassword || !confirmPassword}>
+                            {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Key className="mr-2 h-4 w-4" />}
+                            Update password
                         </Button>
                     </div>
                 </form>
             </div>
 
-            {/* Account Actions */}
             <div className="space-y-4 border-t pt-6">
-                <div>
-                    <h3 className="text-lg font-semibold">Account Actions</h3>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        Manage your account settings
-                    </p>
-                </div>
-
-                <div className="flex gap-3">
-                    <Button 
-                        variant="outline" 
-                        onClick={() => {
-                            window.location.href = '/login';
-                        }}
-                    >
-                        Sign Out
-                    </Button>
-                </div>
+                <h3 className="text-lg font-semibold">Session</h3>
+                <form action={logout}>
+                    <Button type="submit" variant="outline"><LogOut className="mr-2 h-4 w-4" />Sign out</Button>
+                </form>
             </div>
         </div>
     );

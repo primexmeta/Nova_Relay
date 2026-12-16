@@ -1,7 +1,5 @@
 export const dynamic = "force-dynamic";
 
-import { notFound } from "next/navigation";
-import { getFeatureFlags } from "@/app/actions/featureFlags";
 import { getWhatsAppSendingLog, getWhatsAppAutomationLog } from "@/app/logs-actions";
 import { LogTable, LogColumn } from "@/components/log-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -34,9 +32,6 @@ export default async function WhatsAppLogsPage({
 }: {
     searchParams: Promise<{ sp?: string; ap?: string }>;
 }) {
-    const flags = getFeatureFlags();
-    if (!flags.whatsapp) notFound();
-
     const params = await searchParams;
     const sp = Math.max(1, parseInt(params.sp ?? "1", 10));
     const ap = Math.max(1, parseInt(params.ap ?? "1", 10));
@@ -63,20 +58,20 @@ export default async function WhatsAppLogsPage({
 
             <Tabs defaultValue="sending" className="w-full">
                 <TabsList className="w-full h-12 bg-muted/50 border border-border rounded-xl p-1 grid grid-cols-2 gap-1">
-                    <TabsTrigger value="sending" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-foreground h-full gap-2 text-sm font-medium transition-all">
+                    <TabsTrigger value="sending" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground h-full gap-2 text-sm font-medium transition-all">
                         <Send className="h-3.5 w-3.5 text-[#25D366]" />
                         <span>Sending Log</span>
                         <span className="ml-1 text-[10px] font-semibold bg-[#25D366]/10 text-[#25D366] rounded-full px-2 py-0.5">{sending.total}</span>
                     </TabsTrigger>
-                    <TabsTrigger value="automation" className="rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm data-[state=active]:text-foreground h-full gap-2 text-sm font-medium transition-all">
-                        <Bot className="h-3.5 w-3.5 text-violet-600" />
+                    <TabsTrigger value="automation" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground h-full gap-2 text-sm font-medium transition-all">
+                        <Bot className="h-3.5 w-3.5 text-teal-600" />
                         <span>Automation Log</span>
-                        <span className="ml-1 text-[10px] font-semibold bg-violet-100 text-violet-600 rounded-full px-2 py-0.5">{automation.total}</span>
+                        <span className="ml-1 text-[10px] font-semibold bg-teal-100 text-teal-600 rounded-full px-2 py-0.5">{automation.total}</span>
                     </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="sending" className="mt-4">
-                    <div className="border border-border rounded-xl bg-white overflow-hidden">
+                    <div className="border border-border rounded-xl bg-card overflow-hidden">
                         <div className="p-5">
                             <LogTable rows={sending.rows} columns={sendingColumns} total={sending.total}
                                 page={sp} pageSize={PAGE_SIZE} basePath={BASE} pageParam="sp"
@@ -86,7 +81,7 @@ export default async function WhatsAppLogsPage({
                 </TabsContent>
 
                 <TabsContent value="automation" className="mt-4">
-                    <div className="border border-border rounded-xl bg-white overflow-hidden">
+                    <div className="border border-border rounded-xl bg-card overflow-hidden">
                         <div className="p-5">
                             <LogTable rows={automation.rows} columns={automationColumns} total={automation.total}
                                 page={ap} pageSize={PAGE_SIZE} basePath={BASE} pageParam="ap"

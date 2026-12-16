@@ -1,47 +1,48 @@
 "use client"
 
-import { ChevronRight, Settings, User, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { ChevronRight, Settings, User, LogOut, Menu } from "lucide-react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { useState, useRef, useEffect } from "react"
 import { useSidebar } from "./sidebar-provider"
+import type { ShellUser } from "./sidebar-nav"
+import { logout } from "@/lib/auth.actions"
 
 // Map routes to breadcrumb titles
 const routeTitles: Record<string, string> = {
-  "/": "Contacts",
-  "/campaigns": "Campaigns",
-  "/templates": "Templates",
-  "/audience": "Audience",
-  "/inbox": "Inbox",
-  "/settings": "Settings",
+  "/": "Overview",
   "/whatsapp": "Overview",
+  "/whatsapp/inbox": "Inbox",
+  "/whatsapp/contact": "Contacts",
   "/whatsapp/campaigns": "Campaigns",
   "/whatsapp/connect": "Connect",
   "/whatsapp/audiences": "Audiences",
+  "/whatsapp/groups": "Groups",
   "/whatsapp/templates": "Templates",
+  "/whatsapp/automation": "Automation",
+  "/whatsapp/webhook-automation": "Webhook Automation",
   "/whatsapp/settings": "Settings",
   "/whatsapp-api/settings": "API Settings",
+  "/whatsapp-api/documentation": "Documentation",
   "/system-settings": "Settings",
+  "/ai-settings": "AI",
+  "/mcp": "MCP",
+  "/profile": "Profile",
+  "/logs/whatsapp": "WhatsApp Logs",
+  "/logs/ai": "AI Logs",
 }
 
 const sectionTitles: Record<string, string> = {
-  "": "Email",
+  "": "Home",
   "whatsapp": "WhatsApp",
   "whatsapp-api": "WhatsApp API",
   "system-settings": "System",
+  "mcp": "Tools",
+  "profile": "Account",
+  "logs": "System Logs",
 }
 
-export function TopNavbar({
-  user,
-  canToggleCompact = false,
-  isCompact = false,
-  onCompactToggle,
-}: {
-  user?: any
-  canToggleCompact?: boolean
-  isCompact?: boolean
-  onCompactToggle?: () => void
-}) {
+export function TopNavbar({ user }: { user?: ShellUser }) {
   const pathname = usePathname()
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -59,17 +60,18 @@ export function TopNavbar({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const handleLogout = () => {
-    window.location.href = '/login'
+  const handleLogout = async () => {
+    await logout()
   }
 
   // Generate breadcrumbs from pathname
   const getBreadcrumbs = () => {
-    const segments = pathname.split('/').filter(Boolean)
+    // ids in the path (a ticket, an audience) are not part of a page's title
+    const segments = pathname.split('/').filter(Boolean).filter((s) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/i.test(s))
 
     // Get section from first segment
     const section = segments[0] || ""
-    const sectionTitle = sectionTitles[section] || "Email"
+    const sectionTitle = sectionTitles[section] || "Home"
 
     // Get page title
     let pageTitle = routeTitles[pathname]
@@ -87,13 +89,13 @@ export function TopNavbar({
   const { sectionTitle, pageTitle } = getBreadcrumbs()
 
   return (
-    <header className="h-12 border-b border-border/60 bg-white sticky top-0 z-30 flex items-center justify-between px-3 sm:px-5">
-      {/* Left side - Menu button + Breadcrumb + Compact toggle */}
+    <header className="h-12 border-b border-border/60 bg-background sticky top-0 z-30 flex items-center justify-between px-3 sm:px-5">
+      {/* Left side - Menu button + Breadcrumb */}
       <div className="flex items-center gap-3">
         {/* Mobile menu toggle */}
         <button
           onClick={toggleSidebar}
-          className="h-8 w-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-gray-100 transition-all lg:hidden"
+          className="h-8 w-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-all lg:hidden"
           aria-label="Open menu"
         >
           <Menu className="h-5 w-5" />
@@ -106,18 +108,6 @@ export function TopNavbar({
           <span className="text-[13px] font-semibold text-foreground">{pageTitle}</span>
         </div>
 
-        {/* Compact toggle - left side */}
-        {canToggleCompact && (
-          <button
-            type="button"
-            onClick={onCompactToggle}
-            className="hidden lg:flex h-8 w-8 rounded-md items-center justify-center text-muted-foreground hover:text-foreground hover:bg-gray-100 transition-all"
-            aria-label={isCompact ? "Expand sidebar" : "Collapse sidebar"}
-            title={isCompact ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {isCompact ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-          </button>
-        )}
       </div>
 
       {/* Right side - Actions */}
@@ -136,7 +126,7 @@ export function TopNavbar({
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setIsProfileOpen(!isProfileOpen)}
-            className="h-8 w-8 rounded-full bg-gradient-to-br from-[#5866D2] to-[#9534CF] flex items-center justify-center hover:ring-2 hover:ring-primary/20 transition-all duration-150"
+            className="h-8 w-8 rounded-full bg-gradient-to-br from-[#25D366] to-[#25D366] flex items-center justify-center hover:ring-2 hover:ring-primary/20 transition-all duration-150"
             aria-label="Profile"
           >
             <span className="text-xs font-semibold text-white">{user?.full_name ? user.full_name.split(' ').map((n:string)=>n[0]).slice(0,2).join('') : (user?.email?.charAt(0) || 'U')}</span>
@@ -144,7 +134,7 @@ export function TopNavbar({
 
           {/* Dropdown Menu */}
           {isProfileOpen && (
-            <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-border overflow-hidden z-50">
+            <div className="absolute right-0 mt-2 w-56 bg-popover rounded-lg shadow-lg border border-border overflow-hidden z-50">
               <div className="px-4 py-3 border-b border-border">
                 <p className="text-sm font-medium text-foreground">{user?.full_name || 'Unknown User'}</p>
                 <p className="text-xs text-muted-foreground">{user?.email || 'unknown@example.com'}</p>

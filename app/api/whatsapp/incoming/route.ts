@@ -1,8 +1,8 @@
 /**
  * POST /api/whatsapp/incoming
  * ─────────────────────────────────────────────────────────────────────────────
- * Receives incoming WhatsApp messages from the WhatsApp gateway (e.g. Baileys,
- * WA Business API, or any self-hosted bridge) and triggers webhook automation
+ * Receives incoming WhatsApp messages from a WhatsApp gateway (any self-hosted
+ * bridge) and triggers webhook automation
  * for contacts that are registered and active in the `webhook_contact` table.
  *
  * Expected request body (JSON):
@@ -22,7 +22,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/utils/supabase/server";
+import { getDb } from "@/lib/db";
 import {
   buildWebhookPayload,
   dispatchWebhook,
@@ -49,9 +49,9 @@ interface IncomingMessageBody {
 
 function isAuthorized(request: NextRequest): boolean {
   const secret = process.env.WEBHOOK_INCOMING_SECRET;
-  // If no secret is configured, allow all requests (dev mode).
-  // TODO: Set WEBHOOK_INCOMING_SECRET in production to secure this endpoint.
-  if (!secret) return true;
+  // No secret configured: closed, except while developing locally. An open endpoint that triggers outgoing webhooks
+  // to anyone is not a default worth having.
+  if (!secret) return process.env.NODE_ENV === "development";
 
   const authHeader = request.headers.get("authorization") ?? "";
   return authHeader === `Bearer ${secret}`;
@@ -104,9 +104,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // ── Look up contact in webhook_contact table ────────────────────────────────
   // Only active contacts trigger webhook automation.
   try {
-    const supabase = await createClient();
+    const db = getDb();
 
-    const { data: contact, error: dbError } = await supabase
+    const { data: contact, error: dbError } = await db
       .from("webhook_contact")
       .select("id, username, contact_number, is_active")
       .eq("contact_number", senderPhone)
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       .maybeSingle();
 
     if (dbError) {
-      console.error("[WhatsApp Incoming] Supabase lookup error:", dbError);
+      console.error("[WhatsApp Incoming] database lookup error:", dbError);
       return NextResponse.json(
         { error: "Database error during contact lookup." },
         { status: 500 }
@@ -181,17 +181,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 // messages. Adjust the logic below to match your gateway's handshake protocol.
 // ---------------------------------------------------------------------------
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
-  // TODO: Implement gateway-specific verification (e.g. hub.challenge for Meta API)
-  // Example for Meta Cloud API:
-  // const mode      = request.nextUrl.searchParams.get("hub.mode");
-  // const token     = request.nextUrl.searchParams.get("hub.verify_token");
-  // const challenge = request.nextUrl.searchParams.get("hub.challenge");
-  // if (mode === "subscribe" && token === process.env.WEBHOOK_VERIFY_TOKEN) {
-  //   return new NextResponse(challenge, { status: 200 });
-  // }
-  // return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-
+export async function GET(): Promise<NextResponse> {
   return NextResponse.json(
     { status: "WhatsApp Incoming Webhook — active" },
     { status: 200 }

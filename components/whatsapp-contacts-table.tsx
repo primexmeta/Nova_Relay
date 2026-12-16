@@ -96,7 +96,7 @@ export function WhatsAppContactsTable({ contacts }: { contacts: WhatsAppContact[
                 size="sm"
                 variant="outline"
                 onClick={() => setIsBulkUnsubscribeDialogOpen(true)}
-                className="gap-1.5 border-orange-300 bg-white text-orange-700 hover:bg-orange-50"
+                className="gap-1.5 border-orange-300 bg-card text-orange-700 hover:bg-orange-50"
               >
                 <UserX className="h-4 w-4" />
                 Unsubscribe ({subscribedSelectedCount})

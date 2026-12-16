@@ -61,7 +61,7 @@ export function WhatsAppTemplateFormWithPreview({
                 setUploadedUrl(result.url)
                 toast.success('File uploaded successfully!')
             }
-        } catch (error) {
+        } catch {
             toast.error('Failed to upload file')
         } finally {
             setIsUploading(false)
@@ -95,7 +95,7 @@ export function WhatsAppTemplateFormWithPreview({
     return (
         <div className="grid gap-6 lg:grid-cols-2">
             {/* Left: Form */}
-            <div className="bg-white rounded-xl border border-border/60 overflow-hidden">
+            <div className="bg-card rounded-xl border border-border/60 overflow-hidden">
                 <form action={handleSubmit}>
                     <div className="p-4 sm:p-5 space-y-5">
                         {/* Template Name */}
@@ -245,7 +245,7 @@ export function WhatsAppTemplateFormWithPreview({
 
             {/* Mobile Preview - Shown only on mobile/tablet */}
             <div className="lg:hidden">
-                <div className="bg-white rounded-xl border border-border/60 p-4">
+                <div className="bg-card rounded-xl border border-border/60 p-4">
                     <h3 className="text-sm font-semibold text-foreground mb-3">Preview</h3>
                     <div className="flex justify-center">
                         <WhatsAppPhonePreview

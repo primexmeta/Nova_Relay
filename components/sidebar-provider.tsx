@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, ReactNode } from "react"
 import { MobileSidebar } from "./mobile-sidebar"
+import type { ShellUser } from "./sidebar-nav"
 
 interface SidebarContextType {
     isOpen: boolean
@@ -22,11 +23,10 @@ export function useSidebar() {
 
 interface SidebarProviderProps {
     children: ReactNode
-    user?: any
-    enabledSections?: Record<string, boolean> | null
+    user?: ShellUser
 }
 
-export function SidebarProvider({ children, user, enabledSections }: SidebarProviderProps) {
+export function SidebarProvider({ children, user }: SidebarProviderProps) {
     const [isOpen, setIsOpen] = useState(false)
 
     const open = () => setIsOpen(true)
@@ -36,7 +36,7 @@ export function SidebarProvider({ children, user, enabledSections }: SidebarProv
     return (
         <SidebarContext.Provider value={{ isOpen, open, close, toggle }}>
             {children}
-            <MobileSidebar isOpen={isOpen} onClose={close} user={user} enabledSections={enabledSections} />
+            <MobileSidebar isOpen={isOpen} onClose={close} user={user} />
         </SidebarContext.Provider>
     )
 }

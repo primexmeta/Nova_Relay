@@ -1,142 +1,112 @@
 "use client"
 
-import { useTransition, useState } from "react"
-import { login } from "./actions"
-import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
+import { useEffect, useState } from "react"
+import { Eye, EyeOff, Loader2 } from "lucide-react"
+import { AuthShell } from "@/components/auth-shell"
 import { Button } from "@/components/ui/button"
-import { toast } from "sonner"
-import { Loader2, Mail, Lock, Eye, EyeOff } from "lucide-react"
-import Image from "next/image"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { createOwner, ownerSetupNeeded, signInOwner } from "./actions"
+import { devSignIn, isDevLoginEnabled } from "./dev-actions"
+
+type Pending = "form" | "dev" | null
 
 export default function LoginPage() {
-  const [isPending, startTransition] = useTransition()
+  const [setup, setSetup] = useState(false)
+  const [devLogin, setDevLogin] = useState(false)
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
+  const [pending, setPending] = useState<Pending>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [next, setNext] = useState("/")
 
-  async function handleLogin(formData: FormData) {
-    startTransition(async () => {
-      const { error } = await login(formData)
-      if (error) {
-        toast.error(error.message || "Invalid email or password")
-      } else {
-        toast.success("Logged in successfully ✅")
-      }
-    })
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("next") ?? ""
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads ?next from the URL after mount, so server and client render the same
+    setNext(wanted.startsWith("/") && !wanted.startsWith("//") ? wanted : "/")
+    ownerSetupNeeded().then(setSetup).catch(() => setSetup(false))
+    isDevLoginEnabled().then(setDevLogin).catch(() => setDevLogin(false))
+  }, [])
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setPending("form")
+    setError(null)
+    const result = setup ? await createOwner(email, password) : await signInOwner(email, password)
+    if (result.error) {
+      setError(result.error)
+      setPending(null)
+      return
+    }
+    window.location.assign(next)
+  }
+
+  async function signInDev() {
+    setPending("dev")
+    setError(null)
+    const result = await devSignIn()
+    if (result.error) {
+      setError(result.error)
+      setPending(null)
+      return
+    }
+    window.location.assign(next)
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F8F9FC] p-4">
-      <div className="w-full max-w-md">
-        {/* Logo and Branding */}
-        <div className="flex flex-col items-center mb-8">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="relative h-12 w-12">
-              <Image
-                src="/logo.svg"
-                alt="PrimeX Logo"
-                width={48}
-                height={48}
-                className="object-contain"
-                priority
-              />
-            </div>
-            <h1 className="text-2xl font-bold text-foreground">
-              PrimeX
-            </h1>
-          </div>
-          <p className="text-sm text-muted-foreground text-center">
-            Welcome back! Sign in to continue
-          </p>
+    <AuthShell
+      tagline="WhatsApp marketing and automation"
+      title={setup ? "Create the owner account" : "Sign in"}
+      subtitle={setup ? "First run: choose the email and password you will sign in with. Only this account can use the app." : "Only the owner of this install can sign in."}
+    >
+      {error && (
+        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error}
         </div>
+      )}
 
-        {/* Login Card */}
-        <div className="bg-white rounded-2xl border border-border shadow-sm overflow-hidden">
-          <div className="p-8 space-y-6">
-            {/* Header */}
-            <div className="text-center space-y-1">
-              <h2 className="text-xl font-bold text-foreground">
-                Welcome Back
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Enter your credentials to access your account
-              </p>
-            </div>
-
-            {/* Form */}
-            <form action={handleLogin} className="space-y-5">
-              <div className="space-y-2">
-                <Label htmlFor="email" className="text-sm font-medium flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-muted-foreground" />
-                  Email Address
-                </Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  required
-                  disabled={isPending}
-                  className="h-11"
-                  autoComplete="email"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password" className="text-sm font-medium flex items-center gap-2">
-                  <Lock className="h-4 w-4 text-muted-foreground" />
-                  Password
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Enter your password"
-                    required
-                    disabled={isPending}
-                    className="h-11 pr-10"
-                    autoComplete="current-password"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                    disabled={isPending}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <Button
-                type="submit"
-                className="w-full h-11 text-base font-medium bg-primary hover:bg-primary/90"
-                disabled={isPending}
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Signing in...
-                  </>
-                ) : (
-                  "Sign In"
-                )}
-              </Button>
-            </form>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="password">Password</Label>
+          <div className="relative">
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete={setup ? "new-password" : "current-password"}
+              required
+              minLength={setup ? 10 : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="pr-10"
+            />
+            {/* The icon shows the current state: open eye = readable now, struck eye = hidden. */}
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+            >
+              {showPassword ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+            </button>
           </div>
         </div>
+        <Button type="submit" className="w-full h-11 text-base font-medium" disabled={pending !== null}>
+          {pending === "form" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {setup ? "Create owner account" : "Sign in"}
+        </Button>
+      </form>
 
-        <div className="mt-6 text-center">
-          <p className="text-xs text-muted-foreground">
-            By continuing, you agree to our Terms of Service and Privacy Policy
-          </p>
-        </div>
-      </div>
-    </div>
+      {devLogin && (
+        <Button type="button" variant="secondary" className="w-full h-11 gap-2 text-base font-medium" disabled={pending !== null} onClick={signInDev}>
+          {pending === "dev" && <Loader2 className="h-4 w-4 animate-spin" />}
+          Dev sign-in (local only)
+        </Button>
+      )}
+    </AuthShell>
   )
 }

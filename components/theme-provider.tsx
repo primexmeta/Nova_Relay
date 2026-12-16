@@ -10,9 +10,9 @@ interface SystemSettings {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const [theme, setTheme] = useState<SystemSettings>({
-        primary_color: '#1BA4E5',
-        secondary_color: '#5866D2',
-        accent_color: '#9534CF',
+        primary_color: '#128C7E',
+        secondary_color: '#25D366',
+        accent_color: '#25D366',
     })
 
     useEffect(() => {
@@ -23,9 +23,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
                 if (response.ok) {
                     const data = await response.json()
                     setTheme({
-                        primary_color: data.primary_color || '#1BA4E5',
-                        secondary_color: data.secondary_color || '#5866D2',
-                        accent_color: data.accent_color || '#9534CF',
+                        primary_color: data.primary_color || '#128C7E',
+                        secondary_color: data.secondary_color || '#25D366',
+                        accent_color: data.accent_color || '#25D366',
                     })
                 }
             } catch (error) {
@@ -48,59 +48,31 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         // Apply theme colors as CSS variables
         const root = document.documentElement
 
-        // Convert hex to HSL for better color manipulation
-        const hexToHSL = (hex: string) => {
-            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex)
-            if (!result) return { h: 0, s: 0, l: 0 }
+        // globals.css defines every colour token as a full colour (hex), and Tailwind reads
+        // them as-is -- so the branding colours must be written the same way. Writing bare
+        // "H S% L%" triples here made `--primary` an invalid colour, which is why every
+        // bg-primary button rendered with no background at all.
+        const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v)
+        const primary = isHex(theme.primary_color) ? theme.primary_color : '#128C7E'
+        const secondary = isHex(theme.secondary_color) ? theme.secondary_color : '#25D366'
+        const accent = isHex(theme.accent_color) ? theme.accent_color : '#25D366'
 
-            let r = parseInt(result[1], 16) / 255
-            let g = parseInt(result[2], 16) / 255
-            let b = parseInt(result[3], 16) / 255
-
-            const max = Math.max(r, g, b)
-            const min = Math.min(r, g, b)
-            let h = 0, s = 0, l = (max + min) / 2
-
-            if (max !== min) {
-                const d = max - min
-                s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
-
-                switch (max) {
-                    case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break
-                    case g: h = ((b - r) / d + 2) / 6; break
-                    case b: h = ((r - g) / d + 4) / 6; break
-                }
-            }
-
-            return {
-                h: Math.round(h * 360),
-                s: Math.round(s * 100),
-                l: Math.round(l * 100)
-            }
+        // The default green comes from globals.css. Only a custom brand colour (System settings) is written inline.
+        const keys = ['--primary', '--primary-foreground', '--ring', '--sidebar-primary', '--sidebar-ring', '--accent-foreground', '--chart-1', '--chart-2', '--chart-3']
+        const isDefault = primary.toLowerCase() === '#128c7e' && secondary.toLowerCase() === '#25d366' && accent.toLowerCase() === '#25d366'
+        if (isDefault) {
+            keys.forEach((k) => root.style.removeProperty(k))
+            return
         }
-
-        const primaryHSL = hexToHSL(theme.primary_color)
-        const secondaryHSL = hexToHSL(theme.secondary_color)
-        const accentHSL = hexToHSL(theme.accent_color)
-
-        // Apply primary color and its variants
-        root.style.setProperty('--primary', `${primaryHSL.h} ${primaryHSL.s}% ${primaryHSL.l}%`)
-        root.style.setProperty('--primary-foreground', '0 0% 100%')
-        
-        // Apply ring color (same as primary)
-        root.style.setProperty('--ring', `${primaryHSL.h} ${primaryHSL.s}% ${primaryHSL.l}%`)
-        
-        // Apply sidebar colors
-        root.style.setProperty('--sidebar-primary', `${primaryHSL.h} ${primaryHSL.s}% ${primaryHSL.l}%`)
-        root.style.setProperty('--sidebar-ring', `${primaryHSL.h} ${primaryHSL.s}% ${primaryHSL.l}%`)
-        
-        // Apply accent color
-        root.style.setProperty('--accent-foreground', `${primaryHSL.h} ${primaryHSL.s}% ${primaryHSL.l}%`)
-        
-        // Apply chart colors using theme colors
-        root.style.setProperty('--chart-1', `${primaryHSL.h} ${primaryHSL.s}% ${primaryHSL.l}%`)
-        root.style.setProperty('--chart-2', `${secondaryHSL.h} ${secondaryHSL.s}% ${secondaryHSL.l}%`)
-        root.style.setProperty('--chart-3', `${accentHSL.h} ${accentHSL.s}% ${accentHSL.l}%`)
+        root.style.setProperty('--primary', primary)
+        root.style.setProperty('--primary-foreground', '#FFFFFF')
+        root.style.setProperty('--ring', primary)
+        root.style.setProperty('--sidebar-primary', primary)
+        root.style.setProperty('--sidebar-ring', primary)
+        root.style.setProperty('--accent-foreground', primary)
+        root.style.setProperty('--chart-1', primary)
+        root.style.setProperty('--chart-2', secondary)
+        root.style.setProperty('--chart-3', accent)
 
     }, [theme])
 
