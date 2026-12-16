@@ -5,7 +5,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/primexmeta/marketing_ai_automation/main/scripts/install.sh \
 #     | bash -s -- --domain relay.example.com --email you@example.com
 #
-# Options: --domain (required for https), --email (Let's Encrypt notices), --proxy nginx, --port 3000,
+# Options: --domain (required for https), --email (Let's Encrypt notices), --pm2 (pm2 instead of systemd),
+#          --proxy nginx, --port 3000,
 #          --dir /path (default ~/nova-relay), --dry-run (write config files only). Without --domain it installs and
 #          builds the app and prints how to start it (on 127.0.0.1 only).
 set -euo pipefail

@@ -76,7 +76,9 @@ It takes 5 to 10 minutes and does everything:
 5. installs the system libraries Chrome needs;
 6. sets up [Caddy](https://caddyserver.com/) with a free Let's Encrypt certificate (add `--proxy nginx` if nginx
    already serves other sites on this server);
-7. runs the app as the `nova-relay` **systemd service**: it starts on boot and restarts if it stops;
+7. keeps the app running as the `nova-relay` **systemd service**: it starts on boot and restarts if it stops or
+   crashes. Prefer **pm2**? Add `--pm2` to the command: it installs pm2 and runs the app under it instead, with
+   `pm2 startup` for boot start;
 8. opens ports 80 and 443 in ufw (when ufw is on) and checks https, MCP sign-in and the API from the outside.
 
 It ends with `Done.` and the addresses below. If a step fails, it says why and how to fix it; run
@@ -90,8 +92,10 @@ visitor gets to create it. Then link WhatsApp ([First run](#first-run)).
 | Dashboard | `https://relay.example.com` |
 | MCP for AI apps | `https://relay.example.com/mcp` |
 | REST API | `https://relay.example.com/v1` with the `x-api-key` header (key on the **API** page) |
-| Logs | `journalctl -u nova-relay -f` |
-| Restart | `sudo systemctl restart nova-relay` |
+| Is it running? | `cd ~/nova-relay && npm run status` |
+| Logs | `npm run logs` (Ctrl+C stops following) |
+| Restart (e.g. after editing `.env.local`) | `npm run restart` |
+| Stop | `npm run stop` |
 | Check everything | `cd ~/nova-relay && npm run deploy -- --check` |
 | Update to the latest version | Paste the same install command again |
 
@@ -116,7 +120,8 @@ git clone https://github.com/primexmeta/marketing_ai_automation ~/nova-relay
 cd ~/nova-relay && npm run deploy -- --domain relay.example.com --email you@example.com
 ```
 
-Installer options: `--dir /path` (default `~/nova-relay`), `--proxy nginx`, `--port 3000`, `--dry-run` (only write
+Installer options: `--dir /path` (default `~/nova-relay`), `--pm2` (pm2 instead of systemd), `--proxy nginx`,
+`--port 3000`, `--dry-run` (only write
 `.env.local` and the config files in `deploy/generated/`). Without `--domain` it only installs and builds; the app
 then listens on `127.0.0.1` and is not reachable from outside.
 
@@ -218,6 +223,7 @@ The screenshots use made-up demo data.
 | `npm run doctor` | Checks the machine and prints fixes. `-- --json` for scripts and agents. Exit code 1 on a problem. |
 | `npm run deploy -- --domain <domain>` | On a Linux server: https, a systemd service and checks ([Running on a server](#running-on-a-server)). `-- --check` tests a running server. |
 | `npm run uninstall` | Removes the app from this machine: the service, the https site, `node_modules`, the build and (unless `-- --keep-data`) your data. Asks first; `-- --dry-run` only shows what it would remove ([Uninstalling](#uninstalling)). |
+| `npm run status` / `logs` / `restart` / `stop` | Control the app on a server, whether systemd (the default) or pm2 (`--pm2`) keeps it running. |
 | `npm run dev` | Development server with reload, on http://localhost:3000. |
 | `npm run build` / `npm start` | Production build, then the production server. |
 | `npm test` | Unit and end-to-end tests (Vitest). They never touch your data. |
@@ -277,7 +283,8 @@ machine, `npm run --silent mcp:stdio` starts a stdio server as the owner with ev
 
 [Install on a server](#install-on-a-server-one-command) covers the usual case. `npm run deploy` is what the installer
 runs once Node.js and the code are in place; run it yourself from `~/nova-relay` to change the domain or proxy:
-`npm run deploy -- --domain relay.example.com [--email you@example.com] [--proxy caddy|nginx] [--port 3000]`. It uses
+`npm run deploy -- --domain relay.example.com [--email you@example.com] [--proxy caddy|nginx] [--port 3000] [--pm2]`.
+`--pm2` runs the app under pm2 instead of systemd; running deploy again without it switches back. It uses
 `sudo` for the system steps and is safe to run again.
 
 <details>
@@ -287,7 +294,7 @@ runs once Node.js and the code are in place; run it yourself from `~/nova-relay`
 `deploy/generated/` for your domain, paths and user, and prints the remaining steps:
 
 - `nova-relay.service`: copy to `/etc/systemd/system/`, then `sudo systemctl enable --now nova-relay`.
-  (pm2 works too: `pm2 start npm --name nova-relay -- start && pm2 save && pm2 startup`.)
+- `ecosystem.config.cjs`: for pm2 instead: `pm2 start deploy/generated/ecosystem.config.cjs && pm2 save && pm2 startup`.
 - `Caddyfile`: a site block for Caddy, which gets the certificate itself.
 - `nginx-nova-relay.conf`: for nginx, then `sudo certbot --nginx -d relay.example.com`. It turns off buffering
   (live updates and MCP stream), allows 100 MB uploads and passes the original host and visitor IP.
@@ -312,8 +319,8 @@ Sign-in cookies are https-only in production. `INSECURE_COOKIES=1` allows plain 
 Back up `DATA_DIR` first (see [Data and backups](#data-and-backups)). Your data and WhatsApp login are kept; new
 tables and columns are added on start.
 
-**On a server installed with the one command:** paste the [install command](#install-on-a-server-one-command) again.
-It pulls the new code, installs the new packages, rebuilds, restarts the service and checks it. Or, from
+**On a server installed with the one command:** paste the [install command](#install-on-a-server-one-command) again
+(add `--pm2` again if you used it). It pulls the new code, installs the new packages, rebuilds, restarts the service and checks it. Or, from
 `~/nova-relay`:
 
 ```bash

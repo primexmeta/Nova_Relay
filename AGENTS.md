@@ -99,7 +99,7 @@ Do not run `npm audit fix --force`: it downgrades puppeteer and whatsapp-web.js 
 | `.env.local` | `APP_PUBLIC_URL=https://<domain>`, `TRUST_PROXY=1` | — |
 | Chrome libraries | `apt-get install` of what headless Chrome needs | read the apt output |
 | Proxy | Caddy (default; certificate automatic) or `--proxy nginx` (certbot). An nginx already serving other sites is detected and used | port 80/443 taken: `--proxy nginx`, or stop that program |
-| Service | systemd unit `nova-relay` (boot start, restart on crash), restarted to pick up the build | `journalctl -u nova-relay -n 80 --no-pager` |
+| Service | systemd unit `nova-relay` (boot start, restart on crash), restarted to pick up the build; with `--pm2` a pm2 process `nova-relay` plus `pm2 startup` instead (each switch removes the other) | `npm run logs` |
 | Firewall | ufw allows 80 and 443 if ufw is on | also open them in the provider's firewall |
 | Check | `/health` over https, OAuth issuer = the domain, `/mcp` returns 401 with a sign-in challenge, `/v1` answers | `npm run deploy -- --check` after fixing |
 

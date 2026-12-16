@@ -2,7 +2,8 @@
 // Puts Nova Relay on a server with a domain and https, so the dashboard, the REST API (/v1) and MCP (/mcp) work
 // from the internet. Run it from the repository, as the user who will own the app:
 //
-//   npm run deploy -- --domain relay.example.com [--email you@example.com] [--proxy caddy|nginx] [--port 3000]
+//   npm run deploy -- --domain relay.example.com [--email you@example.com] [--proxy caddy|nginx] [--port 3000] [--pm2]
+//                                            --pm2: keep it running with pm2 instead of a systemd service
 //   npm run deploy -- --domain relay.example.com --dry-run    only write .env.local and the config files, change nothing else
 //   npm run deploy -- --check                                 only test the public address in APP_PUBLIC_URL
 //
@@ -345,6 +346,23 @@ ${hasIPv6 ? "    listen [::]:80;\n" : ""}    server_name ${domain};
     }
 }
 `,
+    pm2: `// Nova Relay for pm2: pm2 startOrReload deploy/generated/ecosystem.config.cjs && pm2 save
+module.exports = {
+    apps: [
+        {
+            name: "nova-relay",
+            cwd: ${JSON.stringify(root)},
+            script: ${JSON.stringify(path.join(root, "node_modules", ".bin", "tsx"))},
+            args: "server.ts",
+            interpreter: "none",
+            env: { NODE_ENV: "production", PATH: ${JSON.stringify(`${nodeDir}:/usr/local/bin:/usr/bin:/bin`)} },
+            autorestart: true,
+            restart_delay: 5000,
+            kill_timeout: 30000,
+        },
+    ],
+};
+`,
     service: `# Nova Relay as a systemd service: starts on boot, restarts if it stops.
 # Logs: journalctl -u nova-relay -f      Restart after an update: sudo systemctl restart nova-relay
 [Unit]
@@ -373,8 +391,9 @@ fs.mkdirSync(genDir, { recursive: true });
 fs.writeFileSync(path.join(genDir, "Caddyfile"), files.caddy);
 fs.writeFileSync(path.join(genDir, "nginx-nova-relay.conf"), files.nginx);
 fs.writeFileSync(path.join(genDir, "nova-relay.service"), files.service);
+fs.writeFileSync(path.join(genDir, "ecosystem.config.cjs"), files.pm2);
 giveToOwner(path.join(root, "deploy"));
-ok(`wrote deploy/generated/ (Caddyfile, nginx-nova-relay.conf, nova-relay.service)`);
+ok(`wrote deploy/generated/ (Caddyfile, nginx-nova-relay.conf, nova-relay.service, ecosystem.config.cjs for pm2)`);
 
 const proxyChoice = (() => {
     const asked = option("proxy");
@@ -388,7 +407,7 @@ if (!canApply) {
     console.log(`\n${bold("Next, by hand")} (the files are in deploy/generated/):`);
     if (dryRun) console.log(`  0. npm run setup   (dependencies, Chrome, build), if not done yet`);
     console.log(`  1. Keep the app running: install deploy/generated/nova-relay.service into /etc/systemd/system/ and`);
-    console.log(`     \`systemctl enable --now nova-relay\`, or: pm2 start npm --name nova-relay -- start && pm2 save && pm2 startup`);
+    console.log(`     \`systemctl enable --now nova-relay\`, or with pm2: pm2 start deploy/generated/ecosystem.config.cjs && pm2 save && pm2 startup`);
     console.log(`  2. https: Caddy with deploy/generated/Caddyfile (gets the certificate itself), or nginx with`);
     console.log(`     deploy/generated/nginx-nova-relay.conf and then: certbot --nginx -d ${domain}`);
     console.log(`  3. Open ports 80 and 443 in the firewall.`);
@@ -459,13 +478,39 @@ if (proxyChoice === "caddy") {
     ok(`nginx serves ${domain} with a certificate from Let's Encrypt (renewed automatically)`);
 }
 
-// [6] service
-step("Keep it running (systemd service nova-relay)");
-{
-    const unit = "/etc/systemd/system/nova-relay.service";
+// [6] service: systemd by default, pm2 with --pm2; switching from one to the other removes the first
+const usePm2 = flag("pm2");
+const pm2Bin = () => spawnSync("sh", ["-c", "command -v pm2"], { encoding: "utf8" }).stdout.trim();
+// pm2 runs as the app's owner, so its processes and logs are theirs
+const pm2 = (args, opts = {}) => {
+    const full = [...asOwner, pm2Bin() || "pm2", ...args];
+    if (!opts.quiet) info(`$ ${full.join(" ")}`);
+    return spawnSync(full[0], full.slice(1), { stdio: opts.quiet ? "ignore" : "inherit", env: { ...process.env, PATH: `${nodeDir}:${process.env.PATH}` } }).status === 0;
+};
+const pm2Has = () => !!pm2Bin() && pm2(["describe", "nova-relay"], { quiet: true });
+const waitUp = async () => {
+    for (let i = 0; i < 60; i++) {
+        await sleep(1000);
+        try {
+            if ((await get(`http://127.0.0.1:${port}/health`, { timeout: 2000 })).status === 200) return true;
+        } catch {
+            // still starting
+        }
+    }
+    return false;
+};
+const unit = "/etc/systemd/system/nova-relay.service";
+if (!usePm2) {
+    step("Keep it running (systemd service nova-relay)");
+    if (pm2Has()) {
+        pm2(["delete", "nova-relay"]);
+        pm2(["save", "--force"], { quiet: true });
+        ok("stopped the pm2 process nova-relay: the systemd service takes over (use --pm2 to keep pm2)");
+        await sleep(1500);
+    }
     const ours = active("nova-relay");
     if (!ours && (await portOpen(port))) {
-        die(`Port ${port} is already in use, probably by Nova Relay started by hand or with pm2.`, "Stop it (Ctrl+C in its terminal, or `pm2 delete nova-relay && pm2 save`), then run this again.");
+        die(`Port ${port} is already in use, probably by Nova Relay started by hand.`, "Stop it (Ctrl+C in its terminal, or: lsof -ti tcp:" + port + " | xargs kill), then run this again.");
     }
     const changed = sysRead(unit) !== files.service;
     if (changed) sysWrite(unit, files.service);
@@ -473,17 +518,43 @@ step("Keep it running (systemd service nova-relay)");
     sys("systemctl", ["enable", "--quiet", "nova-relay"]);
     // restart so a new build and new .env.local values are picked up
     sys("systemctl", ["restart", "nova-relay"]);
-    let up = false;
-    for (let i = 0; i < 60 && !up; i++) {
-        await sleep(1000);
-        try {
-            up = (await get(`http://127.0.0.1:${port}/health`, { timeout: 2000 })).status === 200;
-        } catch {
-            // still starting
-        }
+    if (!(await waitUp())) die("The app did not start.", "npm run logs (journalctl -u nova-relay -n 80 --no-pager) shows why; `npm run doctor` checks the usual causes.");
+    ok(`running as ${appUser}, starts on boot, restarts if it stops`);
+} else {
+    step("Keep it running (pm2 process nova-relay)");
+    if (!pm2Bin()) {
+        // a user-owned Node (nvm) installs globals without sudo; the system Node needs it
+        const r = spawnSync("npm", ["install", "-g", "--no-audit", "--no-fund", "pm2"], { stdio: "inherit" });
+        if (r.status !== 0) sys("npm", ["install", "-g", "--no-audit", "--no-fund", "pm2"]);
+        if (!pm2Bin()) die("pm2 did not install.", "npm install -g pm2, then run this again.");
+        ok("installed pm2");
+    } else ok("pm2 is installed");
+    if (systemd && fs.existsSync(unit)) {
+        sys("systemctl", ["disable", "--now", "nova-relay"], { allowFail: true, quiet: true });
+        sys("rm", ["-f", unit], { quiet: true });
+        sys("systemctl", ["daemon-reload"], { quiet: true });
+        ok("removed the systemd service nova-relay: pm2 takes over");
     }
-    if (!up) die("The app did not start.", "journalctl -u nova-relay -n 80 --no-pager   shows why; `npm run doctor` checks the usual causes.");
-    ok(`running as ${appUser}, starts on boot (logs: journalctl -u nova-relay -f)`);
+    const ecosystem = path.join(genDir, "ecosystem.config.cjs");
+    fs.writeFileSync(ecosystem, files.pm2);
+    giveToOwner(ecosystem);
+    if (!pm2Has() && (await portOpen(port))) {
+        die(`Port ${port} is already in use, probably by Nova Relay started by hand.`, "Stop it (Ctrl+C in its terminal, or: lsof -ti tcp:" + port + " | xargs kill), then run this again.");
+    }
+    // startOrReload starts it the first time and restarts it after an update, with the current .env.local
+    if (!pm2(["startOrReload", ecosystem, "--update-env"])) die("pm2 could not start the app.", "pm2 logs nova-relay --lines 80");
+    pm2(["save", "--force"], { quiet: true });
+    // boot start: pm2 installs its own systemd unit (pm2-<user>) that restores the saved processes
+    const home = (() => {
+        try {
+            return execFileSync("sh", ["-c", `getent passwd ${appUser} | cut -d: -f6`], { encoding: "utf8" }).trim() || os.homedir();
+        } catch {
+            return os.homedir();
+        }
+    })();
+    if (systemd) sys("env", [`PATH=${nodeDir}:/usr/local/bin:/usr/bin:/bin`, pm2Bin(), "startup", "systemd", "-u", appUser, "--hp", home], { quiet: true, allowFail: true });
+    if (!(await waitUp())) die("The app did not start.", "npm run logs (pm2 logs nova-relay --lines 80) shows why; `npm run doctor` checks the usual causes.");
+    ok(`running under pm2 as ${appUser}, starts on boot (pm2-${appUser} service), restarts if it stops`);
 }
 
 // [7] firewall
@@ -512,7 +583,7 @@ console.log(`\n${failures ? "\x1b[33mAlmost done.\x1b[0m Fix the warnings above,
   Dashboard   ${origin}
   MCP         ${origin}/mcp        add this URL to Claude, Cursor or another AI app; it signs in through the dashboard
   REST API    ${origin}/v1         key on the API page; spec at ${origin}/v1/openapi.json
-  Logs        journalctl -u nova-relay -f
-  Update      git pull && npm run deploy -- --domain ${domain}
+  Status      npm run status        Logs  npm run logs        Restart  npm run restart
+  Update      git pull && npm run deploy -- --domain ${domain}${usePm2 ? " --pm2" : ""}
 `);
 process.exit(failures ? 1 : 0);
