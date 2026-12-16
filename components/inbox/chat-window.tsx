@@ -5,16 +5,15 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso"
 import type { DbClient } from "@/lib/db/remote"
 import { toast } from "sonner"
 import {
-    Archive, ArchiveRestore, ArrowDown, ArrowLeft, BadgeCheck, Ban, Bell, BellOff, Check, CheckCircle2, CheckSquare, Copy, FileText, Forward, Heart, HeartOff, Info,
-    ListPlus, Loader2, LogOut, MessageCircle, Mic, MinusCircle, MoreVertical, Palette, Pencil, Pin, PinOff, Plus, Search, SendHorizontal, ShieldCheck, Smile, Star,
+    ArrowDown, ArrowLeft, BadgeCheck, Ban, Bell, BellOff, Check, CheckCircle2, CheckSquare, Copy, FileText, Forward, Heart, HeartOff, Info,
+    ListPlus, Loader2, LogOut, Mic, MinusCircle, MoreVertical, Palette, Pencil, Pin, PinOff, Plus, Search, SendHorizontal, ShieldCheck, Smile, Star,
     StarOff, Trash2, Upload, X, XCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import {
-    AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+    AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
@@ -1020,7 +1019,7 @@ function VoiceRecorderOr({ children, onVoice }: { children: (start: () => void) 
         if (timer.current) clearInterval(timer.current)
         rec.current?.stream.getTracks().forEach((t) => t.stop())
     }
-    useEffect(() => () => { keep.current = false; rec.current?.state === "recording" && rec.current.stop(); stopAll() }, [])
+    useEffect(() => () => { keep.current = false; if (rec.current?.state === "recording") rec.current.stop(); stopAll() }, [])
 
     const start = async () => {
         if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { toast.error("This browser can't record audio"); return }

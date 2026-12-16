@@ -1,4 +1,3 @@
-import { MessageMedia } from "whatsapp-web.js";
 import {
     getOldestActiveCampaignWithContact,
     getStats,
@@ -89,15 +88,14 @@ export const task = async (): Promise<void> => {
             log.message(`Sending to group ${group.group_name} (${group.group_id})`);
 
             // Send message with or without media to group
-            let sentMessage;
             if (template.media_url) {
                 const media = await mediaFromUrl(template.media_url);
-                sentMessage = await sendMessageWithRetry(whatsappClient, group.group_id, media, {
+                await sendMessageWithRetry(whatsappClient, group.group_id, media, {
                     caption: messageBody || undefined,
                     sendSeen: false
                 });
             } else {
-                sentMessage = await sendMessageWithRetry(whatsappClient, group.group_id, messageBody, {
+                await sendMessageWithRetry(whatsappClient, group.group_id, messageBody, {
                     sendSeen: false
                 });
             }

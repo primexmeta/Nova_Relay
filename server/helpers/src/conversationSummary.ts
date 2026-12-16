@@ -1,6 +1,6 @@
 import { recordAiUsage } from "../../automations/lib/aiUsage";
 import { getAiFor } from "../../../lib/ai/config";
-import { env, log } from "../../config";
+import { log } from "../../config";
 import { getConversationSummary, upsertConversationSummary } from "../../data";
 import type { ChatHistoryMessage } from "./chatHistory";
 

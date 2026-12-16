@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Save, Info, Copy, RefreshCw, Key } from "lucide-react";
-import { saveWhatsAppApiSettings, regeneratePhoneSecret } from "@/app/whatsapp-actions";
+import { Loader2, Save, Info } from "lucide-react";
+import { saveWhatsAppApiSettings } from "@/app/whatsapp-actions";
 import type { WhatsAppApiSettings } from "@/app/whatsapp-actions";
 
 interface WhatsAppApiSettingsFormProps {
@@ -15,9 +15,6 @@ interface WhatsAppApiSettingsFormProps {
 
 export function WhatsAppApiSettingsForm({ initialSettings }: WhatsAppApiSettingsFormProps) {
     const [isPending, startTransition] = useTransition();
-    const [isRegenerating, setIsRegenerating] = useState(false);
-    const [phoneSecret, setPhoneSecret] = useState<string | null>(null); // null means not yet revealed
-    const [hasSecret] = useState(!!initialSettings.phone_secret);
     
     const handleSubmit = async (formData: FormData) => {
         startTransition(async () => {

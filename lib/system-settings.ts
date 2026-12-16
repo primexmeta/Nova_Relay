@@ -40,7 +40,6 @@ export async function readSystemSettings(): Promise<SystemSettings> {
 
 /** Branding only: safe to show anyone. */
 export async function getBranding(): Promise<Branding> {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { webhook_url, webhook_password, ...branding } = await readSystemSettings()
     return branding
 }

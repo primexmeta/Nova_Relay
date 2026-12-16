@@ -1,6 +1,6 @@
 import type { AiTool } from "../../../lib/ai/providers";
 import { z } from "zod";
-import { env, log } from "../../config";
+import { log } from "../../config";
 import { insertAiInteractionLog } from "../../data";
 import { costFor } from "../lib/aiUsage";
 import { getAiFor } from "../../../lib/ai/config";

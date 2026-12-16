@@ -11,10 +11,7 @@ import {
   Eye,
   Pause,
   Clock,
-  MessageSquare,
-  BarChart3,
-  ArrowUpRight,
-  Zap
+  MessageSquare
 } from "lucide-react"
 
 // Force dynamic rendering to avoid build-time schema cache issues

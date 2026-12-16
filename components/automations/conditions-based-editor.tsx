@@ -19,7 +19,7 @@ type Props = {
 
 const PLATFORM: AutomationPlatform = "whatsapp"
 
-export function ConditionsBasedEditor({ initialEnabled, initialChannel, status, flows }: Props) {
+export function ConditionsBasedEditor({ initialEnabled, status, flows }: Props) {
     const [isPending, startTransition] = useTransition()
     const router = useRouter()
 

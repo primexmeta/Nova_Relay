@@ -18,7 +18,6 @@ import {
   FileText,
   Calendar,
   Activity,
-  TrendingUp,
   Sparkles,
   Target
 } from "lucide-react"

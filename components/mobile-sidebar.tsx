@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { X, Menu } from "lucide-react"
+import { X } from "lucide-react"
 import { SidebarNav, type ShellUser } from "./sidebar-nav"
 
 interface MobileSidebarProps {

@@ -1,6 +1,5 @@
 "use server";
 
-import type { Db } from "@/lib/db"
 import { assertPublicUrl } from "@/lib/safe-fetch";
 import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";

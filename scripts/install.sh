@@ -2,7 +2,7 @@
 # Installs Nova Relay on a Debian or Ubuntu server in one command: git, Node.js 22, the code, then
 # `npm run deploy` (build, https with Caddy, a systemd service, checks). Safe to run again: it updates instead.
 #
-#   curl -fsSL https://raw.githubusercontent.com/primexmeta/marketing_ai_automation/main/scripts/install.sh \
+#   curl -fsSL https://raw.githubusercontent.com/primexmeta/Nova_Relay/main/scripts/install.sh \
 #     | bash -s -- --domain relay.example.com --email you@example.com
 #
 # Options: --domain (required for https), --email (Let's Encrypt notices), --pm2 (pm2 instead of systemd),
@@ -13,7 +13,7 @@ set -euo pipefail
 
 # all in one function, called on the last line: with `curl | bash` nothing runs until the whole script has arrived
 main() {
-  REPO="https://github.com/primexmeta/marketing_ai_automation"
+  REPO="https://github.com/primexmeta/Nova_Relay"
   DIR="${NOVA_DIR:-$HOME/nova-relay}"
   DOMAIN=""
   ARGS=()

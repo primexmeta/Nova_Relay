@@ -4,7 +4,6 @@
 // Event and New sticker. Files go through the normal attachment flow; contact, poll and event have their own dialogs.
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import { toast } from "sonner"
 import { BarChart3, Calendar, Camera, FileText, Headphones, Image as ImageIcon, Loader2, Paperclip, Plus, Search, Sticker, Trash2, User } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"

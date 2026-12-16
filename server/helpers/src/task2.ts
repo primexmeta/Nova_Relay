@@ -92,7 +92,6 @@ export const task2 = async (): Promise<void> => {
             log.message(`Sending inbox message to ${message.to_number}`);
 
             // Send message with or without media
-            let sentMessage;
             if (message.media_url) {
                 let media: InstanceType<typeof MessageMedia>;
                 if (message.media_url.startsWith("data:")) {
@@ -107,12 +106,12 @@ export const task2 = async (): Promise<void> => {
                 } else {
                     media = await mediaFromUrl(message.media_url);
                 }
-                sentMessage = await sendMessageWithRetry(whatsappClient, phoneNumber, media, {
+                await sendMessageWithRetry(whatsappClient, phoneNumber, media, {
                     caption: message.message_body || undefined,
                     sendSeen: false
                 });
             } else if (message.message_body) {
-                sentMessage = await sendMessageWithRetry(whatsappClient, phoneNumber, message.message_body, {
+                await sendMessageWithRetry(whatsappClient, phoneNumber, message.message_body, {
                     sendSeen: false
                 });
             } else {

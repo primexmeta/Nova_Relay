@@ -1,6 +1,5 @@
 "use server"
 
-import type { Db } from "@/lib/db"
 import { getDb } from "@/lib/db";
 import { randomBytes } from "node:crypto"
 import { revalidatePath } from "next/cache"

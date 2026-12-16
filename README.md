@@ -78,7 +78,7 @@ Claude Desktop and Cursor need to reach it over MCP.
 Log in to the server (`ssh root@your-server-ip`), then paste this, with your domain and email:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/primexmeta/marketing_ai_automation/main/scripts/install.sh | bash -s -- --domain relay.example.com --email you@example.com
+curl -fsSL https://raw.githubusercontent.com/primexmeta/Nova_Relay/main/scripts/install.sh | bash -s -- --domain relay.example.com --email you@example.com
 ```
 
 It takes 5 to 10 minutes and does everything:
@@ -127,7 +127,7 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y 
 ```
 
 ```bash
-git clone https://github.com/primexmeta/marketing_ai_automation ~/nova-relay
+git clone https://github.com/primexmeta/Nova_Relay ~/nova-relay
 ```
 
 ```bash
@@ -159,7 +159,7 @@ Check it with `node --version`: it must print `v22.13.0` or higher.
 **2. Get the code and set it up:**
 
 ```bash
-git clone https://github.com/primexmeta/marketing_ai_automation nova-relay
+git clone https://github.com/primexmeta/Nova_Relay nova-relay
 ```
 
 ```bash
@@ -187,7 +187,7 @@ Open **http://localhost:3000**. To stop it, press **Ctrl+C** in that terminal. F
 Give your agent (Claude Code, Cursor, Codex, Hermes or any other) this prompt from the folder you want it in:
 
 ```text
-Clone https://github.com/primexmeta/marketing_ai_automation and set up Nova Relay on this machine.
+Clone https://github.com/primexmeta/Nova_Relay and set up Nova Relay on this machine.
 Follow AGENTS.md in the repository exactly: run `npm run setup`, fix anything `npm run doctor` reports,
 start the app, and confirm http://localhost:3000/health answers. Then tell me to open the dashboard,
 create the owner account and scan the WhatsApp QR code on the Connect page.

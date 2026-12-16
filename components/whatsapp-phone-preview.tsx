@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Check, CheckCheck, Wifi, Battery, Signal } from "lucide-react"
+import { Wifi, Battery, Signal } from "lucide-react"
 
 type WhatsAppPreviewProps = {
     message: string
@@ -94,6 +94,7 @@ export function WhatsAppPhonePreview({ message, mediaUrl, senderName = "Nova Rel
                                     {mediaUrl && (
                                         <div className="bg-gray-100">
                                             {isImageUrl ? (
+                                                // eslint-disable-next-line @next/next/no-img-element -- any URL the user typed; next/image needs known hosts
                                                 <img
                                                     src={mediaUrl}
                                                     alt="Media"

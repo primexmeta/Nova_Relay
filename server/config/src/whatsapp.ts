@@ -334,7 +334,7 @@ export const initializeWhatsAppClient = (executablePath: string | undefined = re
     });
 
     // Authentication failure
-    client.on("auth_failure", async (msg: unknown) => {
+    client.on("auth_failure", async () => {
         session.linking = false;
         session.authenticated = false;
         try {

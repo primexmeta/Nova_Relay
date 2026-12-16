@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, useTransition } from "react"
+import { useState, useTransition } from "react"
 import { toast } from "sonner"
 import { ChevronDown, ChevronUp, Loader2, Plus, Save, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -31,13 +31,13 @@ export function ConditionalFlowStepsEditor({ platform, flow, open, onOpenChange,
     const [steps, setSteps] = useState<ConditionalFlowStep[]>(() => (flow.steps.length ? flow.steps : [newStep()]))
     const [isPending, startTransition] = useTransition()
 
-    const stepLabel = (id: string | null, index: number) => {
+    const stepLabel = (id: string | null) => {
         if (!id) return "End flow"
         const i = steps.findIndex(s => s.id === id)
         if (i === -1) return "End flow"
         return `Step ${i + 1}${steps[i]!.message.trim() ? `: ${steps[i]!.message.trim().slice(0, 24)}${steps[i]!.message.trim().length > 24 ? "…" : ""}` : ""}`
     }
-    const targetOptions = useMemo(() => [{ id: END, label: "End flow" }, ...steps.map((s, i) => ({ id: s.id, label: stepLabel(s.id, i) }))], [steps])
+    const targetOptions = [{ id: END, label: "End flow" }, ...steps.map(s => ({ id: s.id, label: stepLabel(s.id) }))]
 
     function updateStep(id: string, patch: Partial<ConditionalFlowStep>) {
         setSteps(ss => ss.map(s => (s.id === id ? { ...s, ...patch } : s)))

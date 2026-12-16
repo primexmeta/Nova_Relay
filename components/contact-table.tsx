@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import { Plus, MessageCircle } from "lucide-react";
 import { formatTs } from "@/components/log-table";
 
@@ -38,14 +37,6 @@ interface ContactTableProps {
   onToggleAiReply?: (contactId: string, enabled: boolean) => Promise<void>;
   emptyMessage?: string;
 }
-
-const STATUS_COLORS: Record<string, string> = {
-  new: "bg-blue-100 text-blue-700",
-  active: "bg-green-100 text-green-700",
-  inactive: "bg-gray-100 text-gray-600",
-  subscribed: "bg-emerald-100 text-emerald-700",
-  unsubscribed: "bg-red-100 text-red-700",
-};
 
 export function ContactTable({
   contacts,

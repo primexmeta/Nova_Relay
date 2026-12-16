@@ -236,6 +236,7 @@ export function WhatsAppTemplateForm({
             {/* Image Preview */}
             {isImageUrl && (
               <div className="rounded-lg overflow-hidden border">
+                {/* eslint-disable-next-line @next/next/no-img-element -- an uploaded file served by this app; next/image adds nothing here */}
                 <img
                   src={uploadedUrl}
                   alt="Preview"

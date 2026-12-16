@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security problem
-    url: https://github.com/primexmeta/marketing_ai_automation/security/advisories/new
+    url: https://github.com/primexmeta/Nova_Relay/security/advisories/new
     about: Please report vulnerabilities privately, not in a public issue.

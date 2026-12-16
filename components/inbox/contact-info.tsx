@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import type { DbClient } from "@/lib/db/remote"
 import { toast } from "sonner"
 import {
-    ArrowLeft, MessageSquare, Archive, ArchiveRestore, BadgeCheck, Ban, BellOff, Briefcase, ChevronRight, Copy, FileText, Globe, Info, Lock, Mail,
+    ArrowLeft, MessageSquare, ArchiveRestore, BadgeCheck, Ban, BellOff, Briefcase, ChevronRight, Copy, FileText, Globe, Info, Lock, Mail,
     MapPin, Pencil, Pin, ShieldCheck, Star, Trash2, Users, X, XCircle, CheckCircle2,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"

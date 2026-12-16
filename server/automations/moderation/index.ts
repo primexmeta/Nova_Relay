@@ -1,5 +1,5 @@
 import type { Client, GroupChat } from "whatsapp-web.js";
-import { env, log, sendMessageWithRetry } from "../../config";
+import { log, sendMessageWithRetry } from "../../config";
 import { insertAutoReplyLog } from "../../data";
 import { getAiFor } from "../../../lib/ai/config";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";

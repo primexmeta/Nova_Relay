@@ -1,7 +1,7 @@
 import { explainError } from "../../../lib/ai/providers";
 import { recordAiUsage } from "../lib/aiUsage";
 import { getAiFor } from "../../../lib/ai/config";
-import { env, log } from "../../config";
+import { log } from "../../config";
 import type { AiCategory } from "./config";
 
 export interface AiVerdict {

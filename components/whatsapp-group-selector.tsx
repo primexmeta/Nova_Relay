@@ -14,12 +14,6 @@ interface WhatsAppGroup {
   name: string
 }
 
-interface SelectedGroup {
-  id: number
-  group_id: string
-  group_name: string | null
-}
-
 interface WhatsAppGroupSelectorProps {
   audienceId: string
 }
@@ -70,7 +64,7 @@ export function WhatsAppGroupSelector({ audienceId }: WhatsAppGroupSelectorProps
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the groups when the audience changes
     loadData()
-  }, [audienceId])
+  }, [audienceId]) // eslint-disable-line react-hooks/exhaustive-deps -- reload only when the audience changes
 
   const handleGroupToggle = async (groupId: string, groupName: string, isChecked: boolean) => {
     // Add to processing set

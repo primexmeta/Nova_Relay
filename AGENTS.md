@@ -90,7 +90,7 @@ npm run deploy -- --domain relay.example.com --email you@example.com
 ```
 
 On a fresh server without Node 22 or the code, `scripts/install.sh` does it all (git, Node.js 22 from NodeSource, clone
-to `~/nova-relay`, then this deploy): `curl -fsSL https://raw.githubusercontent.com/primexmeta/marketing_ai_automation/main/scripts/install.sh | bash -s -- --domain relay.example.com --email you@example.com`.
+to `~/nova-relay`, then this deploy): `curl -fsSL https://raw.githubusercontent.com/primexmeta/Nova_Relay/main/scripts/install.sh | bash -s -- --domain relay.example.com --email you@example.com`.
 Do not run `npm audit fix --force`: it downgrades puppeteer and whatsapp-web.js and breaks WhatsApp.
 
 | Step | What it does | If it fails |

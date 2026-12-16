@@ -31,8 +31,7 @@ interface Props {
     flows: ConditionalFlow[]
 }
 
-export function ConditionalFlowsManager({ platform, flows: initialFlows }: Props) {
-    const [flows, setFlows] = useState(initialFlows)
+export function ConditionalFlowsManager({ platform, flows }: Props) {
     const [isDialogOpen, setIsDialogOpen] = useState(false)
     const [stepsFlow, setStepsFlow] = useState<ConditionalFlow | null>(null)
     const [aiFlow, setAiFlow] = useState<ConditionalFlow | null>(null)

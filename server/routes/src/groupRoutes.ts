@@ -1,6 +1,5 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
-import { MessageMedia } from "whatsapp-web.js";
 import { requireAuth, getIsClientReady, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { getWhatsappLogs } from "../../data";
 import { sendError } from "../../config/src/scopes";
@@ -30,9 +29,6 @@ router.get("/", requireAuth("read"), async (req: Request, res: Response) => {
                 .filter((chat) => chat.isGroup)
                 .map(async (chat) => {
                     try {
-                        // Get group metadata to check permissions
-                        const groupChat = await chat;
-                        
                         // Check if the bot is a participant and can send messages
                         // If we can get the group info, we likely have permission
                         return {

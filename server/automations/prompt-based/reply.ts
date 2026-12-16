@@ -1,4 +1,4 @@
-import { env, log } from "../../config";
+import { log } from "../../config";
 import { insertAiInteractionLog } from "../../data";
 import { costFor, recordAiUsage } from "../lib/aiUsage";
 import { getAiFor } from "../../../lib/ai/config";

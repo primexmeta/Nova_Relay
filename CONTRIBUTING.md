@@ -8,7 +8,7 @@ first so we can agree on the approach before you spend time on it.
 You need Node.js 22.13 or newer. Nothing else: no Docker, no database server, no build tools.
 
 ```bash
-git clone https://github.com/primexmeta/marketing_ai_automation nova-relay
+git clone https://github.com/primexmeta/Nova_Relay nova-relay
 cd nova-relay
 npm run setup -- --skip-build   # install, download WhatsApp's Chrome, check the machine
 npm run dev

@@ -576,10 +576,10 @@ export const processWhatsAppGroupMessage = async (ev: GroupMessageEvent): Promis
         // passive, never consumes the message: runs alongside whichever automation below handles it
         void translateIncoming(sender, ev.chatId, ev.body, true, undefined, ev.senderId);
         // first automation that uses the message wins
-        (await handleCommandMessage(sender, { chatId: ev.chatId, senderId: ev.senderId, senderName: ev.senderName, body: ev.body, isGroup: true })) ||
+        void ((await handleCommandMessage(sender, { chatId: ev.chatId, senderId: ev.senderId, senderName: ev.senderName, body: ev.body, isGroup: true })) ||
             (await handleGiveawayMessage(client, ev)) ||
             (await handleEngagementMessage(sender, { chatId: ev.chatId, senderId: ev.senderId, senderName: ev.senderName, body: ev.body, messageId: ev.msg.id._serialized })) ||
-            (await handleInviteCommand(client, ev.chatId, ev.senderId, ev.body));
+            (await handleInviteCommand(client, ev.chatId, ev.senderId, ev.body)));
     } catch (error) {
         log.error(`[Groups] Automation error in ${ev.chatId}: ${error instanceof Error ? error.message : String(error)}`);
     }
