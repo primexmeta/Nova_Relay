@@ -12,8 +12,8 @@ export function WorkerStatusBadge({ status, variant = "light" }: { status: Worke
         : "bg-card text-muted-foreground border-border/60"
 
     const items: Array<[string, boolean]> = online
-        ? [["Worker", true], ["WhatsApp", !!status.whatsapp_ready], ["AI model", !!status.ai_configured]]
-        : [["Worker offline", false]]
+        ? [["Automations", true], ["WhatsApp", !!status.whatsapp_ready], ["AI model", !!status.ai_configured]]
+        : [["Automations offline", false]]
 
     return (
         <div className={`flex flex-wrap items-center gap-3 rounded-full border px-3 py-1.5 text-[11px] font-medium ${base}`} title={status.error}>

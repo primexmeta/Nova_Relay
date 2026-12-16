@@ -77,8 +77,8 @@ Something not working? Run `npm run doctor`. It checks Node, dependencies, Chrom
 more, and prints the fix for each problem.
 
 <p align="center">
-  <img src="docs/screenshots/connect.png" alt="Connect WhatsApp page" width="420">
-  <img src="docs/screenshots/sign-in.png" alt="Sign-in page" width="420">
+  <img src="docs/screenshots/automation.png" alt="Automations page" width="420">
+  <img src="docs/screenshots/mcp.png" alt="MCP page" width="420">
 </p>
 
 ## Commands
