@@ -30,12 +30,15 @@ export interface CampaignStats {
 export const CAMPAIGN_STATUSES = ["active", "inactive", "completed", "paused"] as const;
 export type CampaignStatusValue = (typeof CAMPAIGN_STATUSES)[number];
 
+// an ack moves a message on from "sent" to "delivered" and "read": all three were sent
+const SENT_STATUSES = ["sent", "delivered", "read"];
+
 type LogLike = { status: string; delivered_at: string | null; read_at: string | null };
 type SendingLogRow = LogLike & { id: string; contact_id: string; sent_at: string | null; error_message?: string | null; created_at: string };
 
 const statsOf = (logs: LogLike[]): CampaignStats => ({
     total: logs.length,
-    sent: logs.filter((l) => l.status === "sent").length,
+    sent: logs.filter((l) => SENT_STATUSES.includes(l.status)).length,
     delivered: logs.filter((l) => l.delivered_at !== null).length,
     read: logs.filter((l) => l.read_at !== null).length,
     failed: logs.filter((l) => l.status === "failed").length,
@@ -160,7 +163,7 @@ export const checkAudienceForCampaign = async (audienceId: string, templateId: s
             .select("contact_id")
             .in("campaign_id", campaignIds)
             .in("contact_id", contactIds)
-            .eq("status", "sent");
+            .in("status", SENT_STATUSES);
         if (logError) return errResult("internal", logError.message);
         sentIds = new Set((sentLogs as { contact_id: string }[]).map((l) => l.contact_id));
     }

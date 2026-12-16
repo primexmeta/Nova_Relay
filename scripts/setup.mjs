@@ -39,7 +39,11 @@ if (!(major > 22 || (major === 22 && minor >= 13))) {
 console.log(`Node.js ${process.versions.node}`);
 
 step(2, "Dependencies");
-if (fs.existsSync(path.join(root, "node_modules", "next")) && fs.existsSync(path.join(root, "node_modules", "whatsapp-web.js"))) {
+// npm records what it installed in node_modules/.package-lock.json: a newer package-lock.json (after git pull) means
+// the dependencies changed and are installed again
+const mtime = (file) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+const lockChanged = mtime(path.join(root, "package-lock.json")) > mtime(path.join(root, "node_modules", ".package-lock.json"));
+if (fs.existsSync(path.join(root, "node_modules", "next")) && fs.existsSync(path.join(root, "node_modules", "whatsapp-web.js")) && !lockChanged) {
     console.log("Already installed.");
 } else {
     run(npm, fs.existsSync(path.join(root, "package-lock.json")) ? ["ci", "--no-audit", "--no-fund"] : ["install", "--no-audit", "--no-fund"]);
