@@ -214,10 +214,20 @@ const recordStatus = async (
     }
 };
 
+/** A current desktop Chrome, as WhatsApp Web expects to see. */
+const WEB_USER_AGENT =
+    process.env.WHATSAPP_USER_AGENT?.trim() ||
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36";
+
 export const initializeWhatsAppClient = (executablePath: string | undefined = resolveChromePath()): Client => {
     if (session.client) return session.client;
 
     const client = new Client({
+        // whatsapp-web.js waits 30 s by default for WhatsApp Web to start after the page loads; a first load
+        // on a new Chrome profile or a slow line takes longer, and failed with "Waiting failed: 30000ms exceeded".
+        authTimeoutMs: 120_000,
+        // Its default user agent is Chrome 101 (2022), which WhatsApp Web can turn away as too old.
+        userAgent: WEB_USER_AGENT,
         authStrategy: new LocalAuth({
             clientId: AUTH_CLIENT_ID,
             dataPath: authDir(),
@@ -538,6 +548,21 @@ export const getSessionStatus = (): SessionStatus => {
     return session.client ? "initializing" : "off";
 };
 
+/** After a failed start: what the hidden WhatsApp Web page showed (address, title, first text), for the log. */
+const logWhatsAppPage = async (client: Client): Promise<void> => {
+    try {
+        const page = client.pupPage;
+        if (!page || page.isClosed()) return;
+        const shown = await page.evaluate(() => ({
+            title: document.title,
+            text: (document.body?.innerText ?? "").replace(/\s+/g, " ").trim().slice(0, 300),
+        }));
+        log.warning(`WhatsApp Web page: ${page.url()} | title: ${shown.title || "(none)"} | text: ${shown.text || "(empty)"}`);
+    } catch {
+        /* the page may already be gone */
+    }
+};
+
 /** Start (or reuse) the WhatsApp session. Shows a QR code when there is no saved login. */
 export const startWhatsAppClient = async (): Promise<void> => {
     if (session.client || session.starting) return;
@@ -565,6 +590,7 @@ export const startWhatsAppClient = async (): Promise<void> => {
                     session.isReady = false;
                     session.currentQR = null;
                 }
+                await logWhatsAppPage(client);
                 await client.destroy().catch(() => undefined);
                 const message = error instanceof Error ? error.message : String(error);
                 const launchFailed = /Failed to launch the browser process/i.test(message);
