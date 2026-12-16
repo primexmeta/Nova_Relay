@@ -26,4 +26,9 @@ export const refreshAuthToken = getAuthToken
 export function clearAuth() {}
 
 /** Base URL for server-side calls to the app's own /v1 API (same process, loopback). */
-export const internalApiUrl = () => `http://127.0.0.1:${process.env.PORT ?? 3000}`
+export const internalApiUrl = () => {
+    // the address server.ts listens on (HOST); a wildcard listener is reached through loopback
+    const host = process.env.HOST?.trim() || "127.0.0.1"
+    const reach = host === "0.0.0.0" ? "127.0.0.1" : host === "::" ? "[::1]" : host.includes(":") ? `[${host}]` : host
+    return `http://${reach}:${process.env.PORT ?? 3000}`
+}

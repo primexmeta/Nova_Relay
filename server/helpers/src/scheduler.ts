@@ -18,7 +18,16 @@ const executeTask2 = async (): Promise<void> => {
 /**
  * Execute the task and schedule next execution
  */
+// A campaign send can outlast the one-minute tick (media download, retries). While one run is going, later ticks and
+// timers do nothing, so the same contact is never picked twice.
+let taskRunning = false;
+
 const executeTask = async (): Promise<void> => {
+    if (taskRunning) {
+        log.debug("Previous campaign task still running; skipping this one");
+        return;
+    }
+    taskRunning = true;
     try {
         log.scheduler("Executing scheduled task...");
         await task();
@@ -32,6 +41,7 @@ const executeTask = async (): Promise<void> => {
         schedulerState.setNextExecutionTime(nextTime);
         schedulerState.setWaitingForExactTime(false);
         log.scheduler(`Next task in ${(delay / 60000).toFixed(2)} min at ${nextTime.toISOString()}`);
+        taskRunning = false;
     }
 };
 

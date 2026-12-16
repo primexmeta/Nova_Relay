@@ -11,7 +11,12 @@ import { clearOwnerLoginFailures, ownerLoginBlockedFor, recordOwnerLoginFailure 
 const clientIp = async (): Promise<string> => {
   const h = await headers()
   if (process.env.TRUST_PROXY) {
-    const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim()
+    // Proxies append to X-Forwarded-For, so only the last TRUST_PROXY entries were written by proxies you run; the
+    // leftmost entries come from the client and can be anything. Take the entry the nearest trusted proxy saw,
+    // the same one Express picks with `trust proxy` set to a hop count (server/app.ts).
+    const hops = Math.max(1, Number(process.env.TRUST_PROXY) || 1)
+    const chain = (h.get("x-forwarded-for") ?? "").split(",").map((v) => v.trim()).filter(Boolean)
+    const forwarded = chain[Math.max(0, chain.length - hops)]
     if (forwarded) return forwarded
   }
   return h.get("x-mkt-socket-ip") ?? "unknown"

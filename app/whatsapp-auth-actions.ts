@@ -62,7 +62,9 @@ export async function refreshWhatsAppAuth() {
 /**
  * Make authenticated request to WhatsApp API
  */
-export async function makeWhatsAppRequest(endpoint: string, options: RequestInit = {}) {
+// Not exported: an exported function in a "use server" file is a public endpoint, and this one forwards any
+// request to the app's own /v1 API. Only the actions below call it, with fixed paths.
+async function makeWhatsAppRequest(endpoint: string, options: RequestInit = {}) {
     await requireOwner()
   try {
     const token = await getAuthToken()

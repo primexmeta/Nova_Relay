@@ -11,6 +11,18 @@ import { devSignIn, isDevLoginEnabled } from "./dev-actions"
 
 type Pending = "form" | "dev" | null
 
+/** Where to go after sign-in: a path on this site only. Browsers read "/\evil.com" or "/\t/evil.com" as another
+ * host, so the value is resolved against this origin and anything that lands elsewhere goes to "/". */
+const safeNext = (wanted: string): string => {
+  if (!wanted.startsWith("/")) return "/"
+  try {
+    const url = new URL(wanted, window.location.origin)
+    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : "/"
+  } catch {
+    return "/"
+  }
+}
+
 export default function LoginPage() {
   const [setup, setSetup] = useState(false)
   const [devLogin, setDevLogin] = useState(false)
@@ -24,7 +36,7 @@ export default function LoginPage() {
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("next") ?? ""
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads ?next from the URL after mount, so server and client render the same
-    setNext(wanted.startsWith("/") && !wanted.startsWith("//") ? wanted : "/")
+    setNext(safeNext(wanted))
     ownerSetupNeeded().then(setSetup).catch(() => setSetup(false))
     isDevLoginEnabled().then(setDevLogin).catch(() => setDevLogin(false))
   }, [])

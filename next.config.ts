@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   // `npm run dev` only allows localhost by default; without this, opening http://127.0.0.1:3000 loads a page whose
   // buttons do nothing (dev assets and server actions are refused)
   allowedDevOrigins: ["127.0.0.1"],
-  // browsers: do not guess content types, never frame the dashboard, send little to other sites, and ask for no device access
+  // browsers: do not guess content types, never frame the dashboard, send little to other sites, and ask only for the camera and microphone (the inbox takes photos and records voice notes)
   async headers() {
     return [
       {
@@ -16,13 +16,19 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=(), payment=()" },
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=()" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         ],
       },
     ];
   },
   turbopack: { root: __dirname },
+  experimental: {
+    // Inbox attachments go through server actions, and WhatsApp allows documents up to 100 MB
+    // (lib/inbox/types.ts MEDIA_LIMITS). Next's defaults (1 MB for actions, 10 MB through proxy.ts) would refuse them.
+    serverActions: { bodySizeLimit: "101mb" },
+    proxyClientMaxBodySize: "101mb",
+  },
   // Packages only the custom server (server.ts) loads; keep them out of any Next bundle.
   serverExternalPackages: ["whatsapp-web.js", "puppeteer", "puppeteer-core", "qrcode-terminal", "pg"],
 };

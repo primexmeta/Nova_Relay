@@ -33,7 +33,19 @@ const startSession = async (id: string, email: string) => {
     ;(await cookies()).set(SESSION_COOKIE, createSessionToken(id, email), sessionCookieOptions())
 }
 
-export const createOwnerAccount = async (email: string, password: string): Promise<{ error?: string }> => {
+// One app process serves every request, so a promise chain kept on globalThis (shared by every copy of this module)
+// makes "is there an owner yet?" and the insert one step: two sign-ups at once can never create two owners.
+const ownerSetupLock = globalThis as typeof globalThis & { __novaOwnerSetup?: Promise<unknown> }
+const oneAtATime = <T>(run: () => Promise<T>): Promise<T> => {
+    const next = (ownerSetupLock.__novaOwnerSetup ?? Promise.resolve()).catch(() => undefined).then(run)
+    ownerSetupLock.__novaOwnerSetup = next
+    return next
+}
+
+export const createOwnerAccount = (email: string, password: string): Promise<{ error?: string }> =>
+    oneAtATime(() => createOwnerAccountNow(email, password))
+
+const createOwnerAccountNow = async (email: string, password: string): Promise<{ error?: string }> => {
     const clean = email.trim().toLowerCase()
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return { error: "Enter a valid email address." }
     if (password.length < MIN_PASSWORD) return { error: `Use at least ${MIN_PASSWORD} characters.` }

@@ -34,6 +34,10 @@ const isDashboardMcpPage = (pathname: string, req: import("node:http").IncomingM
 const main = async () => {
     const dev = process.env.NODE_ENV !== "production";
     const port = Number(process.env.PORT ?? 3000);
+    // Listen on this machine only unless HOST says otherwise: the first visitor creates the owner account, so a fresh
+    // install must not be reachable from the network. Behind a reverse proxy on the same machine, keep the default.
+    // In a container or on a LAN, set HOST=0.0.0.0.
+    const host = process.env.HOST?.trim() || "127.0.0.1";
 
     // Imported after dotenv so server/config/src/env.ts sees the loaded values.
     const { default: next } = await import("next");
@@ -60,8 +64,19 @@ const main = async () => {
         });
     });
 
-    await new Promise<void>((resolve) => server.listen(port, resolve));
-    log.api(`App running on http://localhost:${port} (${dev ? "development" : "production"})`);
+    await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(port, host, () => {
+            server.off("error", reject);
+            resolve();
+        });
+    }).catch((error: NodeJS.ErrnoException) => {
+        const why = error.code === "EADDRINUSE" ? `port ${port} is already in use (set PORT to another port)`
+            : error.code === "EACCES" ? `no permission to listen on port ${port}` : error.message;
+        throw new Error(`Cannot listen on ${host}:${port}: ${why}`);
+    });
+    const shown = host === "0.0.0.0" || host === "::" ? "localhost" : host.includes(":") ? `[${host}]` : host;
+    log.api(`App running on http://${shown}:${port} (${dev ? "development" : "production"}, listening on ${host})`);
 
     process.on("SIGINT", () => server.close(() => process.exit(0)));
     process.on("SIGTERM", () => server.close(() => process.exit(0)));

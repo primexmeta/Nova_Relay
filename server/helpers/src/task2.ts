@@ -9,6 +9,11 @@ import {
 import { getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { formatPhoneNumber } from "./templateUtils";
 
+// Messages already scheduled or being sent. The ticker runs every minute and a send can take longer (media download,
+// retries after a page reload); without this a row still marked "pending" would be picked again and sent twice.
+// The app is one process, so this set is the claim.
+const inFlight = new Set<string>();
+
 // The timestamp until which task2 should be paused
 const current = { until: null as Date | null };
 const pause = () => current;
@@ -71,6 +76,14 @@ export const task2 = async (): Promise<void> => {
 
     // Function to send a single message
     const sendMessage = async (message: (typeof messages)[number]) => {
+        try {
+            await sendMessageNow(message);
+        } finally {
+            inFlight.delete(String(message.id));
+        }
+    };
+
+    const sendMessageNow = async (message: (typeof messages)[number]) => {
         try {
             // Format phone number
             const phoneNumber = formatPhoneNumber(message.to_number);
@@ -151,8 +164,9 @@ export const task2 = async (): Promise<void> => {
         }
     };
 
-    // Process each message
-    messages.map((message) => {
+    // Process each message once: skip rows an earlier tick already scheduled
+    messages.filter((message) => !inFlight.has(String(message.id))).map((message) => {
+        inFlight.add(String(message.id));
         const executionTime = new Date(message.execution_time || message.created_at);
         const now = new Date();
         const delayMs = executionTime.getTime() - now.getTime();

@@ -288,11 +288,16 @@ export const initializeWhatsAppClient = (): Client => {
     client.on("disconnected", async (reason: string) => {
         try {
             log.warning(`WhatsApp client disconnected: ${reason}`);
+            // Only an unlink from the phone (LOGOUT) or an unpaired device ends the login. Anything else (a navigation,
+            // a conflict, a network hiccup) restarts with the saved login, so nobody has to scan the QR code again.
+            if (!/LOGOUT|UNPAIRED/i.test(String(reason))) {
+                await recoverWhatsAppSession(`disconnected: ${reason}`);
+                return;
+            }
             session.linking = false;
             session.authenticated = false;
-            log.info("Deleting session and restarting...");
+            log.info("Logged out from the phone: deleting the saved login and restarting...");
             broadcastStatus("disconnected", `Disconnected: ${reason}. Restarting...`);
-
 
             await stopSession({ deleteLogin: true, restart: true });
         } catch {
@@ -503,7 +508,21 @@ export const startWhatsAppClient = async (): Promise<void> => {
         broadcastStatus("initializing", "Initializing WhatsApp client...");
         await recordStatus("initializing");
         const client = initializeWhatsAppClient();
-        await client.initialize();
+        try {
+            await client.initialize();
+        } catch (error) {
+            // A start that failed (no Chrome, no network) must not leave a half-made client behind: while
+            // session.client is set, every later Connect returns early and the status stays "initializing".
+            if (session.client === client) {
+                session.client = null;
+                session.isReady = false;
+                session.currentQR = null;
+            }
+            await client.destroy().catch(() => undefined);
+            const message = error instanceof Error ? error.message : String(error);
+            broadcastStatus("disconnected", `WhatsApp could not start: ${message}`);
+            throw error;
+        }
     } finally {
         session.starting = false;
     }
