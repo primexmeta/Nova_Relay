@@ -10,7 +10,7 @@ import { getDriver, dbEvents, type ChangeEvent } from "../../../lib/db";
 import { fileForUrl } from "../../../lib/db/files";
 import { run, type QuerySpec } from "../../../lib/db/query";
 import { tableByName, viewByName } from "../../../lib/db/schema";
-import { sessionFromCookieHeader } from "../../../lib/auth/session";
+import { liveSessionFromCookieHeader, sessionIsLive } from "../../../lib/auth/session-store";
 
 const router = Router();
 
@@ -45,14 +45,14 @@ router.get(/^\/files\/.+/, (req: Request, res: Response) => {
     res.sendFile(file);
 });
 
-const owner = (req: Request, res: Response) => {
-    const s = sessionFromCookieHeader(req.headers.cookie);
+const owner = async (req: Request, res: Response) => {
+    const s = await liveSessionFromCookieHeader(req.headers.cookie);
     if (!s) res.status(401).json({ data: null, error: { message: "Unauthorized", code: "401", details: null, hint: null }, count: null });
     return s;
 };
 
 router.post("/api/db", async (req: Request, res: Response) => {
-    if (!owner(req, res)) return;
+    if (!(await owner(req, res))) return;
     const spec = req.body as QuerySpec;
     if (!spec || typeof spec.table !== "string" || !Array.isArray(spec.where) || !Array.isArray(spec.order)) {
         res.status(400).json({ data: null, error: { message: "bad query", code: "PGRST100", details: null, hint: null }, count: null });
@@ -69,8 +69,9 @@ router.post("/api/db", async (req: Request, res: Response) => {
     res.json(await run(spec, getDriver));
 });
 
-router.get("/api/realtime", (req: Request, res: Response) => {
-    if (!owner(req, res)) return;
+router.get("/api/realtime", async (req: Request, res: Response) => {
+    const session = await owner(req, res);
+    if (!session) return;
     const tables = new Set(String(req.query.tables ?? "").split(",").filter((t) => t && !HIDDEN.has(t)));
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
     res.write(": connected\n\n");
@@ -78,7 +79,11 @@ router.get("/api/realtime", (req: Request, res: Response) => {
         if (tables.has(e.table)) res.write(`data: ${JSON.stringify(e)}\n\n`);
     };
     dbEvents.on("change", onChange);
-    const beat = setInterval(() => res.write(": ping\n\n"), 25_000);
+    // the heartbeat also re-checks the session, so a browser signed out from elsewhere stops getting changes
+    const beat = setInterval(async () => {
+        if (await sessionIsLive(session)) res.write(": ping\n\n");
+        else res.end();
+    }, 25_000);
     req.on("close", () => {
         clearInterval(beat);
         dbEvents.off("change", onChange);

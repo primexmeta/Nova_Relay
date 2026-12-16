@@ -8,7 +8,7 @@ import { checkImmediateSend, recordSent } from "./whatsappShared";
 
 /** Rich content sends, labels, presence and profile, session health. */
 export const registerMiscTools = (server: McpServer, ctx: McpContext): void => {
-    // Rich content (sends at once, F6)
+    // Rich content (sends at once)
     defineTool(server, {
         name: "wa_send_location",
         title: "Send location",

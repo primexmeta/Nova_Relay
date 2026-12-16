@@ -30,7 +30,7 @@ export const getConnection = async (): Promise<ConnectionRow | null> => {
     return created.data as ConnectionRow;
 };
 
-/** The connection row, read only: never creates it (status endpoints must not write, F16). Null when missing or unreadable. */
+/** The connection row, read only: never creates it (status endpoints must not write). Null when missing or unreadable. */
 export const readConnection = async (): Promise<ConnectionRow | null> => {
     const { data, error } = await db.from("whatsapp_connections").select(COLUMNS).eq("id", 1).maybeSingle();
     if (error) {

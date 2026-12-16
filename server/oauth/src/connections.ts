@@ -95,25 +95,46 @@ export const getConnection = async (grantId: string): Promise<McpConnection | nu
     return data ? ((await describe([data as GrantRow]))[0] ?? null) : null;
 };
 
+/** Where an app's sign-in answers go: the host of each redirect URI (any loopback address counts as one). */
+const redirectHosts = (uris: string[] | null | undefined): Set<string> => {
+    const out = new Set<string>();
+    for (const u of uris ?? []) {
+        try {
+            const h = new URL(u).hostname.replace(/^\[|\]$/g, "").toLowerCase();
+            out.add(h === "localhost" || h === "::1" || /^127\./.test(h) ? "loopback" : h);
+        } catch {
+            /* not a URL: matches nothing */
+        }
+    }
+    return out;
+};
+
 /**
- * The connection an app already has: same client id, else the same app name (trimmed, any case), newest first.
- * An app that registers itself afresh each time still lands on the connection the owner already made.
+ * The connection an app already has: the same client id, or else the same app name AND the same redirect host
+ * (newest first). An app that registers itself afresh each time (Claude Code, Inspector) still lands on the connection
+ * the owner already made. A name alone never matches: anyone can register a client called "Claude Code", and taking
+ * over that connection's tools needs the answer to go where the real app's answers went.
  */
-export const findConnection = async (clientId: string, clientName: string | null): Promise<McpConnection | null> => {
+export const findConnection = async (clientId: string, clientName: string | null, redirectUris?: string[]): Promise<McpConnection | null> => {
     const grants = await activeGrants();
     if ("error" in grants || !grants.data.length) return null;
     const byClient = grants.data.find((g) => g.client_id === clientId);
     if (byClient) return (await describe([byClient]))[0] ?? null;
     const name = (clientName ?? "").trim().toLowerCase();
-    if (!name) return null;
+    const hosts = redirectHosts(redirectUris);
+    if (!name || !hosts.size) return null;
     const ids = [...new Set(grants.data.map((g) => g.client_id))];
-    const { data: clients } = await getDb().from("oauth_clients").select("client_id, client_name").in("client_id", ids);
-    const sameName = new Set(
-        ((clients ?? []) as { client_id: string; client_name: string | null }[])
+    const { data: clients } = await getDb().from("oauth_clients").select("client_id, client_name, redirect_uris").in("client_id", ids);
+    const sameApp = new Set(
+        ((clients ?? []) as { client_id: string; client_name: string | null; redirect_uris: string[] | null }[])
             .filter((c) => (c.client_name ?? "").trim().toLowerCase() === name)
+            .filter((c) => {
+                const theirs = redirectHosts(c.redirect_uris);
+                return theirs.size > 0 && [...hosts].every((h) => theirs.has(h));
+            })
             .map((c) => c.client_id)
     );
-    const match = grants.data.find((g) => sameName.has(g.client_id));
+    const match = grants.data.find((g) => sameApp.has(g.client_id));
     return match ? ((await describe([match]))[0] ?? null) : null;
 };
 

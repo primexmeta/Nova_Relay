@@ -5,14 +5,14 @@ import { GeistMono } from 'geist/font/mono'
 import './globals.css'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeProvider } from '@/components/theme-provider'
-import { getSystemSettings } from '@/app/actions'
+import { getBranding } from '@/lib/system-settings'
 
 export const viewport: Viewport = {
   themeColor: '#09090B',
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSystemSettings()
+  const settings = await getBranding()
   
   return {
     title: settings.company_name && settings.company_name !== 'Nova Relay' ? `${settings.company_name} - Nova Relay` : 'Nova Relay',

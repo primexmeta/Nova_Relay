@@ -21,6 +21,7 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import {
@@ -47,14 +48,21 @@ interface IncomingMessageBody {
 // Helper: validate the optional bearer token
 // ---------------------------------------------------------------------------
 
+/** The socket's own address (server.ts stamps it; a client cannot set it through a proxy chain). */
+const fromLoopback = (request: NextRequest): boolean => {
+  const ip = (request.headers.get("x-mkt-socket-ip") ?? "").replace(/^::ffff:/, "");
+  return !request.headers.get("x-forwarded-for") && (ip === "127.0.0.1" || ip === "::1");
+};
+
 function isAuthorized(request: NextRequest): boolean {
   const secret = process.env.WEBHOOK_INCOMING_SECRET;
-  // No secret configured: closed, except while developing locally. An open endpoint that triggers outgoing webhooks
-  // to anyone is not a default worth having.
-  if (!secret) return process.env.NODE_ENV === "development";
+  // No secret configured: closed, except for a request from this machine while developing. An open endpoint that
+  // triggers outgoing webhooks for anyone is not a default worth having.
+  if (!secret) return process.env.NODE_ENV === "development" && fromLoopback(request);
 
-  const authHeader = request.headers.get("authorization") ?? "";
-  return authHeader === `Bearer ${secret}`;
+  const given = Buffer.from(request.headers.get("authorization") ?? "");
+  const expected = Buffer.from(`Bearer ${secret}`);
+  return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
 // ---------------------------------------------------------------------------
@@ -97,9 +105,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const senderPhone = from.trim();
 
-  console.log(
-    `[WhatsApp Incoming] Message received from ${senderPhone}: "${text.slice(0, 60)}${text.length > 60 ? "…" : ""}"`
-  );
+  // no phone number or message text in the logs: they are the customer's personal data
+  console.log(`[WhatsApp Incoming] Message received (${text.length} characters)`);
 
   // ── Look up contact in webhook_contact table ────────────────────────────────
   // Only active contacts trigger webhook automation.
@@ -123,9 +130,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if (!contact) {
       // Sender is not a registered active webhook contact — silently ignore.
-      console.log(
-        `[WhatsApp Incoming] No active webhook contact found for ${senderPhone}. Skipping.`
-      );
+      console.log("[WhatsApp Incoming] Sender is not an active webhook contact. Skipping.");
       return NextResponse.json(
         { message: "No active webhook contact for this sender." },
         { status: 200 }
@@ -144,19 +149,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const result = await dispatchWebhook(payload);
 
     if (!result.success) {
-      console.error(
-        `[WhatsApp Incoming] Webhook dispatch failed for ${senderPhone}:`,
-        result.error
-      );
-      return NextResponse.json(
-        { error: "Webhook dispatch failed.", detail: result.error },
-        { status: 502 }
-      );
+      console.error("[WhatsApp Incoming] Webhook dispatch failed:", result.error);
+      // the remote webhook's answer stays in the log; the caller only learns that it failed
+      return NextResponse.json({ error: "Webhook dispatch failed." }, { status: 502 });
     }
 
-    console.log(
-      `[WhatsApp Incoming] Webhook dispatched successfully for contact "${contact.username}" (${senderPhone}).`
-    );
+    console.log(`[WhatsApp Incoming] Webhook dispatched for contact "${contact.username}".`);
 
     return NextResponse.json(
       {
@@ -167,10 +165,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       { status: 200 }
     );
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Unexpected server error.";
-    console.error("[WhatsApp Incoming] Unhandled error:", message);
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[WhatsApp Incoming] Unhandled error:", err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: "Unexpected server error." }, { status: 500 });
   }
 }
 

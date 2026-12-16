@@ -10,7 +10,8 @@ const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) =>
 export const SESSION_COOKIE = "mkt_session"
 export const SESSION_DAYS = 30
 
-export type Session = { uid: string; email: string; exp: number }
+/** sid names the owner_sessions row (lib/auth/owner.ts checks it is still there). */
+export type Session = { uid: string; email: string; exp: number; sid: string }
 
 export const hashPassword = async (password: string): Promise<string> => {
     const salt = randomBytes(16)
@@ -28,8 +29,10 @@ export const verifyPassword = async (password: string, stored: string): Promise<
 
 const sign = (payload: string) => createHmac("sha256", appSecret()).update(`session.${payload}`).digest("base64url")
 
-export const createSessionToken = (uid: string, email: string, now = Date.now()): string => {
-    const payload = Buffer.from(JSON.stringify({ uid, email, exp: Math.floor(now / 1000) + SESSION_DAYS * 86400 })).toString("base64url")
+export const newSessionId = () => randomBytes(24).toString("base64url")
+
+export const createSessionToken = (uid: string, email: string, sid: string, now = Date.now()): string => {
+    const payload = Buffer.from(JSON.stringify({ uid, email, sid, exp: Math.floor(now / 1000) + SESSION_DAYS * 86400 })).toString("base64url")
     return `${payload}.${sign(payload)}`
 }
 
@@ -42,7 +45,7 @@ export const readSessionToken = (token: string | undefined | null, now = Date.no
     if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null
     try {
         const s = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Session
-        return s.exp * 1000 > now && s.uid ? s : null
+        return s.exp * 1000 > now && s.uid && typeof s.sid === "string" && s.sid ? s : null
     } catch {
         return null
     }

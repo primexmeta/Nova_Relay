@@ -77,7 +77,8 @@ export interface RegisteredClient extends Record<string, unknown> {
 export const pruneUnusedDcrClients = async (olderThanMs = 24 * 60 * 60 * 1000): Promise<number> => {
     const db = getDb();
     const cutoff = new Date(Date.now() - olderThanMs).toISOString();
-    const { data: old } = await db.from("oauth_clients").select("client_id").eq("kind", "dcr").lt("created_at", cutoff).limit(1000);
+    // registered (DCR) and metadata-URL (CIMD) apps alike: anyone can create either without signing in
+    const { data: old } = await db.from("oauth_clients").select("client_id").in("kind", ["dcr", "cimd"]).lt("created_at", cutoff).limit(1000);
     if (!old?.length) return 0;
     const ids = old.map((r: { client_id: string }) => r.client_id);
     const { data: withGrant } = await db.from("oauth_grants").select("client_id").in("client_id", ids);
@@ -156,6 +157,9 @@ const defaultFetcher: MetadataFetcher = async (url) => {
 
 let fetcher: MetadataFetcher = defaultFetcher;
 
+/** Metadata-URL apps kept at once (approved ones never count against it for long: unapproved ones are pruned). */
+const CIMD_MAX_CLIENTS = 500;
+
 /** Tests swap the network fetch; null puts the real one back. */
 export const setClientMetadataFetcher = (fn: MetadataFetcher | null): void => {
     fetcher = fn ?? defaultFetcher;
@@ -200,6 +204,15 @@ const loadCimdClient = async (clientId: string): Promise<OAuthClientRow> => {
         metadata: meta,
         fetched_at: nowIso(),
     };
+    if (!cached) {
+        // a metadata URL anyone can make up adds a row: keep the number of apps never approved bounded
+        const { count } = await db.from("oauth_clients").select("client_id", { count: "exact", head: true }).eq("kind", "cimd");
+        if ((count ?? 0) >= CIMD_MAX_CLIENTS) {
+            await pruneUnusedDcrClients(60 * 60 * 1000);
+            const again = await db.from("oauth_clients").select("client_id", { count: "exact", head: true }).eq("kind", "cimd");
+            if ((again.count ?? 0) >= CIMD_MAX_CLIENTS) throw new InvalidClientError("Too many apps are waiting to be approved. Try again later.");
+        }
+    }
     const { data, error } = await db.from("oauth_clients").upsert(row, { onConflict: "client_id" }).select("*").single();
     if (error) throw new Error(error.message);
     return data as OAuthClientRow;
@@ -225,8 +238,12 @@ export const authenticateClient = async (body: Record<string, unknown>, authoriz
         const decoded = Buffer.from(authorization.slice(6).trim(), "base64").toString("utf8");
         const i = decoded.indexOf(":");
         if (i > 0) {
-            clientId = decodeURIComponent(decoded.slice(0, i));
-            secret = decodeURIComponent(decoded.slice(i + 1));
+            try {
+                clientId = decodeURIComponent(decoded.slice(0, i));
+                secret = decodeURIComponent(decoded.slice(i + 1));
+            } catch {
+                throw new InvalidClientError("The client credentials are not encoded correctly");
+            }
         }
     }
     const client = await getClient(clientId);

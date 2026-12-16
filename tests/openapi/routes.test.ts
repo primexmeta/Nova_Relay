@@ -1,5 +1,5 @@
 /**
- * lib/openapi/routes.ts is the one list of REST routes (F18). This fails when it and the mounted Express routes
+ * lib/openapi/routes.ts is the one list of REST routes. This fails when it and the mounted Express routes
  * disagree on method, path or scope, and checks /v1/openapi.json, /v1/me, /v1/outbox and a few MCP tools on /mcp.
  * Throwaway DATA_DIR (tests/setup-data-dir.ts); nothing is sent.
  */

@@ -1,7 +1,7 @@
 // MCP OAuth settings. Imported by the Express server and by the Next consent page, so it reads only process.env.
 
-export const ACCESS_TTL_S = 60 * 60; //              1 hour (D7)
-export const REFRESH_TTL_S = 30 * 24 * 60 * 60; //   30 days, rotated on each use (D7)
+export const ACCESS_TTL_S = 60 * 60; //              1 hour
+export const REFRESH_TTL_S = 30 * 24 * 60 * 60; //   30 days, rotated on each use
 export const CODE_TTL_S = 60;
 export const REQUEST_TTL_S = 10 * 60; //             time to finish sign-in and consent
 export const REFRESH_REUSE_GRACE_S = 60; //          a retried refresh inside this window gets the same pair
@@ -45,7 +45,7 @@ const devLoginOn = (): boolean => process.env.NODE_ENV !== "production" && proce
  * Whether OAuth is offered at all.
  *  - A plain-http issuer is only allowed on localhost.
  *  - With dev sign-in on, anyone reaching a public URL could approve a client in one click, so OAuth stays off
- *    unless the issuer is loopback (D17).
+ *    unless the issuer is loopback.
  */
 export const oauthStatus = (): { enabled: true } | { enabled: false; reason: string } => {
     const url = new URL(issuer());

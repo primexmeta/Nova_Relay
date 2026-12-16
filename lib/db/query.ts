@@ -176,7 +176,10 @@ export const run = async (spec: QuerySpec, getDriver: () => Promise<Driver>): Pr
             const input = (Array.isArray(spec.values) ? spec.values : [spec.values]) as Row[]
             if (!input.length) return ok(spec.returning ? [] : null, null, 201)
             for (const r of input) for (const k of Object.keys(r)) if (!(k in types)) throw new BadQuery(`column ${spec.table}.${k} does not exist`, "42703")
-            const rows = await Promise.all(input.map(async (r) => beforeInsert(spec.table, withDefaults(spec.table, r), d)))
+            // one after another: each row's send time is spaced from the previous row of the same batch
+            const batch = {}
+            const rows: Row[] = []
+            for (const r of input) rows.push(await beforeInsert(spec.table, withDefaults(spec.table, r), d, batch))
             const target = spec.action === "upsert" ? conflictTarget(spec.table, spec.onConflict) : []
             // which rows already exist, so each change is reported (and triggers run) as an insert or an update
             let existing = new Map<string, Row>()

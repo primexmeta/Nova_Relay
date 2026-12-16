@@ -50,7 +50,31 @@ const forcePageReload = async (client: Client): Promise<boolean> => {
 };
 
 /**
- * Safely send a WhatsApp message with retry logic for detached frame errors
+ * After a send failed with the page's frame gone, the message may still have reached WhatsApp (the error can come after
+ * the send itself). Look for it among the last messages this account sent in that chat since `sinceSec`.
+ * Returns the message, null when it is surely not there, or "unknown" when the chat could not be read.
+ */
+const findSentCopy = async (
+    client: Client,
+    chatId: string,
+    content: MessageContent,
+    options: MessageSendOptions | undefined,
+    sinceSec: number
+): Promise<Message | null | "unknown"> => {
+    try {
+        const chat = await client.getChatById(chatId);
+        const recent = await chat.fetchMessages({ limit: 15, fromMe: true });
+        const text = typeof content === "string" ? content : (options?.caption ?? "");
+        const isMedia = typeof content !== "string";
+        return recent.find((m) => m.fromMe && m.timestamp >= sinceSec - 5 && (m.body ?? "") === text && (!isMedia || m.hasMedia)) ?? null;
+    } catch {
+        return "unknown";
+    }
+};
+
+/**
+ * Safely send a WhatsApp message with retry logic for detached frame errors. Before sending again it checks whether
+ * the failed attempt got through after all, so a retry never sends the same message twice.
  * @param client WhatsApp client instance
  * @param chatId Chat ID to send message to
  * @param content Message content or MessageMedia
@@ -66,7 +90,8 @@ export const sendMessageWithRetry = async (
     maxRetries: number = 3
 ): Promise<Message> => {
     let lastError: Error | null = null;
-    
+    const startedSec = Math.floor(Date.now() / 1000);
+
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
             // Attempt to send the message
@@ -101,6 +126,20 @@ export const sendMessageWithRetry = async (
                     await new Promise(resolve => setTimeout(resolve, 3000));
                 }
                 
+                // did the failed attempt reach WhatsApp anyway? then it is sent: do not send it again
+                let copy = await findSentCopy(client, chatId, content, options, startedSec);
+                if (copy === "unknown") {
+                    await new Promise((resolve) => setTimeout(resolve, 3000));
+                    copy = await findSentCopy(client, chatId, content, options, startedSec);
+                }
+                if (copy === "unknown") {
+                    throw new Error(`Delivery unknown after a WhatsApp page error (${errorMessage}); not sent again to avoid a duplicate`);
+                }
+                if (copy) {
+                    log.success("The message had been sent before the error; not sending it again");
+                    return copy;
+                }
+
                 log.info(`Retrying message send (attempt ${attempt + 1}/${maxRetries})...`);
                 
             } else if (attempt === maxRetries) {

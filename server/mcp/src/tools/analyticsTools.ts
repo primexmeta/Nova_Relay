@@ -115,7 +115,7 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         handler: () => getAiSettings(),
     });
 
-    // ── old names, kept callable for one release (F28) ──────────────────────────────────────────────────────────
+    // ── old names, kept callable for one release ──────────────────────────────────────────────────────────
     defineTool(server, {
         name: "analytics_whatsapp_inbox_limit",
         title: "API send limit",

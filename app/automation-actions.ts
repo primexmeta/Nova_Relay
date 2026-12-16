@@ -4,7 +4,6 @@ import { requireOwner } from "@/lib/require-user"
 import type { Db } from "@/lib/db"
 import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache"
-import { saveAutomationMasterSettings } from "@/server/data/src/automation/masterSettings"
 import { listFlows, createFlow, updateFlow, deleteFlow } from "@/server/data/src/automation/flows"
 
 const adminClient = (): Db => getDb()
@@ -70,22 +69,6 @@ export async function getAutomationSettings(platform: AutomationPlatform): Promi
     return data
 }
 
-export async function saveAutomationSettings(
-    platform: AutomationPlatform,
-    formData: FormData
-): Promise<{ success?: string; error?: string }> {
-    await requireOwner()
-    // shared with /v1/automations/settings and the automation MCP server; upserts (F2)
-    const r = await saveAutomationMasterSettings({
-        ai_enabled: formData.get("ai_enabled") === "true",
-        conditional_enabled: formData.get("conditional_enabled") === "true",
-        ai_reply_delay_seconds: Number(formData.get("ai_reply_delay_seconds") ?? 30),
-    })
-    if (r.error !== undefined) return { error: r.message }
-    revalidatePath(`/${platform}/automation`)
-    return { success: "Settings saved" }
-}
-
 // ─── AI Prompt Config ─────────────────────────────────────────────────────────
 
 export async function getAiPromptConfig(platform: AutomationPlatform): Promise<AiPromptConfig | null> {
@@ -97,42 +80,6 @@ export async function getAiPromptConfig(platform: AutomationPlatform): Promise<A
         .eq("platform", platform)
         .single()
     return data
-}
-
-export async function saveAiPromptConfig(
-    platform: AutomationPlatform,
-    formData: FormData
-): Promise<{ success?: string; error?: string }> {
-    await requireOwner()
-    const db = adminClient()
-
-    const allowedRaw = formData.get("allowed_topics") as string
-    const restrictedRaw = formData.get("restricted_topics") as string
-
-    const allowed_topics = allowedRaw
-        ? allowedRaw.split("\n").map(s => s.trim()).filter(Boolean)
-        : []
-    const restricted_topics = restrictedRaw
-        ? restrictedRaw.split("\n").map(s => s.trim()).filter(Boolean)
-        : []
-
-    const { error } = await db
-        .from("ai_prompt_config")
-        .upsert({
-            platform,
-            general_prompt: formData.get("general_prompt") as string,
-            allowed_topics,
-            restricted_topics,
-            fallback_message: formData.get("fallback_message") as string,
-            fallback_mode: formData.get("fallback_mode") as "reply" | "silent",
-            tone: formData.get("tone") as string,
-            response_length: formData.get("response_length") as string,
-            updated_at: new Date().toISOString(),
-        }, { onConflict: "platform" })
-
-    if (error) return { error: error.message }
-    revalidatePath(`/${platform}/automation`)
-    return { success: "Prompt configuration saved" }
 }
 
 // ─── Conditional Flows ────────────────────────────────────────────────────────

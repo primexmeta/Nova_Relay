@@ -72,13 +72,13 @@ test("audience, contacts and opt-outs over REST", async () => {
     expect(created.status).toBe(201);
     const id = created.body.id;
 
-    // F1: upload writes audience contacts; a repeat in the same audience is reported per row
+    // upload writes audience contacts; a repeat in the same audience is reported per row
     const up = await req("POST", "/audience/upload-contacts", { audiences: { id }, contacts: [{ phone_number: "+15550000001" }, { phone_number: "+15550000002" }] });
     expect(up.body.uploaded).toBe(2);
     const again = await req("POST", "/audience/upload-contacts", { audiences: { id }, contacts: [{ phone_number: "+15550000001" }] });
     expect(again.body.errors[0].error).toBe("Already in this audience");
 
-    // F8: counts and is_group
+    // counts and is_group
     const list = await req("GET", "/audience");
     expect(list.body.audiences.find((a: any) => a.id === id)).toMatchObject({ contact_count: 2, is_group: false });
 

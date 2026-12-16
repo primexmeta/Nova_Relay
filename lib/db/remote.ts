@@ -32,16 +32,33 @@ const exec = async (spec: QuerySpec): Promise<DbResult<any>> => {
 const channels = new Set<Channel>()
 let source: EventSource | null = null
 let sourceTables = ""
+let retry: ReturnType<typeof setTimeout> | null = null
+let retryDelay = 2_000
 
-const reconnect = () => {
+const reconnect = (force = false) => {
     const tables = [...new Set([...channels].flatMap((c) => c.listeners.map((l) => l.table)))].sort().join(",")
-    if (tables === sourceTables && source) return
+    if (!force && tables === sourceTables && source) return
+    if (retry) { clearTimeout(retry); retry = null }
     source?.close()
     source = null
     sourceTables = tables
     if (!tables) return
-    source = new EventSource(`/api/realtime?tables=${encodeURIComponent(tables)}`)
-    source.onmessage = (msg) => {
+    const es = new EventSource(`/api/realtime?tables=${encodeURIComponent(tables)}`)
+    source = es
+    let opened = false
+    // Changes sent while the stream was down are not replayed: when it opens again, every channel catches up.
+    es.onopen = () => {
+        retryDelay = 2_000
+        if (opened || force) for (const ch of channels) ch.resync()
+        opened = true
+    }
+    es.onerror = () => {
+        // the browser retries dropped connections itself; one it gave up on (an error answer) is retried here, slower each time
+        if (es.readyState !== EventSource.CLOSED || source !== es) return
+        retry = setTimeout(() => reconnect(true), retryDelay)
+        retryDelay = Math.min(retryDelay * 2, 60_000)
+    }
+    es.onmessage = (msg) => {
         let e: ChangePayload
         try { e = JSON.parse(msg.data) as ChangePayload } catch { return }
         for (const ch of channels) {
@@ -57,7 +74,16 @@ const reconnect = () => {
 
 export class Channel {
     listeners: Listener[] = []
+    private resyncs: (() => void)[] = []
     constructor(public name: string) {}
+    /** Called when the live connection comes back after a break: fetch again whatever this channel shows. */
+    onResync(cb: () => void) {
+        this.resyncs.push(cb)
+        return this
+    }
+    resync() {
+        for (const cb of this.resyncs) cb()
+    }
     /** on("postgres_changes", { event: "*", table: "wa_messages", filter: "conversation_id=eq.<id>" }, cb) */
     on(_type: "postgres_changes", opts: { event?: string; schema?: string; table: string; filter?: string }, cb: (p: ChangePayload<any>) => void) {
         const m = opts.filter?.match(/^([a-zA-Z_][a-zA-Z0-9_]*)=eq\.(.*)$/)

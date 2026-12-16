@@ -1,5 +1,5 @@
 /**
- * D15: whatsapp_audience_contacts.phone_number is unique per audience, not across all audiences.
+ * whatsapp_audience_contacts.phone_number is unique per audience, not across all audiences.
  * Builds a database the way an older install had it (phone_number UNIQUE), opens it with lib/db so the start-up
  * migration runs, and checks the rows and the campaign sending log survive the table rebuild.
  */

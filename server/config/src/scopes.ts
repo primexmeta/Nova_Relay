@@ -50,7 +50,7 @@ export const parseScopes = (value: string | string[] | undefined | null): Scope[
 export const hasScope = (caller: Pick<RequestCaller, "scopes"> | undefined | null, scope: Scope): boolean =>
     Boolean(caller && caller.scopes.includes(scope));
 
-// The documented public routes (D4). The public key and /v1/auth phoneNumber tokens reach these and nothing else.
+// The documented public routes. The public key and /v1/auth phoneNumber tokens reach these and nothing else.
 export const PUBLIC_KEY_ROUTES: readonly string[] = [
     "POST /v1/auth",
     "GET /v1/me",

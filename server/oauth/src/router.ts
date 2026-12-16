@@ -59,7 +59,7 @@ const sendOAuthError = (res: Response, error: unknown) => {
     res.status(statusFor(e)).json(e.toResponseObject());
 };
 
-/** 404 for every OAuth path while OAuth is off (D17, non-https issuer). */
+/** 404 for every OAuth path while OAuth is off (no https issuer). */
 const requireEnabled = (_req: Request, res: Response, next: NextFunction) => {
     const status = oauthStatus();
     if (status.enabled) return next();

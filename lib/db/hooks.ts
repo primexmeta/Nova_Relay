@@ -33,7 +33,10 @@ const publish = async (d: Driver, table: string, where: string, params: unknown[
     for (const r of rows) emitChange({ table, eventType: "UPDATE", new: r, old: old.get(r.id) ?? {} })
 }
 
-export const beforeInsert = async (table: string, row: Row, d: Driver): Promise<Row> => {
+/** State shared by the rows of one insert, so rows of a batch are spaced from each other too. */
+export type InsertBatch = { lastExecAt?: number }
+
+export const beforeInsert = async (table: string, row: Row, d: Driver, batch: InsertBatch = {}): Promise<Row> => {
     if (table !== "whatsapp_inbox_messages") return row
     const out = { ...row }
     // WhatsApp's id, copied out of the raw message so it can be indexed
@@ -42,14 +45,22 @@ export const beforeInsert = async (table: string, row: Row, d: Driver): Promise<
         const id = raw.id as { _serialized?: string } | string
         out.wa_message_id = typeof id === "string" ? id : id?._serialized ?? null
     }
-    // each new row runs a random cooldown after the latest scheduled one
+    // only messages waiting to be sent are spaced out; a received message must not push back the outgoing queue
+    const status = out.status ?? "pending"
+    if (status !== "pending") return out
+    // a send scheduled for later keeps its time
+    const asked = out.execution_time ? new Date(String(out.execution_time)).getTime() : NaN
+    if (Number.isFinite(asked) && asked > Date.now() + 1000) return out
+    // otherwise: a random cooldown after the latest scheduled send (or the previous row of this batch)
     const [s] = await d.all(`SELECT cooldown_min_seconds AS lo, cooldown_max_seconds AS hi FROM whatsapp_api_settings LIMIT 1`)
     const lo = Number(s?.lo ?? 2)
     const hi = Math.max(Number(s?.hi ?? 5), lo)
     const wait = randomInt(lo, hi + 1) * 1000
-    const [last] = await d.all(`SELECT execution_time AS t FROM whatsapp_inbox_messages WHERE execution_time IS NOT NULL ORDER BY execution_time DESC LIMIT 1`)
-    const lastAt = last?.t ? new Date(String(last.t)).getTime() : 0
-    out.execution_time = new Date(Math.max(lastAt, Date.now()) + wait).toISOString()
+    const [last] = await d.all(`SELECT execution_time AS t FROM whatsapp_inbox_messages WHERE execution_time IS NOT NULL AND status = 'pending' ORDER BY execution_time DESC LIMIT 1`)
+    const lastAt = Math.max(last?.t ? new Date(String(last.t)).getTime() : 0, batch.lastExecAt ?? 0)
+    const at = Math.max(lastAt, Date.now()) + wait
+    batch.lastExecAt = at
+    out.execution_time = new Date(at).toISOString()
     return out
 }
 

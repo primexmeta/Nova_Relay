@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { db } from "../../../config/src/database";
 import { log } from "../../../config/src/logger";
 
@@ -35,4 +35,10 @@ export const checkApiCredentials = async (phoneNumber: string, phoneSecret: stri
     const row = await readApiSettings();
     if (!row?.phone_secret || !sameSecret(row.phone_secret, phoneSecret)) return false;
     return !row.phone_number || row.phone_number === phoneNumber;
+};
+
+/** A short fingerprint of the current public key: put in /v1/auth tokens, so a new key ends the tokens of the old one. */
+export const publicKeyFingerprint = async (): Promise<string | null> => {
+    const row = await readApiSettings();
+    return row?.phone_secret ? createHash("sha256").update(`v1-auth.${row.phone_secret}`).digest("base64url").slice(0, 16) : null;
 };

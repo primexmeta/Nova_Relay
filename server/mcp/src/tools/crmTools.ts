@@ -194,7 +194,7 @@ export const registerCrmTools = (server: McpServer): void => {
         handler: ({ contact_id, enabled }) => setSavedContactAiReply(contact_id, enabled),
     });
 
-    // ── opt-outs (T114-T115, F5) ────────────────────────────────────────────────────────────────────────────────
+    // ── opt-outs (numbers normalised) ────────────────────────────────────────────────────────────────────────────────
     defineTool(server, {
         name: "crm_check_opt_out",
         title: "Check opt-out",

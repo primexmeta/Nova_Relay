@@ -4,7 +4,6 @@
 // (server/data/src/webhook/webhookContacts.ts) that /v1/webhook-contacts and the crm MCP server also use.
 
 import { requireOwner } from "@/lib/require-user"
-import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import {
   listWebhookContacts,
@@ -78,22 +77,4 @@ export async function toggleWebhookContactStatus(
       ? "Contact activated for webhook automation."
       : "Contact deactivated from webhook automation.",
   };
-}
-
-// Get active webhook contacts by phone number (used by the incoming message handler)
-export async function getActiveWebhookContactByPhone(
-  contact_number: string
-): Promise<WebhookContact | null> {
-  await requireOwner()
-  const { data, error } = await getDb()
-    .from("webhook_contact")
-    .select("*")
-    .eq("contact_number", contact_number)
-    .eq("is_active", true)
-    .maybeSingle();
-  if (error) {
-    console.error("Error fetching webhook contact by phone:", error);
-    return null;
-  }
-  return (data as WebhookContact) ?? null;
 }

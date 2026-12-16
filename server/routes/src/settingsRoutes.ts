@@ -4,7 +4,7 @@ import { sendError } from "../../config/src/scopes";
 import { sendResult } from "../../config/src/apiResult";
 import { getSendingSettings, updateSendingSettings, getLogGroups, setLogGroups, getSystemBranding, getAiSettings } from "../../data/src/settings/settings";
 
-// Settings under /v1/settings. Reads need "read", saves need "admin". Secrets are never part of any answer (D11):
+// Settings under /v1/settings. Reads need "read", saves need "admin". Secrets are never part of any answer:
 // the public API key, the outgoing webhook URL and password, AI keys.
 
 const router = Router();

@@ -2,7 +2,7 @@ import { addAudienceContacts, type AudienceContactRow } from "../audiences/audie
 
 // Older names kept for POST /v1/audience/upload-contacts. They used to write to whatsapp_contacts (the Contacts page
 // table, which has no company or subscription columns), so every row failed. They now add to the audience's
-// campaign list, whatsapp_audience_contacts, through addAudienceContacts (F1).
+// campaign list, whatsapp_audience_contacts, through addAudienceContacts.
 
 export interface InsertContactData {
     phone_number: string;

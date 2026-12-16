@@ -6,7 +6,7 @@ import { connectWhatsApp, disconnectWhatsAppSession } from "../../../data/src/wh
 
 /**
  * WhatsApp session and settings tools: connect, disconnect, send limits and log groups (T4, T5, T96-T99).
- * Never exposes the API key, webhook URL or password, or "forget the WhatsApp login" (D11).
+ * Never exposes the API key, webhook URL or password, or "forget the WhatsApp login".
  */
 export const registerSettingsTools = (server: McpServer): void => {
     defineTool(server, {

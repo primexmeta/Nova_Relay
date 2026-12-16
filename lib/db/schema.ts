@@ -69,6 +69,20 @@ export const TABLES: Table[] = [
         },
     },
     {
+        name: "owner_sessions",
+        comment: "The owner's signed-in browsers. The session cookie names one row; signing out deletes it, and a password change deletes every other one, so a copied cookie stops working.",
+        rls: "server_only",
+        columns: {
+            /** random, carried in the signed cookie */
+            id: { type: "text", pk: true },
+            owner_id: { type: "uuid", notNull: true, references: { table: "app_owner", column: "id", onDelete: "cascade" } },
+            user_agent: { type: "text" },
+            expires_at: { type: "ts", notNull: true },
+            created_at: nowNN,
+        },
+        indexes: [{ name: "owner_sessions_owner_idx", columns: ["owner_id"] }],
+    },
+    {
         name: "system_settings",
         comment: "Always one row: dashboard branding (name, logo, colours) and the outgoing webhook used by the webhook automation.",
         columns: {
@@ -190,7 +204,7 @@ export const TABLES: Table[] = [
         columns: {
             id,
             audience_id: { type: "uuid", references: { table: "whatsapp_audiences", column: "id", onDelete: "cascade" } },
-            // unique per audience (D15): the same number may be in several audiences
+            // unique per audience: the same number may be in several audiences
             phone_number: { type: "text", notNull: true },
             name: { type: "text" },
             company_name: { type: "text" },

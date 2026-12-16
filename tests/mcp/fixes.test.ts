@@ -1,11 +1,11 @@
 /**
- * Fixes from the API/MCP proposal, against a throwaway database and no WhatsApp client (nothing is sent):
- *   F25/D16 one opt-out rule in the campaign worker, the API outbox and the legacy helpers (F5 normalising)
- *   F1/F8   the older upload-contacts / audience-list functions
- *   F2      automation settings saved when no row exists (MCP and the data function)
- *   F12     one-time 60-second QR stream tickets, ?token= no longer read
- *   F15     503 not_ready while WhatsApp is not connected
- *   F19     MCP sessions: 404 for unknown or someone else's session, idle expiry, Host check
+ * API and MCP behaviour, against a throwaway database and no WhatsApp client (nothing is sent):
+ *   - one opt-out rule in the campaign worker, the API outbox and the legacy helpers (numbers normalised)
+ *   - the older upload-contacts / audience-list functions
+ *   - automation settings saved when no row exists (MCP and the data function)
+ *   - one-time 60-second QR stream tickets, ?token= no longer read
+ *   - 503 not_ready while WhatsApp is not connected
+ *   - MCP sessions: 404 for unknown or someone else's session, idle expiry, Host check
  *
  * Run:  npx vitest run tests/mcp/fixes.test.ts
  */
@@ -85,7 +85,7 @@ afterAll(async () => {
     await new Promise<void>((r) => httpServer?.close(() => r()));
 });
 
-describe("one opt-out rule (F25, D16, F5)", () => {
+describe("one opt-out rule", () => {
     test("legacy helpers normalise numbers and read both lists; groups are exempt", async () => {
         const { isContactOptedOut, markContactOptedOut } = await import("../../server/data");
         const { getDb } = await import("../../lib/db");
@@ -147,7 +147,7 @@ describe("one opt-out rule (F25, D16, F5)", () => {
     });
 });
 
-describe("audiences (F1, F8, D15)", () => {
+describe("audiences", () => {
     test("the older upload-contacts function writes to the audience list and reports duplicates per row", async () => {
         const { insertMultipleContacts, getAllAudiences } = await import("../../server/data");
         const { getDb } = await import("../../lib/db");
@@ -159,7 +159,7 @@ describe("audiences (F1, F8, D15)", () => {
         ]);
         expect(first.success).toHaveLength(2);
         expect(first.failed).toHaveLength(0);
-        // same number again in A fails for that row only; in B it is fine (D15)
+        // same number again in A fails for that row only; in B it is fine
         const second = await insertMultipleContacts([
             { phone_number: "+919844400001", audience_id: a.id },
             { phone_number: "+919844400001", audience_id: b.id },
@@ -175,7 +175,7 @@ describe("audiences (F1, F8, D15)", () => {
     });
 });
 
-describe("automation settings with no row yet (F2)", () => {
+describe("automation settings with no row yet", () => {
     test("the data function and the MCP tool create the row", async () => {
         const { getDb } = await import("../../lib/db");
         const { upsertAutomationSettings, getAutomationSettings, upsertAiPromptConfig, getAiPromptConfig } = await import("../../server/data");
@@ -198,7 +198,7 @@ describe("automation settings with no row yet (F2)", () => {
     });
 });
 
-describe("QR stream tickets (F12)", () => {
+describe("QR stream tickets", () => {
     test("a ticket works once, ?token= is ignored", async () => {
         const minted = await v1("POST", "/qr/ticket", { body: {} });
         expect(minted.status).toBe(200);
@@ -235,7 +235,7 @@ describe("QR stream tickets (F12)", () => {
     });
 });
 
-describe("WhatsApp not connected (F15)", () => {
+describe("WhatsApp not connected", () => {
     test("validate-number and groups answer 503 not_ready", async () => {
         const validate = await v1("POST", "/validate-number", { body: { phone_number: "+919800000000" } });
         expect(validate.status).toBe(503);
@@ -246,7 +246,7 @@ describe("WhatsApp not connected (F15)", () => {
     });
 });
 
-describe("REST API key on the REST API page (F22)", () => {
+describe("REST API key on the REST API page", () => {
     test("a generated key can be rotated and works at once; a key from .env cannot", async () => {
         const { mcpApiKeyInfo, rotateMcpApiKey } = await import("../../lib/secret");
         const { isOwnerApiKey } = await import("../../server/config/src/jwt");
@@ -272,7 +272,7 @@ describe("REST API key on the REST API page (F22)", () => {
     });
 });
 
-describe("MCP sessions (F19)", () => {
+describe("MCP sessions", () => {
     test("unknown session id gets 404", async () => {
         const crmAuth = bearer(await mintMcpToken());
         const res = await fetch(`${base}/mcp`, {

@@ -17,6 +17,21 @@ describe("isPublicIp", () => {
         expect(isPublicIp("2606:4700:4700::1111")).toBe(true);
         expect(isPublicIp("::ffff:8.8.8.8")).toBe(true);
     });
+    test("IPv6 forms that hide a private IPv4 or a non-global range are refused", () => {
+        for (const ip of [
+            "64:ff9b::a9fe:a9fe", // NAT64 of 169.254.169.254, as the URL parser writes it
+            "64:ff9b::10.0.0.1",
+            "64:ff9b:1::8.8.8.8", // local-use NAT64
+            "::127.0.0.1", "::a00:1", // IPv4-compatible
+            "::ffff:0:10.0.0.1", // SIIT
+            "2002:a9fe:a9fe::1", "2002:7f00:1::", // 6to4 of private addresses
+            "2001::1", "2001:0:4136:e378::1", // Teredo
+            "100::1", "fec0::1", "0:0:0:0:0:0:0:1", "::ffff:169.254.169.254",
+        ]) {
+            expect(isPublicIp(ip), ip).toBe(false);
+        }
+        for (const ip of ["2002:808:808::1", "64:ff9b::8.8.8.8", "2a00:1450:4001::200e", "2606:4700::6810:84e5"]) expect(isPublicIp(ip), ip).toBe(true);
+    });
     test("anything that is not an IP is not public", () => {
         for (const v of ["", "example.com", "999.1.1.1", "1.2.3", "::gg"]) expect(isPublicIp(v)).toBe(false);
     });

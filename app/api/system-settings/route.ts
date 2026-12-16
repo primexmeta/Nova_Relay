@@ -1,4 +1,4 @@
-import { getSystemSettings } from "@/app/actions";
+import { getBranding } from "@/lib/system-settings";
 import { NextResponse } from "next/server";
 
 // Per request, never prerendered: a GET with no dynamic APIs is otherwise baked at build
@@ -7,10 +7,8 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
     try {
-        // This route is public (the login page reads branding from it), so the
-        // webhook credentials must never be part of the response.
-        const { webhook_url, webhook_password, ...branding } = await getSystemSettings();
-        return NextResponse.json(branding);
+        // Public (the login page reads branding from it): branding only, never the webhook credentials.
+        return NextResponse.json(await getBranding());
     } catch (error) {
         console.error('Failed to fetch system settings:', error);
         return NextResponse.json(

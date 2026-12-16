@@ -26,7 +26,7 @@ export const getInboxMessagesBeforeOneMinute = async (): Promise<InboxMessage[]>
             return [];
         }
 
-        // Queued API sends to someone who opted out are never sent: mark them failed and drop them (F25).
+        // Queued API sends to someone who opted out are never sent: mark them failed and drop them.
         const ready: InboxMessage[] = [];
         for (const m of (data || []) as InboxMessage[]) {
             if (await isOptedOut(m.to_number)) {

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { getDb } from "@/lib/db"
-import { changeOwnerPassword, requireOwner } from "@/lib/auth/owner"
+import { changeOwnerPassword, requireOwner, signOutOtherBrowsers } from "@/lib/auth/owner"
 
 /** The owner's display name (shown in the sidebar and top bar). */
 export async function updateOwnerName(name: string): Promise<{ error?: string }> {
@@ -16,4 +16,11 @@ export async function updateOwnerName(name: string): Promise<{ error?: string }>
 
 export async function updateOwnerPassword(current: string, next: string): Promise<{ error?: string }> {
     return changeOwnerPassword(current, next)
+}
+
+/** Signs out every other browser where the owner is signed in; this one stays. */
+export async function signOutEverywhereElse(): Promise<{ error?: string }> {
+    await requireOwner()
+    await signOutOtherBrowsers()
+    return {}
 }

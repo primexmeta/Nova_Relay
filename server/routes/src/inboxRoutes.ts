@@ -496,7 +496,7 @@ router.post("/chat", requireAuth("write"), async (req: Request, res: Response) =
         res.json({ conversation: await patchConversation(conv.id, { favorite: action === "favorite" }) });
         return;
     }
-    // clear, delete and leave cannot be undone: admin scope (D3)
+    // clear, delete and leave cannot be undone: admin scope
     if ((action === "clear" || action === "delete" || action === "leave") && !hasScope(req.caller, "admin")) {
         res.setHeader("WWW-Authenticate", `Bearer error="insufficient_scope", scope="admin"`);
         sendError(res, 403, "insufficient_scope", `"${action}" needs the "admin" scope.`);

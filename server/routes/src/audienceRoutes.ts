@@ -26,7 +26,7 @@ const router = Router();
 const idList = (value: unknown): string[] | null =>
     Array.isArray(value) && value.length > 0 && value.length <= 5000 && value.every((v) => typeof v === "string" && v) ? (value as string[]) : null;
 
-/** GET /audience: every audience with is_group and contact_count (F8). */
+/** GET /audience: every audience with is_group and contact_count. */
 router.get("/", requireAuth("read"), async (_req: Request, res: Response) => {
     const result = await listAudiences({ withCounts: true });
     if (result.error !== undefined) return sendResult(res, result);
@@ -44,7 +44,7 @@ router.post("/", requireAuth("write"), async (req: Request, res: Response) => {
 
 /**
  * POST /audience/upload-contacts  { audiences: { id }, contacts: [{ phone_number, name?, company_name? }] }
- * Writes to the audience contacts campaigns use (F1). Rows that fail are listed in `errors`.
+ * Writes to the audience contacts campaigns use. Rows that fail are listed in `errors`.
  */
 router.post("/upload-contacts", requireAuth("write"), async (req: Request, res: Response) => {
     const { audiences, contacts } = req.body ?? {};

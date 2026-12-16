@@ -28,7 +28,7 @@ import {
     MEDIA_LIMITS, MESSAGE_COLS, MESSAGE_PAGE, dayLabel, displayName, formatBytes, isMuted, mediaKindOfMime, previewOf, profileNameHint, timeLabel,
     type Conversation, type Message,
 } from "@/lib/inbox/types"
-import { selectLists, selectVisible, useInbox } from "./store"
+import { START_INDEX, selectLists, selectVisible, useInbox } from "./store"
 import { MessageBubble, type BubbleActions } from "./message-bubble"
 import { AttachMenu } from "./attach-menu"
 import type { ComposeInput } from "@/app/inbox-actions"
@@ -37,7 +37,6 @@ import { EmojiPicker } from "./emoji-picker"
 import { useChatOptions } from "./chat-options"
 
 // Virtuoso needs a stable, large "first index" so older pages can be prepended.
-const START_INDEX = 1_000_000
 const EMPTY: Message[] = []
 
 export function ChatWindow({ db }: { db: DbClient }) {
@@ -76,23 +75,42 @@ export function ChatWindow({ db }: { db: DbClient }) {
     const [dragging, setDragging] = useState(false)
     const [droppedFile, setDroppedFile] = useState<File | null>(null)
 
+    const refreshLatest = useInbox((s) => s.refreshLatest)
+    const topIndex = useInbox((s) => (s.selectedId ? s.topIndex[s.selectedId] : undefined)) ?? START_INDEX
+
+    /** The page of messages older than `before` (newest page when absent). Ordered by time then id, so rows that share
+     *  the boundary's timestamp are neither skipped nor repeated. */
     const loadPage = useCallback(async (conversationId: string, before?: string) => {
         setLoading(conversationId, true)
-        let q = db.from("wa_messages").select(MESSAGE_COLS).eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(MESSAGE_PAGE)
-        if (before) q = q.lt("created_at", before)
+        const held = useInbox.getState().messages[conversationId] ?? []
+        const ties = before ? held.filter((m) => m.created_at === before).length : 0
+        let q = db.from("wa_messages").select(MESSAGE_COLS).eq("conversation_id", conversationId)
+            .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(MESSAGE_PAGE + ties)
+        if (before) q = q.lte("created_at", before)
         const { data } = await q
-        const rows = ((data ?? []) as Message[]).reverse()
-        prependMessages(conversationId, rows, rows.length === MESSAGE_PAGE)
+        const heldIds = new Set(held.map((m) => m.id))
+        const rows = ((data ?? []) as Message[]).filter((m) => !heldIds.has(m.id)).reverse()
+        prependMessages(conversationId, rows, rows.length >= MESSAGE_PAGE)
         setLoading(conversationId, false)
         return rows
     }, [db, prependMessages, setLoading])
 
-    // open a chat: first page (once), mark as read, and fetch the contact's latest name and photo
+    /** Fetch the newest page again and merge it: messages that arrived (or changed) while this chat was not open. */
+    const catchUp = useCallback(async (conversationId: string) => {
+        const { data } = await db.from("wa_messages").select(MESSAGE_COLS).eq("conversation_id", conversationId)
+            .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(MESSAGE_PAGE)
+        if (!data) return
+        const rows = (data as Message[]).reverse()
+        refreshLatest(conversationId, rows, rows.length === MESSAGE_PAGE)
+    }, [db, refreshLatest])
+
+    // open a chat: first page, or what changed since it was last open; mark as read; fetch the contact's latest name and photo
     useEffect(() => {
         if (!selectedId) return
         // eslint-disable-next-line react-hooks/set-state-in-effect -- clears per-chat UI state when another chat is opened
         setReplyTo(null); setEditing(null); setSearchOpen(false); setHighlight(""); setPicked(null)
         if (hasMore === undefined) loadPage(selectedId)
+        else void catchUp(selectedId)
         if (conversation && conversation.unread_count > 0) {
             clearUnread(selectedId)
             markInboxRead(selectedId)
@@ -119,9 +137,11 @@ export function ChatWindow({ db }: { db: DbClient }) {
                     markInboxRead(selectedId)
                 }
             })
+            // the live connection dropped and came back (sleep, network, restart): fetch what it missed
+            .onResync(() => { void catchUp(selectedId) })
             .subscribe()
         return () => { db.removeChannel(channel) }
-    }, [db, selectedId, upsertMessage, removeMessage, clearUnread])
+    }, [db, selectedId, upsertMessage, removeMessage, clearUnread, catchUp])
 
     // group chats: photo and number of each sender, fetched once per person
     useEffect(() => {
@@ -193,7 +213,8 @@ export function ChatWindow({ db }: { db: DbClient }) {
         )
     }
 
-    const firstItemIndex = START_INDEX - messages.length
+    // drops only when older rows are added above the top, never for new messages at the bottom (the list keeps its place)
+    const firstItemIndex = topIndex
 
     return (
         <div className="relative flex h-full flex-col"
@@ -278,7 +299,7 @@ export function ChatWindow({ db }: { db: DbClient }) {
                     <UnblockButton conversation={conversation} />
                 </div>
             ) : (
-                <Composer conversation={conversation}
+                <Composer key={conversation.id} conversation={conversation}
                     replyTo={replyTo} onCancelReply={() => setReplyTo(null)}
                     editing={editing} onCancelEdit={() => setEditing(null)}
                     droppedFile={droppedFile} onDroppedFileTaken={() => setDroppedFile(null)}
@@ -703,6 +724,7 @@ function ForwardDialog({ m: one, fromId, onClose }: { m: Message | Message[] | n
 
 // ─── composer: text, emoji, attachment, voice note, reply and edit ───────────
 
+// Keyed by chat where it is used: a voice note being recorded, or a draft, never carries over to another chat.
 function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit, droppedFile, onDroppedFileTaken, onSent }: {
     conversation: Conversation
     replyTo: Message | null; onCancelReply: () => void
@@ -787,7 +809,11 @@ function Composer({ conversation, replyTo, onCancelReply, editing, onCancelEdit,
         if (reply) form.append("reply_to", reply.id)
         const r = await sendInboxMedia(form)
         if (!r.ok) upsertMessage({ ...optimistic, status: "failed", error: r.error })
-        else if (r.message) upsertMessage(r.message)
+        else {
+            if (r.message) upsertMessage(r.message)
+            // the bubble now shows the saved file: free the in-browser copy
+            setTimeout(() => URL.revokeObjectURL(optimistic.media_url!), 30_000)
+        }
     }
 
     const send = async () => {

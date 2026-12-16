@@ -576,7 +576,7 @@ export const saveAutomationCard = async (
 };
 
 /**
- * Switch a card on or off. Upserts, so a card that was never saved still switches (F2/F3).
+ * Switch a card on or off. Upserts, so a card that was never saved still switches.
  * "conditions_based" keeps its switch in automation_settings.
  */
 export const setAutomationCardEnabled = async (

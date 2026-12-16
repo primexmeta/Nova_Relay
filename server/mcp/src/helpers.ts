@@ -90,7 +90,7 @@ export interface ToolSpec<Shape extends z.ZodRawShape> {
     description: string;
     /** something goes out on WhatsApp or other people can see it */
     sends?: boolean;
-    /** callable but left out of tools/list (old names kept as aliases, F28) */
+    /** callable but left out of tools/list (old names kept as aliases) */
     hidden?: boolean;
     inputSchema: Shape;
     handler: (args: z.infer<z.ZodObject<Shape>>, ctx: ToolCallContext) => unknown | Promise<unknown>;

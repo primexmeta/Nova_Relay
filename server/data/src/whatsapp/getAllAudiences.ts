@@ -1,7 +1,7 @@
 import { log } from "../../../config";
 import { listAudiences, type AudienceWithCount } from "../audiences/audiences";
 
-/** An audience with is_group and contact_count (phone contacts, or linked groups for a group audience) (F8). */
+/** An audience with is_group and contact_count (phone contacts, or linked groups for a group audience). */
 export type Audience = AudienceWithCount;
 
 /**

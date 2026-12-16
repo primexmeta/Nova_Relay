@@ -1,5 +1,5 @@
 // Removes what OAuth no longer needs: expired requests and codes, tokens dead for a week, sealed refresh answers past
-// their 60-second grace, long-revoked grants, DCR apps never approved within a day, grants for the old per-server
+// their 60-second grace, long-revoked grants, apps (registered or metadata-URL) never approved within a day, grants for the old per-server
 // URLs (/mcp/<name>), and MCP limit counters and repeat marks past their use.
 
 import { getDb } from "../../../lib/db";

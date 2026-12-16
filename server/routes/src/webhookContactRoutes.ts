@@ -5,7 +5,7 @@ import { sendResult } from "../../config/src/apiResult";
 import { listWebhookContacts, addWebhookContact, updateWebhookContact, deleteWebhookContact } from "../../data/src/webhook/webhookContacts";
 
 // /v1/webhook-contacts: numbers whose incoming messages are forwarded to the external webhook.
-// The webhook URL and password stay dashboard-only (D11).
+// The webhook URL and password stay dashboard-only.
 
 const router = Router();
 

@@ -10,7 +10,7 @@ import { getWhatsAppStatus, connectWhatsApp, disconnectWhatsAppSession } from ".
 // the dashboard (and API callers) start it, stop it and read how it is doing.
 const router = Router();
 
-// reads only: never creates the connection row (F16)
+// reads only: never creates the connection row
 router.get("/status", ...requireAuth("read"), async (_req: Request, res: Response) => {
     sendResult(res, await getWhatsAppStatus());
 });
@@ -27,7 +27,7 @@ router.post("/connect", ...requireAuth("admin"), async (_req: Request, res: Resp
 
 router.post("/disconnect", ...requireAuth("admin"), async (req: Request, res: Response) => {
     const forget = req.body?.forget === true;
-    // deleting the saved WhatsApp login is for the signed-in dashboard owner only (D11)
+    // deleting the saved WhatsApp login is for the signed-in dashboard owner only
     if (forget && req.caller?.kind !== "owner") {
         sendError(res, 403, "forbidden", "forget: true (delete the WhatsApp login) is only available from the dashboard.");
         return;

@@ -118,7 +118,7 @@ export interface PreflightResult {
 
 /**
  * Before scheduling: which of the audience's contacts can get this template. Unsubscribed and opted-out numbers are
- * left out (F25); "sent" counts contacts who already got this template in an earlier campaign.
+ * left out; "sent" counts contacts who already got this template in an earlier campaign.
  */
 export const checkAudienceForCampaign = async (audienceId: string, templateId: string): Promise<ServiceResult<PreflightResult>> => {
     if (!audienceId || !templateId) return errResult("invalid_input", "audience_id and template_id are required");

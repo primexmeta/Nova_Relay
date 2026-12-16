@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Key, Loader2, LogOut, Mail, Save } from "lucide-react";
 import { PasswordInput } from "@/components/password-input";
-import { updateOwnerName, updateOwnerPassword } from "@/app/profile-actions";
+import { signOutEverywhereElse, updateOwnerName, updateOwnerPassword } from "@/app/profile-actions";
 import { logout } from "@/lib/auth.actions";
 
 const MIN_PASSWORD = 10;
@@ -41,7 +41,7 @@ export function ProfileForm({ userEmail, userName }: ProfileFormProps) {
         startTransition(async () => {
             const r = await updateOwnerPassword(currentPassword, newPassword);
             if (r.error) return void toast.error(r.error);
-            toast.success("Password changed");
+            toast.success("Password changed. Every other browser was signed out.");
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
@@ -106,9 +106,23 @@ export function ProfileForm({ userEmail, userName }: ProfileFormProps) {
 
             <div className="space-y-4 border-t pt-6">
                 <h3 className="text-lg font-semibold">Session</h3>
-                <form action={logout}>
-                    <Button type="submit" variant="outline"><LogOut className="mr-2 h-4 w-4" />Sign out</Button>
-                </form>
+                <div className="flex flex-wrap gap-3">
+                    <form action={logout}>
+                        <Button type="submit" variant="outline"><LogOut className="mr-2 h-4 w-4" />Sign out</Button>
+                    </form>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={isPending}
+                        onClick={() => startTransition(async () => {
+                            const r = await signOutEverywhereElse();
+                            if (r.error) toast.error(r.error);
+                            else toast.success("Signed out of every other browser");
+                        })}
+                    >
+                        <LogOut className="mr-2 h-4 w-4" />Sign out other browsers
+                    </Button>
+                </div>
             </div>
         </div>
     );

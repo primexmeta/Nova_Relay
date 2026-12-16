@@ -1,63 +1,8 @@
 "use server"
 
 import { requireOwner } from "@/lib/require-user"
-import { getAuthToken, internalApiUrl, refreshAuthToken } from "@/lib/whatsapp-auth"
+import { getAuthToken, internalApiUrl } from "@/lib/whatsapp-auth"
 import { getDb } from "@/lib/db";
-
-/**
- * Server action to get WhatsApp auth status
- */
-export async function getWhatsAppAuthStatus() {
-    await requireOwner()
-  try {
-    const token = await getAuthToken()
-    
-    if (!token) {
-      return {
-        success: false,
-        message: "No authentication token available"
-      }
-    }
-
-    return {
-      success: true,
-      message: "Authenticated successfully",
-      hasToken: true
-    }
-  } catch (error) {
-    return {
-      success: false,
-      message: error instanceof Error ? error.message : "Unknown error"
-    }
-  }
-}
-
-/**
- * Server action to manually refresh the auth token
- */
-export async function refreshWhatsAppAuth() {
-    await requireOwner()
-  try {
-    const token = await refreshAuthToken()
-    
-    if (!token) {
-      return {
-        success: false,
-        message: "Failed to refresh authentication token"
-      }
-    }
-
-    return {
-      success: true,
-      message: "Token refreshed successfully"
-    }
-  } catch (error) {
-    return {
-      success: false,
-      message: error instanceof Error ? error.message : "Unknown error"
-    }
-  }
-}
 
 /**
  * Make authenticated request to WhatsApp API
@@ -124,7 +69,7 @@ export async function fetchWhatsAppGroups() {
 }
 
 /**
- * What the browser needs to open the QR stream: a one-time ticket, good for 60 seconds (F12). An EventSource cannot
+ * What the browser needs to open the QR stream: a one-time ticket, good for 60 seconds. An EventSource cannot
  * send headers, so the ticket travels in the URL (/v1/qr/stream?ticket=...); the real token never does.
  */
 export async function getWhatsAppStreamAuth(): Promise<{ ticket: string } | null> {
@@ -145,27 +90,6 @@ export async function startWhatsAppConnection() {
     return { success: true as const }
   } catch (error) {
     return { success: false as const, message: error instanceof Error ? error.message : "Could not start WhatsApp" }
-  }
-}
-
-/** Disconnects the linked number. With `forget`, the saved login is deleted too, so the next connect asks for a QR code. */
-export async function stopWhatsAppConnection(forget = false) {
-    await requireOwner()
-  try {
-    await makeWhatsAppRequest("/v1/whatsapp/disconnect", { method: "POST", body: JSON.stringify({ forget }) })
-    return { success: true as const }
-  } catch (error) {
-    return { success: false as const, message: error instanceof Error ? error.message : "Could not disconnect WhatsApp" }
-  }
-}
-
-export async function getWhatsAppConnectionStatus() {
-    await requireOwner()
-  try {
-    const data = await makeWhatsAppRequest("/v1/whatsapp/status", { method: "GET" })
-    return { success: true as const, ...(data as { status: string; ready: boolean; has_qr: boolean; phone_number: string | null; detail: string | null }) }
-  } catch (error) {
-    return { success: false as const, message: error instanceof Error ? error.message : "Could not reach the worker" }
   }
 }
 

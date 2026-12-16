@@ -134,7 +134,7 @@ export const getAudienceWithContacts = async (
     });
 };
 
-/** One contact added by hand (dashboard form). A number can be in an audience once (D15). */
+/** One contact added by hand (dashboard form). A number can be in an audience once. */
 export const createAudienceContact = async (input: {
     phone_number: string;
     name?: string | null;
@@ -158,7 +158,7 @@ export const createAudienceContact = async (input: {
 
 /**
  * CSV import (dashboard): de-duplicates by phone number, then upserts into this audience. A number already here is
- * updated; one in another audience stays there and is added here too (D15).
+ * updated; one in another audience stays there and is added here too.
  */
 export const importAudienceContacts = async (
     audienceId: string,
@@ -173,7 +173,7 @@ export const importAudienceContacts = async (
         audience_id: audienceId,
         source: c.source || "import",
     }));
-    // unique per audience (D15): a number in another audience is added here too, not moved
+    // unique per audience: a number in another audience is added here too, not moved
     const { data, error } = await db().from("whatsapp_audience_contacts").upsert(rows, { onConflict: "audience_id,phone_number" }).select();
     if (error) return errResult("internal", error.message);
     return okResult({ contacts: (data ?? []) as AudienceContactRow[], duplicates_removed: contacts.length - rows.length });
@@ -192,8 +192,8 @@ export interface AddContactsResult {
 }
 
 /**
- * Add contacts through the API or MCP (F1). Each row is inserted on its own; a number already in this audience is
- * reported per row and left as it is. Being in another audience is fine (D15).
+ * Add contacts through the API or MCP. Each row is inserted on its own; a number already in this audience is
+ * reported per row and left as it is. Being in another audience is fine.
  */
 export const addAudienceContacts = async (
     audienceId: string,
@@ -232,7 +232,7 @@ export const addAudienceContacts = async (
             continue;
         }
         if (error.code === "23505") {
-            // unique per audience (D15), so the clash is in this audience
+            // unique per audience, so the clash is in this audience
             result.failed.push({ contact, error: "Already in this audience", errorCode: "duplicate_contact_found" });
             continue;
         }

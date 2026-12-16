@@ -9,7 +9,7 @@ export interface McpToolLogEntry {
     arg_keys?: string[];
     /** Size of each argument (characters of its JSON), never the value itself. */
     arg_sizes?: Record<string, number>;
-    /** Legacy: no longer written (D14), kept for old rows. */
+    /** Legacy: no longer written, kept for old rows. */
     args_preview?: string;
     /** owner | api_key | public_key | oauth */
     caller_kind?: string;

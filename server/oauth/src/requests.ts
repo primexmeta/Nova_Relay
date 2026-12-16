@@ -80,7 +80,7 @@ export const loadConsentRequest = async (id: string): Promise<ConsentLoad> => {
     const { data: c } = await db.from("oauth_clients").select("*").eq("client_id", r.client_id).maybeSingle();
     if (!c) return { error: "not_found" };
     const redirects: string[] = c.redirect_uris ?? [];
-    const existing = await findConnection(c.client_id, c.client_name ?? null);
+    const existing = await findConnection(c.client_id, c.client_name ?? null, redirects);
     return {
         data: {
             id: r.id,
@@ -134,9 +134,9 @@ export const decideConsent = async (
         return { redirectTo: withParams(r.redirect_uri, { error: "access_denied", error_description: "The owner declined the request", state: r.state, iss }) };
     }
 
-    // one connection per app: approving again updates it (same client id, else same app name)
-    const { data: client } = await db.from("oauth_clients").select("client_name").eq("client_id", r.client_id).maybeSingle();
-    const found = await findConnection(r.client_id, client?.client_name ?? null);
+    // one connection per app: approving again updates it (same client id, else same app name and redirect host)
+    const { data: client } = await db.from("oauth_clients").select("client_name, redirect_uris").eq("client_id", r.client_id).maybeSingle();
+    const found = await findConnection(r.client_id, client?.client_name ?? null, client?.redirect_uris ?? []);
     const at = nowIso();
     let grantId: string;
     if (found) {

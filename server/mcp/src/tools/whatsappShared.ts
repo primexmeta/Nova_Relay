@@ -4,8 +4,8 @@ import { createCounter } from "../../../config/src/rateLimit";
 import { errResult, type ServiceError } from "../../../config/src/apiResult";
 import { conversationByChatId, insertMessage, type ConversationRow, type MessageRow, type Quote } from "../../../inbox";
 
-// Shared pieces for the WhatsApp MCP tools that send at once (D12, F6):
-// one rate limit for all of them, the opt-out check (F25, D16), and writing what was sent into the dashboard inbox.
+// Shared pieces for the WhatsApp MCP tools that send at once:
+// one rate limit for all of them, the opt-out check, and writing what was sent into the dashboard inbox.
 
 /** Immediate sends (reply, forward, poll, location, contact card, group send): 20 a minute in total. */
 const IMMEDIATE_MAX_PER_MINUTE = 20;
@@ -22,7 +22,7 @@ export const takeSendSlot = (): ServiceError | null => {
 export const isGroupId = (chatId: string): boolean => chatId.endsWith("@g.us");
 
 /**
- * The one opt-out rule (F25, D16), from the shared service. A private @lid id carries no number,
+ * The one opt-out rule, from the shared service. A private @lid id carries no number,
  * so the number the inbox knows for it is checked as well. Groups are never opted out.
  */
 export const isOptedOut = async (chatId: string): Promise<boolean> => {

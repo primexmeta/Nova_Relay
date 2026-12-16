@@ -104,7 +104,7 @@ test("cards: list all 21, get, save with dashboard checks, enable a never-saved 
     const after = await req("GET", "/automations/group_welcome");
     expect(after.body.enabled).toBe(true);
 
-    // conditions_based keeps its switch in automation_settings (F2)
+    // conditions_based keeps its switch in automation_settings
     await req("POST", "/automations/conditions_based/enabled", { enabled: true });
     expect((await req("GET", "/automations/settings")).body.conditional_enabled).toBe(true);
 });
@@ -119,7 +119,7 @@ test("master settings upsert and flows", async () => {
     const id = created.body.id;
     const edited = await callAuto("automation_save_flow", { id, is_active: false });
     expect(edited.parsed.is_active).toBe(false);
-    // old name still works (F28)
+    // old name still works
     expect((await callAuto("automation_upsert_flow", { platform: "whatsapp", id, name: "Prices" })).parsed.name).toBe("Prices");
 
     // deletes need no confirm: the delete level and the daily delete limit guard them

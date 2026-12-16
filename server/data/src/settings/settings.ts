@@ -3,7 +3,7 @@ import { getAiStatus } from "../../../../lib/ai/config";
 import { AI_FEATURES } from "../../../../lib/ai/features";
 import { okResult, errResult, type ServiceResult } from "../../../config/src/apiResult";
 
-// Settings that the API and MCP may read or change. Never returned here (D11): the public API key (phone_secret),
+// Settings that the API and MCP may read or change. Never returned here: the public API key (phone_secret),
 // the outgoing webhook URL and password, AI provider keys, the owner's password and profile.
 
 type Row = Record<string, unknown>;

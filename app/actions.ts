@@ -5,50 +5,15 @@ import { assertPublicUrl } from "@/lib/safe-fetch";
 import { getDb } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/require-user";
+import { readSystemSettings } from "@/lib/system-settings";
 
 
 // --- System Settings Actions ---
 
-/**
- * Gets system branding settings
- */
-const DEFAULT_SYSTEM_SETTINGS = {
-  company_name: "Nova Relay",
-  tagline: "WhatsApp marketing and automation",
-  support_email: "",
-  logo_url: "",
-  favicon_url: "",
-  primary_color: "#128C7E",
-  secondary_color: "#25D366",
-  accent_color: "#25D366",
-  webhook_url: "",
-  webhook_password: "",
-};
-
+/** The settings row, webhook credentials included: the signed-in owner only (branding alone: lib/system-settings.ts). */
 export async function getSystemSettings() {
-  // Branding must never crash the app or a build: on any database error the defaults are used.
-  const db = getDb();
-
-  let data, error;
-  try {
-    ({ data, error } = await db.from("system_settings").select("*").single());
-  } catch {
-    // The database is unreachable: default branding rather than a crash.
-    return DEFAULT_SYSTEM_SETTINGS;
-  }
-
-  if (error) {
-    // No settings row yet (PGRST116), or the DB is briefly unreachable (e.g. PostgREST
-    // PGRST002 schema-cache errors during a build) -- defaults either way.
-    if (error.code !== "PGRST116") {
-      console.error(
-        `getSystemSettings: falling back to defaults (${error.code ?? "?"}: ${error.message})`
-      );
-    }
-    return DEFAULT_SYSTEM_SETTINGS;
-  }
-
-  return data ?? DEFAULT_SYSTEM_SETTINGS;
+  await requireOwner();
+  return readSystemSettings();
 }
 
 /**

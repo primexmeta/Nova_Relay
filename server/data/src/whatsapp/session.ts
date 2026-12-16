@@ -3,7 +3,7 @@ import { okResult, type ServiceResult } from "../../../config/src/apiResult";
 import { readConnection, updateConnection } from "./connection";
 
 // The QR-linked WhatsApp session: status, connect, disconnect. Shared by /v1/whatsapp/* and wa_connect / wa_disconnect.
-// "Forget the login" (delete the saved WhatsApp login) is not here: it stays in the dashboard (D11).
+// "Forget the login" (delete the saved WhatsApp login) is not here: it stays in the dashboard.
 
 export type WhatsAppStatus = {
     status: string;

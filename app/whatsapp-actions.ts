@@ -5,10 +5,10 @@ import { getDb } from "@/lib/db";
 import { randomBytes } from "node:crypto"
 import { revalidatePath } from "next/cache"
 import { requireOwner } from "@/lib/require-user"
-import { listAudiences, getAudience, createAudience, deleteAudience, listAudienceContacts, createAudienceContact, importAudienceContacts, updateAudienceContact, deleteAudienceContacts, unsubscribeAudienceContacts, contactsMessage } from '@/server/data/src/audiences/audiences'
-import { listTemplates, getTemplate, createTemplate, updateTemplate, deleteTemplate } from '@/server/data/src/templates/templates'
+import { listAudiences, getAudience, createAudience, listAudienceContacts, createAudienceContact, importAudienceContacts, updateAudienceContact, deleteAudienceContacts, unsubscribeAudienceContacts, contactsMessage } from '@/server/data/src/audiences/audiences'
+import { listTemplates, getTemplate, createTemplate, updateTemplate } from '@/server/data/src/templates/templates'
 import { saveMedia, MEDIA_MAX_BYTES, MEDIA_TYPES } from '@/server/data/src/media/media'
-import { listCampaignsWithStats, getCampaignDetails, scheduleCampaign, checkAudienceForCampaign, setCampaignStatus, deleteCampaign, resendCampaign, CAMPAIGN_STATUSES, type CampaignStats } from '@/server/data/src/campaigns/campaigns'
+import { listCampaignsWithStats, getCampaignDetails, scheduleCampaign, checkAudienceForCampaign, setCampaignStatus, resendCampaign, CAMPAIGN_STATUSES, type CampaignStats } from '@/server/data/src/campaigns/campaigns'
 
 // Helper to create the admin client to avoid repetition
 
@@ -85,15 +85,6 @@ export async function createWhatsAppAudience(formData: FormData) {
 
     revalidatePath('/whatsapp/audiences')
     return { success: 'WhatsApp audience created successfully!', data: result.data }
-}
-
-export async function deleteWhatsAppAudience(id: string) {
-    await requireOwner()
-    const result = await deleteAudience(id)
-    if (result.error !== undefined) return { error: result.message }
-
-    revalidatePath('/whatsapp/audiences')
-    return { success: 'WhatsApp audience deleted successfully!' }
 }
 
 // ============= CONTACT ACTIONS =============
@@ -238,15 +229,6 @@ export async function updateWhatsAppTemplate(id: string, formData: FormData) {
     return { success: 'WhatsApp template updated successfully!', data: result.data }
 }
 
-export async function deleteWhatsAppTemplate(id: string) {
-    await requireOwner()
-    const result = await deleteTemplate(id)
-    if (result.error !== undefined) return { error: result.message }
-
-    revalidatePath('/whatsapp/templates')
-    return { success: 'WhatsApp template deleted successfully!' }
-}
-
 export async function uploadWhatsAppMedia(formData: FormData) {
     await requireOwner()
     try {
@@ -324,33 +306,6 @@ export async function checkWhatsAppAudienceForCampaign(audienceId: string, templ
     return result.data
 }
 
-export async function pauseWhatsAppCampaign(campaignId: string) {
-    await requireOwner()
-    const result = await setCampaignStatus(campaignId, 'paused')
-    if (result.error !== undefined) return { error: result.message }
-
-    revalidatePath('/whatsapp/campaigns')
-    return { success: 'WhatsApp campaign paused successfully!' }
-}
-
-export async function resumeWhatsAppCampaign(campaignId: string) {
-    await requireOwner()
-    const result = await setCampaignStatus(campaignId, 'scheduled')
-    if (result.error !== undefined) return { error: result.message }
-
-    revalidatePath('/whatsapp/campaigns')
-    return { success: 'WhatsApp campaign resumed successfully!' }
-}
-
-export async function deleteWhatsAppCampaign(campaignId: string) {
-    await requireOwner()
-    const result = await deleteCampaign(campaignId)
-    if (result.error !== undefined) return { error: result.message }
-
-    revalidatePath('/whatsapp/campaigns')
-    return { success: 'WhatsApp campaign deleted successfully!' }
-}
-
 export async function resendWhatsAppCampaign(campaignId: string, campaignName: string) {
     await requireOwner()
     const result = await resendCampaign(campaignId, campaignName)
@@ -379,20 +334,6 @@ export async function updateWhatsAppCampaignStatus(campaignId: string, status: s
 }
 
 // ============= INBOX ACTIONS =============
-
-export async function getWhatsAppInboxMessages() {
-    await requireOwner()
-    const db = getDb()
-    
-    const { data, error } = await db
-        .from('whatsapp_inbox_messages')
-        .select('*')
-        .order('timestamp', { ascending: false })
-        .limit(100)
-    
-    if (error) throw error
-    return data
-}
 
 // ============= SETTINGS ACTIONS =============
 

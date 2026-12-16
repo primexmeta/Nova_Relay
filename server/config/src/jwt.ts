@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction, RequestHandler } from "express";
 import { env } from "./env";
-import { isPublicApiKey } from "../../data/src/whatsapp/apiCredentials";
+import { isPublicApiKey, publicKeyFingerprint } from "../../data/src/whatsapp/apiCredentials";
 import { ALL_SCOPES, refusePublicKeyOutsideAllowlist, requireScope, sendError, type RequestCaller, type Scope } from "./scopes";
 import { recordAuthFailure, refuseIfAuthBlocked } from "./rateLimit";
 
@@ -11,6 +11,8 @@ export interface JWTPayload {
     userId?: string;
     /** Set when the token came from the public POST /auth endpoint (API key login). */
     phoneNumber?: string;
+    /** /v1/auth tokens: fingerprint of the public key they were issued for (a regenerated key ends them) */
+    kv?: string;
     iat?: number;
     exp?: number;
 }
@@ -83,6 +85,8 @@ export const resolveCaller = async (req: Request): Promise<RequestCaller | null>
     if (token) {
         try {
             const payload = verifyToken(token);
+            // an API-key login token is only good while that key is the current one
+            if (!payload.userId && (!payload.kv || payload.kv !== (await publicKeyFingerprint()))) return null;
             (req as AuthenticatedRequest).user = payload;
             return callerFromToken(payload);
         } catch {

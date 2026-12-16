@@ -114,7 +114,7 @@ describe("MCP endpoint (e2e over HTTP)", () => {
         ]) {
             expect(names).toContain(expected);
         }
-        // old names stay callable for one release but are not listed (F28); T37 is gone
+        // old names stay callable for one release but are not listed; T37 is gone
         for (const hidden of ["wa_list_inbox_messages", "wa_set_campaign_status", "wa_get_conversation_history"]) {
             expect(names).not.toContain(hidden);
         }
@@ -282,7 +282,7 @@ describe("Analytics / CRM / Automation tools on the one endpoint", () => {
                 "automation_delete_flow",
             ])
         );
-        // T173/T174 removed (D13); automation_upsert_flow is a hidden alias (F28)
+        // T173/T174 removed; automation_upsert_flow is a hidden alias
         expect(names).not.toContain("automation_get_prompt_config");
         expect(names).not.toContain("automation_upsert_flow");
         // missing required `id` → validation error (no network hit)
@@ -306,7 +306,7 @@ describe("MCP auth", () => {
             body: JSON.stringify(initBody),
         });
 
-    test("refuses the HS256 token on /mcp (D5: /v1 only)", async () => {
+    test("refuses the HS256 token on /mcp (it is for /v1 only)", async () => {
         const { generateToken } = await import("../../server/config/src/jwt");
         const res = await post({ authorization: `Bearer ${generateToken({ userId: "owner" })}` });
         expect(res.status).toBe(401);

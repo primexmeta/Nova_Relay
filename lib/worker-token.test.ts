@@ -1,5 +1,6 @@
 import { expect, test } from "vitest"
 import { createHmac } from "node:crypto"
+import jwt from "jsonwebtoken"
 import { signWorkerToken } from "./worker-token"
 
 const parse = (t: string) => JSON.parse(Buffer.from(t.split(".")[1]!, "base64url").toString())
@@ -14,9 +15,9 @@ test("signs an HS256 token the API can verify, naming only the user", () => {
 })
 
 test("a token signed with another secret does not verify", () => {
-    const a = signWorkerToken({ userId: "u" }, "one")
-    const b = signWorkerToken({ userId: "u" }, "two")
-    expect(a.split(".")[2]).not.toBe(b.split(".")[2])
+    const token = signWorkerToken({ userId: "u" }, "one")
+    expect(() => jwt.verify(token, "two", { algorithms: ["HS256"] })).toThrow()
+    expect((jwt.verify(token, "one", { algorithms: ["HS256"] }) as { userId: string }).userId).toBe("u")
 })
 
 test("refuses to sign with no secret", () => {

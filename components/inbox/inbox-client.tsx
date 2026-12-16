@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from "react"
 import { createDbClient } from "@/lib/db/remote";
-import type { Conversation } from "@/lib/inbox/types"
+import { CONVERSATION_COLS, CONVERSATION_PAGE, type Conversation } from "@/lib/inbox/types"
 import { useInbox } from "./store"
 import { ConversationList } from "./conversation-list"
 import { ChatWindow } from "./chat-window"
@@ -45,9 +45,15 @@ export function InboxClient({ initialConversations, webReady }: { initialConvers
                 }
                 upsertConversation(payload.new as Conversation)
             })
+            // back after a break in the live connection: load the list again so missed chats and counts show
+            .onResync(async () => {
+                const { data } = await db.from("wa_conversations").select(CONVERSATION_COLS)
+                    .order("last_message_at", { ascending: false, nullsFirst: false }).limit(CONVERSATION_PAGE)
+                if (data) setConversations(data as Conversation[])
+            })
             .subscribe()
         return () => { db.removeChannel(channel) }
-    }, [db, upsertConversation, removeConversation])
+    }, [db, upsertConversation, removeConversation, setConversations])
 
     const person = useInbox((s) => s.person)
     const wide = useWide()

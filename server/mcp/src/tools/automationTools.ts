@@ -25,7 +25,7 @@ import {
 // Automation server: the 21 cards, master switches, conditional flows, previews and the "now" buttons.
 // Every tool calls the same service function as the dashboard and /v1/automations.
 // Card keys use underscores (prompt_based); the old REST preview paths use hyphens.
-// The old ai_prompt_config tools (automation_get_prompt_config, automation_update_prompt_config) are removed (D13):
+// The old ai_prompt_config tools (automation_get_prompt_config, automation_update_prompt_config) are removed:
 // the prompt card lives in `automations`, use automation_get_config / automation_save_config with key "prompt_based".
 
 const cardKey = z.enum(CARD_KEYS as [string, ...string[]]).describe("Card key, e.g. prompt_based, faq, lead_capture");
@@ -253,7 +253,7 @@ export const registerAutomationTools = (server: McpServer): void => {
         handler: (args) => saveFlow(args),
     });
 
-    // old name, kept for one release (F28)
+    // old name, kept for one release
     defineTool(server, {
         name: "automation_upsert_flow",
         title: "Create or change a flow",

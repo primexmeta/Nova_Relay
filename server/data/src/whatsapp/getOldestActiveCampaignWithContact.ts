@@ -167,7 +167,7 @@ export const getOldestActiveCampaignWithContact = async (): Promise<OldestActive
             };
         } else {
             // 2b. First pending send whose contact may be messaged. Opted-out contacts (STOP or unsubscribed) are
-            // marked failed with a reason and skipped, so the campaign moves on (F25).
+            // marked failed with a reason and skipped, so the campaign moves on.
             for (;;) {
                 const { data: sendingLog, error: logError } = await db
                     .from("whatsapp_sending_log")

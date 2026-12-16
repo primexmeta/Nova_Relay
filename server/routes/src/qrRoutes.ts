@@ -7,7 +7,7 @@ import type { RequestCaller } from "../../config/src/scopes";
 
 const router = Router();
 
-// F12: a browser EventSource cannot send headers, and a token in the URL ends up in logs. So the dashboard first
+// A browser EventSource cannot send headers, and a token in the URL ends up in logs. So the dashboard first
 // asks for a stream ticket (POST /v1/qr/ticket, with its normal header), then opens /v1/qr/stream?ticket=...
 // A ticket works once and only for 60 seconds.
 const TICKET_TTL_MS = 60_000;

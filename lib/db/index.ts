@@ -72,7 +72,7 @@ const migrate = async (d: Driver) => {
 }
 
 /**
- * D15: whatsapp_audience_contacts.phone_number used to be unique across all audiences; now it is unique per audience
+ * whatsapp_audience_contacts.phone_number used to be unique across all audiences; now it is unique per audience
  * (a unique index in schema.ts). Drop the old constraint on databases created before. SQLite cannot drop a column
  * constraint, so the table is rebuilt once with the same rows (foreign keys off, so the sending log is kept).
  */

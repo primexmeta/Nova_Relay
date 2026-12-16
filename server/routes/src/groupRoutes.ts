@@ -15,7 +15,7 @@ const GROUP_ID = /^[\d-]{5,40}@g\.us$/;
  */
 router.get("/", requireAuth("read"), async (req: Request, res: Response) => {
     try {
-        // 503 while WhatsApp is starting, not a 500 from a half-ready client (F15)
+        // 503 while WhatsApp is starting, not a 500 from a half-ready client
         const whatsappClient = getIsClientReady() ? getWhatsAppClient() : null;
         if (!whatsappClient) return sendError(res, 503, "not_ready", "WhatsApp is not connected yet. Try again shortly.");
 
@@ -77,7 +77,7 @@ router.post("/send", requireAuth("write"), async (req: Request, res: Response) =
         if (!message && !media_url) return sendError(res, 400, "invalid_input", "Either message or media_url is required");
 
         // Get WhatsApp client
-        // 503 while WhatsApp is starting, not a 500 from a half-ready client (F15)
+        // 503 while WhatsApp is starting, not a 500 from a half-ready client
         const whatsappClient = getIsClientReady() ? getWhatsAppClient() : null;
         if (!whatsappClient) return sendError(res, 503, "not_ready", "WhatsApp is not connected yet. Try again shortly.");
 

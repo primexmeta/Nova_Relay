@@ -3,13 +3,13 @@
 // (169.254.169.254), private ranges. Every such request goes through here: the target is resolved first and refused if any
 // address is not public, redirects are followed by hand and each hop is checked again, and downloads have a size cap.
 //
-// KEEP IN SYNC with apps/web/lib/safe-fetch.ts (a test fails when they differ).
-//
-// Known limit: the name is resolved here and again by fetch(), so a DNS record that changes between the two (rebinding) is
-// not caught. Run the hosted cloud's servers without access to internal services or the metadata endpoint as well.
+// The connection itself is made through an undici Agent whose DNS lookup refuses any address that is not public, so a
+// name that resolves to a public address when checked and a private one when connecting (DNS rebinding) is refused too.
 
 import { lookup } from "node:dns/promises";
+import { lookup as lookupCb, type LookupAddress } from "node:dns";
 import net from "node:net";
+import { Agent, fetch as undiciFetch } from "undici";
 
 export class UnsafeUrlError extends Error {
     constructor(message: string) {
@@ -35,20 +35,48 @@ function isPublicV4(ip: string): boolean {
     return true;
 }
 
-function isPublicV6(ip: string): boolean {
-    const x = ip.toLowerCase().split("%")[0]!;
-    if (x === "::" || x === "::1") return false;
-    const mapped = x.match(/^(?:::ffff:|64:ff9b::)(\d+\.\d+\.\d+\.\d+)$/); // IPv4 hidden inside an IPv6 address
-    if (mapped) return isPublicV4(mapped[1]!);
-    const hexMapped = x.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-    if (hexMapped) {
-        const hi = parseInt(hexMapped[1]!, 16), lo = parseInt(hexMapped[2]!, 16);
-        return isPublicV4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+/** The eight 16-bit groups of an IPv6 address (a trailing dotted IPv4 counts as two), or null. */
+function v6Groups(ip: string): number[] | null {
+    let x = ip.toLowerCase().split("%")[0]!;
+    const dotted = x.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/);
+    if (dotted) {
+        if (net.isIPv4(dotted[2]!) === false) return null;
+        const [a, b, c, d] = v4(dotted[2]!) as [number, number, number, number];
+        x = `${dotted[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
     }
-    if (/^f[cd]/.test(x)) return false; // unique local fc00::/7
-    if (/^fe[89ab]/.test(x)) return false; // link-local fe80::/10
-    if (x.startsWith("ff")) return false; // multicast
-    if (x.startsWith("2001:db8")) return false; // documentation
+    const halves = x.split("::");
+    if (halves.length > 2) return null;
+    const part = (h: string) => (h ? h.split(":") : []);
+    const head = part(halves[0]!), tail = halves.length === 2 ? part(halves[1]!) : [];
+    const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+    if (fill < 0 || (halves.length === 1 && head.length !== 8)) return null;
+    const groups = [...head, ...Array(fill).fill("0"), ...tail].map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : NaN));
+    return groups.length === 8 && groups.every((g) => !Number.isNaN(g)) ? groups : null;
+}
+
+const v4From = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+
+function isPublicV6(ip: string): boolean {
+    const g = v6Groups(ip);
+    if (!g) return false;
+    const zero = (from: number, to: number) => g.slice(from, to).every((n) => n === 0);
+    if (zero(0, 8)) return false; // ::
+    if (zero(0, 7) && g[7] === 1) return false; // ::1
+    // IPv4 hidden inside IPv6: mapped (::ffff:a.b.c.d), SIIT (::ffff:0:a.b.c.d), compatible (::a.b.c.d), NAT64 (64:ff9b::/96)
+    if (zero(0, 5) && g[5] === 0xffff) return isPublicV4(v4From(g[6]!, g[7]!));
+    if (zero(0, 4) && g[4] === 0xffff && g[5] === 0) return isPublicV4(v4From(g[6]!, g[7]!));
+    if (zero(0, 6)) return isPublicV4(v4From(g[6]!, g[7]!));
+    if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return isPublicV4(v4From(g[6]!, g[7]!));
+    if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return false; // local-use NAT64 64:ff9b:1::/48
+    if (g[0] === 0x2002) return isPublicV4(v4From(g[1]!, g[2]!)); // 6to4 carries its IPv4 in groups 1-2
+    if (g[0] === 0x2001 && g[1] === 0) return false; // Teredo 2001::/32 tunnels to an IPv4 it hides
+    if (g[0] === 0x100 && zero(1, 4)) return false; // discard-only 100::/64
+    if (g[0] === 0x2001 && g[1] === 0xdb8) return false; // documentation
+    if ((g[0]! & 0xfe00) === 0xfc00) return false; // unique local fc00::/7
+    if ((g[0]! & 0xffc0) === 0xfe80) return false; // link-local fe80::/10
+    if ((g[0]! & 0xffc0) === 0xfec0) return false; // site-local fec0::/10 (deprecated, still private)
+    if ((g[0]! & 0xff00) === 0xff00) return false; // multicast
+    if (g[0]! < 0x2000 || g[0]! > 0x3fff) return false; // only 2000::/3 is global unicast
     return true;
 }
 
@@ -87,6 +115,29 @@ export async function assertPublicUrl(raw: string | URL): Promise<URL> {
     return url;
 }
 
+// Every connection resolves the name again and refuses it unless every address is public: the address checked is the
+// address connected to.
+const publicOnlyLookup = (
+    hostname: string,
+    options: object,
+    callback: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void
+): void => {
+    lookupCb(hostname, { ...options, all: true, verbatim: true }, (err, addresses) => {
+        if (err) return callback(err, []);
+        const list = addresses as LookupAddress[];
+        if (!list.length || list.some((a) => !isPublicIp(a.address))) {
+            return callback(Object.assign(new UnsafeUrlError("That address points to this server's own network"), { code: "EUNSAFE" }), []);
+        }
+        const wantsAll = (options as { all?: boolean }).all;
+        if (wantsAll) return callback(null, list);
+        callback(null, list[0]!.address, list[0]!.family);
+    });
+};
+
+type UndiciInit = NonNullable<Parameters<typeof undiciFetch>[1]>;
+
+const publicOnlyAgent = new Agent({ connect: { lookup: publicOnlyLookup } });
+
 /** fetch() for customer-supplied URLs: vetted, redirects checked hop by hop, and a hard timeout. */
 export async function safeFetch(raw: string | URL, init: RequestInit = {}, opts: { maxRedirects?: number; timeoutMs?: number } = {}): Promise<Response> {
     const maxRedirects = opts.maxRedirects ?? 3;
@@ -94,7 +145,15 @@ export async function safeFetch(raw: string | URL, init: RequestInit = {}, opts:
     let method = init.method ?? "GET";
     let body = init.body;
     for (let hop = 0; ; hop++) {
-        const res = await fetch(url, { ...init, method, body, redirect: "manual", signal: init.signal ?? AbortSignal.timeout(opts.timeoutMs ?? 15_000) });
+        // undici's own fetch, so the pinned Agent is used; its types differ from the DOM's only in name
+        const res = (await undiciFetch(url, {
+            ...(init as UndiciInit),
+            method,
+            body: body as UndiciInit["body"],
+            redirect: "manual",
+            signal: init.signal ?? AbortSignal.timeout(opts.timeoutMs ?? 15_000),
+            dispatcher: publicOnlyAgent,
+        })) as unknown as Response;
         const location = res.headers.get("location");
         if (res.status >= 300 && res.status < 400 && location) {
             if (hop >= maxRedirects) throw new UnsafeUrlError("Too many redirects");

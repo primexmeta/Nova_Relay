@@ -20,7 +20,7 @@ export interface RouteDoc {
   summary: string
   /** null = no API credentials (still may have its own check, see notes) */
   scope: RouteScope | null
-  /** the public API key and /v1/auth tokens reach it (D4) */
+  /** the public API key and /v1/auth tokens reach it */
   publicKey?: boolean
   /** something goes out on WhatsApp or other people can see it */
   sends?: boolean

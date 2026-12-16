@@ -1,5 +1,5 @@
 // Master switches for automatic replies (automation_settings): AI replies on/off, conditional flows on/off, AI reply delay.
-// Shared by the dashboard, /v1/automations/settings and the automation MCP server. Saves with an upsert (F2).
+// Shared by the dashboard, /v1/automations/settings and the automation MCP server. Saves with an upsert.
 
 import { getDb } from "../../../../lib/db";
 import { okResult, errResult, type ServiceResult } from "../../../config/src/apiResult";

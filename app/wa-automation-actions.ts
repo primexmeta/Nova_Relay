@@ -121,7 +121,7 @@ export async function getAutomationSummaries(): Promise<AutomationSummary[]> {
     return listOrEmpty(await getAutomationSummaryRows())
 }
 
-/** Switch a card on or off (upserts, so a never-saved card switches too: F2, F3). */
+/** Switch a card on or off (upserts, so a never-saved card switches too). */
 export async function setAutomationEnabled(key: string, enabled: boolean, channel?: AutomationChannel): Promise<{ success?: string; error?: string }> {
     await requireOwner()
     const r = await setAutomationCardEnabled(key, enabled, channel)

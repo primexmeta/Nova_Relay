@@ -2,18 +2,19 @@
 // first-run account. One person owns an install; their email and password hash live in app_owner.
 
 import { cache } from "react"
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import { getDb } from "@/lib/db"
 import { SESSION_COOKIE, createSessionToken, hashPassword, readSessionToken, sessionCookieOptions, verifyPassword } from "./session"
+import { closeOtherSessions, closeSession, liveSessionFromToken, openSession } from "./session-store"
 
-export type Owner = { id: string; email: string }
+export type Owner = { id: string; email: string; sid: string }
 
 export const MIN_PASSWORD = 10
 
-/** The signed-in owner from the session cookie, or null. */
+/** The signed-in owner from the session cookie, or null (also when that browser was signed out from elsewhere). */
 export const getSession = cache(async (): Promise<Owner | null> => {
-    const s = readSessionToken((await cookies()).get(SESSION_COOKIE)?.value)
-    return s ? { id: s.uid, email: s.email } : null
+    const s = await liveSessionFromToken((await cookies()).get(SESSION_COOKIE)?.value)
+    return s ? { id: s.uid, email: s.email, sid: s.sid } : null
 })
 
 // Server actions are public HTTP endpoints, so each one checks the caller itself. Memoized per request.
@@ -30,7 +31,8 @@ export const ownerSetupNeeded = async (): Promise<boolean> => {
 }
 
 const startSession = async (id: string, email: string) => {
-    ;(await cookies()).set(SESSION_COOKIE, createSessionToken(id, email), sessionCookieOptions())
+    const sid = await openSession(id, (await headers()).get("user-agent"))
+    ;(await cookies()).set(SESSION_COOKIE, createSessionToken(id, email, sid), sessionCookieOptions())
 }
 
 // One app process serves every request, so a promise chain kept on globalThis (shared by every copy of this module)
@@ -77,7 +79,16 @@ export const devSignInOwner = async (): Promise<{ error?: string }> => {
 }
 
 export const signOutOwner = async () => {
-    ;(await cookies()).delete(SESSION_COOKIE)
+    const jar = await cookies()
+    const s = readSessionToken(jar.get(SESSION_COOKIE)?.value)
+    if (s) await closeSession(s.sid).catch(() => undefined)
+    jar.delete(SESSION_COOKIE)
+}
+
+/** Signs out every other browser; this one stays signed in. */
+export const signOutOtherBrowsers = async (): Promise<void> => {
+    const owner = await requireOwner()
+    await closeOtherSessions(owner.id, owner.sid)
 }
 
 export const changeOwnerPassword = async (current: string, next: string): Promise<{ error?: string }> => {
@@ -86,5 +97,8 @@ export const changeOwnerPassword = async (current: string, next: string): Promis
     const { data } = await getDb().from("app_owner").select("password_hash").eq("id", owner.id).single()
     if (!data || !(await verifyPassword(current, data.password_hash))) return { error: "Your current password is wrong." }
     const { error } = await getDb().from("app_owner").update({ password_hash: await hashPassword(next) }).eq("id", owner.id)
-    return error ? { error: error.message } : {}
+    if (error) return { error: error.message }
+    // a new password ends every other session, so a copied cookie stops working
+    await closeOtherSessions(owner.id, owner.sid)
+    return {}
 }

@@ -22,7 +22,7 @@ const setCampaignStatus = async (campaignId: string, status: (typeof CAMPAIGN_ST
     return okResult({ campaignId, status, updated: true });
 };
 
-/** Register a tool and, for one release, its old name as a hidden alias (F28). Alias calls land in mcp_tool_log under the old name. */
+/** Register a tool and, for one release, its old name as a hidden alias. Alias calls land in mcp_tool_log under the old name. */
 const withAlias = <Shape extends z.ZodRawShape>(server: McpServer, oldName: string, spec: ToolSpec<Shape>): void => {
     defineTool(server, spec);
     defineTool(server, {
@@ -113,7 +113,7 @@ export const registerWhatsAppMessagingTools = (server: McpServer, ctx: McpContex
         handler: ({ status, toNumber, limit }) => listOutbox({ status, toNumber, limit }),
     });
 
-    // Renamed to crm_set_campaign_status; the old name stays here, hidden, for one release (F28).
+    // Renamed to crm_set_campaign_status; the old name stays here, hidden, for one release.
     defineTool(server, {
         name: "wa_set_campaign_status",
         title: "Set WhatsApp campaign status",

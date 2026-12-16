@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-// Tests never touch the live database (F21): DATA_DIR points at a throwaway folder and DATABASE_URL is cleared, so
+// Tests never touch the live database: DATA_DIR points at a throwaway folder and DATABASE_URL is cleared, so
 // lib/db opens a fresh SQLite file. tests/setup-data-dir.ts gives each test file its own folder inside this one.
 const testDataRoot = fs.mkdtempSync(path.join(os.tmpdir(), "mkt-vitest-"));
 

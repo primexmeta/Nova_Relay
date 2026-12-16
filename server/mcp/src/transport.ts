@@ -18,8 +18,10 @@ interface MountEndpointOptions {
     authenticate: AuthMiddleware;
 }
 
-/** A session ends after 30 minutes without a request (F19). */
+/** A session ends after 30 minutes without a request. */
 export const MCP_SESSION_IDLE_MS = 30 * 60_000;
+/** Open sessions one caller may hold; opening one more closes that caller's least recently used session. */
+export const MCP_SESSIONS_PER_CALLER = 10;
 
 interface Session {
     transport: StreamableHTTPServerTransport;
@@ -112,6 +114,13 @@ const mountMcpEndpoint = (app: Express, { path, buildServer, authenticate }: Mou
                 const created: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
                     sessionIdGenerator: () => randomUUID(),
                     onsessioninitialized: (sid) => {
+                        // each session holds a whole MCP server in memory: keep one caller to a handful
+                        const mine = [...sessions.entries()].filter(([, s]) => s.owner === owner).sort((a, b) => a[1].lastSeen - b[1].lastSeen);
+                        for (const [oldSid, old] of mine.slice(0, Math.max(0, mine.length - MCP_SESSIONS_PER_CALLER + 1))) {
+                            sessions.delete(oldSid);
+                            log.api(`MCP session replaced (${path}): ${oldSid}`);
+                            void old.transport.close().catch(() => undefined);
+                        }
                         sessions.set(sid, { transport: created, owner, lastSeen: Date.now() });
                         log.api(`MCP session initialized (${path}): ${sid}`);
                     },

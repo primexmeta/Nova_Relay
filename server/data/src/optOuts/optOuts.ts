@@ -1,7 +1,7 @@
 import { getDb } from "../../../../lib/db";
 import { okResult, errResult, type ServiceResult } from "../../../config/src/apiResult";
 
-// One opt-out rule (F25, D16). A number is opted out when it replied STOP (opted_out_contacts) or was unsubscribed
+// One opt-out rule. A number is opted out when it replied STOP (opted_out_contacts) or was unsubscribed
 // in an audience (whatsapp_audience_contacts.subscription_status). Groups are exempt.
 
 /** "+91 98765-43210", "919876543210@c.us" -> "919876543210"; "" when there are no digits. Group ids return "". */

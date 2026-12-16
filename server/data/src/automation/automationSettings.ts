@@ -37,7 +37,7 @@ export const upsertAutomationSettings = async (
     payload: Partial<Pick<AutomationSettings, "ai_enabled" | "conditional_enabled" | "ai_reply_delay_seconds">>
 ): Promise<boolean> => {
     try {
-        // upsert: the row may not exist yet (F2)
+        // upsert: the row may not exist yet
         const { error } = await db
             .from("automation_settings")
             .upsert({ ...payload, platform, updated_at: new Date().toISOString() }, { onConflict: "platform" });

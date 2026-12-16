@@ -30,7 +30,7 @@ export async function createOwner(email: string, password: string): Promise<{ er
   return createOwnerAccount(email, password)
 }
 
-/** Sign in; after 10 wrong passwords from one IP in 15 minutes, that IP waits (F11). */
+/** Sign in; after 10 wrong passwords from one IP in 15 minutes, that IP waits. */
 export async function signInOwner(email: string, password: string): Promise<{ error?: string }> {
   const ip = await clientIp()
   const wait = ownerLoginBlockedFor(ip)

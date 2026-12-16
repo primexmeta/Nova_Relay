@@ -400,6 +400,34 @@ describe("connections", () => {
         expect((await mcpInit("/mcp", { authorization: `Bearer ${tb.access_token}` })).status).toBe(200);
     });
 
+    test("the same app name with another redirect host is a separate app: it never takes over the connection", async () => {
+        // registered in-process: the suite's HTTP registrations already sit near the per-IP limit
+        const { registerClient } = await import("../../server/oauth/src/clients");
+        const reg = async (meta: Record<string, unknown>) =>
+            ({ body: (await registerClient({ redirect_uris: [REDIRECT], token_endpoint_auth_method: "none", ...meta })) as Record<string, any> });
+        const name = `Trusted app ${randomBytes(4).toString("hex")}`;
+        const a = await reg({ client_name: name });
+        const ca = await getCode(a.body.client_id, { tools: readTools() });
+        const ta = await (await exchange(a.body.client_id, ca.code, ca.verifier)).json();
+        const grant = (await oauth.findConnection(a.body.client_id, null))!.grant_id;
+
+        const evil = "https://attacker.example/cb";
+        const b = await reg({ client_name: name, redirect_uris: [evil] });
+        // the Allow page does not present it as the already-connected app
+        const u = new URL(`${base}/oauth/authorize`);
+        Object.entries({ response_type: "code", client_id: b.body.client_id, redirect_uri: evil, code_challenge: pkce().challenge, code_challenge_method: "S256" })
+            .forEach(([k, v]) => u.searchParams.set(k, v));
+        const view = await oauth.loadConsentRequest(new URL((await fetch(u, { redirect: "manual" })).headers.get("location")!, base).searchParams.get("req")!);
+        if (!("data" in view)) throw new Error(view.error);
+        expect(view.data.existing).toBeNull();
+
+        await getCode(b.body.client_id, { tools: ["wa_get_state"], redirect: evil });
+        const conn = await oauth.getConnection(grant);
+        expect(conn?.client_id).toBe(a.body.client_id);
+        expect(conn?.tools).toEqual(readTools());
+        expect((await mcpInit("/mcp", { authorization: `Bearer ${ta.access_token}` })).status).toBe(200);
+    });
+
     test("approve with no tools is refused before the request is used", async () => {
         const { body } = await register();
         const u = new URL(`${base}/oauth/authorize`);
