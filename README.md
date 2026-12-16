@@ -1,109 +1,128 @@
-# Nova Relay
+<p align="center">
+  <img src="public/logo.svg" width="88" height="88" alt="Nova Relay logo">
+</p>
 
-Self-hosted WhatsApp marketing and automation. Link your WhatsApp number by QR code, then run everything from one
-dashboard on your own machine:
+<h1 align="center">Nova Relay</h1>
 
-- **Inbox**: read and answer chats live, with media and voice notes.
-- **Contacts and audiences**: import contacts from a spreadsheet, group them into audiences, export them.
+<p align="center">
+  <b>Self-hosted WhatsApp marketing and automation.</b><br>
+  Live inbox, campaigns, 21 automations, AI replies, a REST API and MCP, in one Node process on your own machine.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-25D366"></a>
+  <img alt="Node 22.13+" src="https://img.shields.io/badge/node-%E2%89%A522.13-4395F9">
+  <img alt="No Docker, no database server" src="https://img.shields.io/badge/setup-npm%20run%20setup-6366F1">
+  <img alt="Part of the Nova family" src="https://img.shields.io/badge/Nova-family-09090B">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/campaigns.png" alt="Nova Relay campaigns page" width="860">
+</p>
+
+---
+
+Link your WhatsApp number by QR code, then run everything from one dashboard:
+
+- **Inbox**: answer chats live, with media, voice notes, replies, reactions and group chats, in a WhatsApp Web layout.
+- **Contacts and audiences**: import from a spreadsheet, group into audiences, export.
 - **Templates**: reusable messages with variables and a phone preview.
-- **Campaigns**: send a template to an audience or groups, paced with a random delay between messages, and follow
-  each send in the campaign log.
-- **Automations**: 21 cards you switch on and set up, such as prompt-based AI replies, FAQ, commands, conditions,
-  group welcome, automod, hate-speech moderation, auto translation, lead capture, sentiment tags, business hours,
-  bookings, support tickets, feedback requests, drip campaigns, re-engagement, giveaways, quizzes and polls, invite
-  tracking, scheduled actions and a weekly digest.
-- **AI**: pick any provider on the AI page (Anthropic, OpenAI, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek,
-  xAI, a local Ollama, or any OpenAI-compatible server).
-- **REST API** under `/v1`, with an API docs page.
-- **MCP** at `/mcp`, so AI apps such as Claude Code, Cursor, Claude Desktop and claude.ai can use the app's tools.
+- **Campaigns**: send a template to an audience or to groups, paced with random delays, and follow every send.
+- **Automations**: 21 cards you switch on: AI replies, FAQ, commands, conditions, group welcome, automod,
+  hate-speech moderation, translation, lead capture, sentiment tags, business hours, bookings, support tickets,
+  feedback, drip campaigns, re-engagement, giveaways, quizzes and polls, invite tracking, scheduled actions and a
+  weekly digest.
+- **AI**: any provider (Anthropic, OpenAI, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, a local Ollama or
+  any OpenAI-compatible server), with a model per feature.
+- **REST API** under `/v1` with built-in docs, and **MCP** at `/mcp` so Claude, Cursor and other AI apps can use it.
 
-It is one Node process. `server.ts` serves the dashboard (Next.js), the REST API, MCP and `/health` on one port. The
-WhatsApp session, the campaign scheduler and the automations run in the same process.
+No Docker, no database server, no cloud account. The database is Node's built-in SQLite (Postgres is optional).
 
-## Requirements
+## Set it up with an AI agent
 
-- **Node.js 22.13 or newer** (tested on Node 22). Nothing else to install: no Docker, no database server, no Python
-  and no compiler. The database is Node's built-in SQLite.
-- About **1 GB of free RAM**. WhatsApp runs inside a headless Chrome, and that takes most of it.
-- About 500 MB of disk for `node_modules` and the Chrome download, plus room for your data.
-- A phone with WhatsApp, to scan the QR code.
+Give your agent (Claude Code, Cursor, Codex, Hermes or any other) this prompt from the folder you want it in:
 
-It runs on Windows, macOS and Linux.
-
-## Quick start
-
-```bash
-git clone <repo-url> nova-relay
-cd nova-relay
-npm install
-npm run build
-npm start
+```text
+Clone https://github.com/primexmeta/marketing_ai_automation and set up Nova Relay on this machine.
+Follow AGENTS.md in the repository exactly: run `npm run setup`, fix anything `npm run doctor` reports,
+start the app, and confirm http://localhost:3000/health answers. Then tell me to open the dashboard,
+create the owner account and scan the WhatsApp QR code on the Connect page.
 ```
 
-`npm install` takes a few minutes. It also downloads the Chrome that WhatsApp runs in (into `~/.cache/puppeteer`,
-about 300 MB). You do not need Chrome installed yourself.
+[AGENTS.md](AGENTS.md) is written for agents: every step, the command that checks it, what success looks like and
+the fix for each known failure. `npm run doctor -- --json` gives them a machine-readable health report.
 
-For development, run `npm run dev` instead of `npm run build` and `npm start`. To use another port, set `PORT`
-(for example `PORT=4000 npm start`, or put `PORT=4000` in `.env.local`).
+## Quick start (by hand)
 
-### First sign-in
+You need **Node.js 22.13 or newer** and about 1 GB of free RAM. That's all.
 
-Open http://localhost:3000. The first visit asks you to create the owner account with an email and a password. This
-is a single-owner app: only that account can sign in.
+```bash
+git clone https://github.com/primexmeta/marketing_ai_automation nova-relay
+cd nova-relay
+npm run setup      # installs, downloads WhatsApp's Chrome, builds, then checks everything
+npm start          # http://localhost:3000
+```
 
-### Link WhatsApp
+`npm run setup` is safe to run again; it skips what is already done. For development use
+`npm run setup -- --skip-build` and then `npm run dev`.
 
-Open **Connect** in the sidebar. After about 30 seconds a QR code appears. On your phone open WhatsApp, go to
-**Settings > Linked devices > Link a device** and scan it. The login is saved, so you only scan again if you unlink
-the device from your phone.
+Then, in the browser:
 
-### Add an AI provider
+1. **Create the owner account.** The first visit asks for an email and a password. Only this account can sign in.
+2. **Link WhatsApp.** Open **Connect**. When the QR code appears, on your phone open WhatsApp, go to
+   **Settings > Linked devices > Link a device** and scan it. The login is saved.
+3. **Optional: add an AI provider** on the **AI** page. Keys are checked with the provider and stored encrypted.
 
-AI features are optional and are set up on the **AI** page, not in the env file. Add a connection, paste its API key
-(or the address of your Ollama or OpenAI-compatible server), and pick a main model and a fast model. You can give a
-single feature its own model. Keys are checked with the provider, then stored encrypted in the database.
+Something not working? Run `npm run doctor`. It checks Node, dependencies, Chrome, the data folder, the port and
+more, and prints the fix for each problem.
+
+<p align="center">
+  <img src="docs/screenshots/connect.png" alt="Connect WhatsApp page" width="420">
+  <img src="docs/screenshots/sign-in.png" alt="Sign-in page" width="420">
+</p>
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run setup` | One-time setup: install, Chrome, build, doctor. Add `-- --skip-build` for development. |
+| `npm run doctor` | Checks the machine and prints fixes. `-- --json` for scripts and agents. Exit code 1 on a problem. |
+| `npm run dev` | Development server with reload, on http://localhost:3000. |
+| `npm run build` / `npm start` | Production build, then the production server. |
+| `npm test` | Unit and end-to-end tests (Vitest). They never touch your data. |
+| `npm run typecheck` / `npm run lint` | TypeScript and ESLint. |
+| `npm run --silent mcp:stdio` | A local stdio MCP server running as the owner. |
 
 ## Configuration
 
-Nothing needs to be configured to start. To change a setting, copy `.env.example` to `.env.local` and uncomment the
-lines you need. `server.ts` reads `.env.local`, then `.env`; real environment variables win.
+Nothing needs configuring to start. To change a setting, copy `.env.example` to `.env.local` and uncomment the lines
+you need. `.env.local` wins over `.env`; real environment variables win over both.
 
-The settings you are most likely to touch:
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `PORT` | `3000` | The one port for the dashboard, `/v1`, `/mcp` and `/health`. |
+| `HOST` | `127.0.0.1` | The address to listen on. Keep the default behind a reverse proxy; use `0.0.0.0` in a container or on a LAN. |
+| `DATA_DIR` | `./data` | Database, uploaded files and generated secrets. |
+| `APP_PUBLIC_URL` | `http://localhost:PORT` | The public https address. Needed for MCP on a server. |
+| `TRUST_PROXY` | off | Set to `1` behind Caddy or nginx so rate limits see the real visitor. |
+| `APP_SECRET` | generated | Signs cookies and tokens and encrypts AI keys. Stored in `DATA_DIR/secrets.json` if not set. |
+| `MCP_API_KEY` | generated | The REST API key (`x-api-key`). Shown and rotatable on the API page. |
+| `CHROME_PATH` | downloaded Chrome | Use a specific Chrome or Chromium for WhatsApp. |
+| `FFMPEG_PATH` | `ffmpeg` | Optional: turns inbox recordings into real WhatsApp voice notes. |
+| `DATABASE_URL` | SQLite | Optional: a Postgres URL instead of the SQLite file. |
 
-| Setting | What it does |
-| --- | --- |
-| `PORT` | The port for everything. Default 3000. |
-| `DATA_DIR` | Where the app keeps its data. Default `./data`. |
-| `APP_PUBLIC_URL` | The app's public https address, needed for MCP on a server. |
-| `APP_SECRET` | Signs sign-in cookies and tokens. Generated if not set. |
-| `MCP_API_KEY` | The REST API key. Generated if not set. |
-| `CHROME_PATH` | Use a specific Chrome instead of the downloaded one. |
-| `FFMPEG_PATH` | ffmpeg for voice notes recorded in the inbox. Optional. |
-| `DATABASE_URL` | Use Postgres instead of the built-in SQLite file. Optional. |
-
-See `.env.example` for every setting and what it does.
+Every setting, with an explanation, is in [`.env.example`](.env.example).
 
 ### Data and backups
 
-Everything the app keeps is in `DATA_DIR` (`./data` by default):
-
-- `marketing.db`: the SQLite database (contacts, chats, campaigns, settings, AI keys).
-- `files/`: uploaded and received media.
-- `secrets.json`: the generated app secret and REST API key.
-
-The WhatsApp login is kept separately in `.wwebjs_auth/` (set by `WWEBJS_AUTH_DIR`).
-
-To back up, stop the app and copy `DATA_DIR` somewhere safe. Copy `.wwebjs_auth/` too if you want to skip the QR scan
-after a restore. Both folders hold private data, so keep the copies private.
+Everything lives in `DATA_DIR` (`./data`): `marketing.db` (the database), `files/` (media) and `secrets.json`. The
+WhatsApp login is in `.wwebjs_auth/`. To back up, stop the app and copy both folders. Keep the copies private: they
+hold your contacts, chats and WhatsApp login.
 
 ## REST API
 
-Every route is under `/v1` and needs the header `x-api-key: <your key>`.
-
-- The key is shown, with copy and rotate buttons, on the **API** page, **API Settings** tab. It is generated on first start,
-  or you can set it yourself with `MCP_API_KEY`.
-- The **API Docs** tab lists every endpoint with its request, responses and errors.
-- The machine-readable spec is at `/v1/openapi.json` (OpenAPI 3.1).
+Every route is under `/v1` and takes the header `x-api-key: <your key>`. The key is on the **API** page (**API
+Settings** tab), next to full docs for every endpoint. The OpenAPI 3.1 spec is at `/v1/openapi.json`.
 
 ```bash
 curl -H "x-api-key: <your key>" http://localhost:3000/v1/openapi.json
@@ -111,122 +130,103 @@ curl -H "x-api-key: <your key>" http://localhost:3000/v1/openapi.json
 
 ## MCP
 
-MCP is one URL: `<your address>/mcp`. It uses OAuth sign-in only, with no API keys.
+MCP is one URL, `<your address>/mcp`, with OAuth sign-in:
 
-1. Add the URL to your AI app (Claude Code, Cursor, Claude Desktop or claude.ai).
-2. The app opens an Allow page in your browser. Sign in as the owner and tick the tools the AI app may use. Tools are
-   grouped (chats, messages, groups, contacts, templates, campaigns, automations, logs, settings, connection) and
-   marked read, create, edit or delete.
-3. Press Allow.
+1. Add the URL to your AI app (Claude Code, Cursor, Claude Desktop, claude.ai). The **MCP** page has a one-click
+   setup for each.
+2. An Allow page opens. Sign in as the owner and tick the tools the app may use: they are grouped (chats, messages,
+   groups, contacts, templates, campaigns, automations, logs, settings, connection) and marked read, create, edit or
+   delete.
+3. Press Allow. On the MCP page you can change an app's tools, revoke it, and set daily limits for changes and deletes.
 
-On the **MCP** page you can change an app's tools, revoke it, and set daily limits for changes and deletes. Reads are
-never limited. The count starts again at midnight UTC.
-
-On a server, set `APP_PUBLIC_URL` to the app's public https address. AI apps must use exactly that host.
-
-For an AI app on the same machine, `npm run --silent mcp:stdio` starts a local stdio MCP server. It runs as the owner
-with every tool and no sign-in, so use it only on a machine you trust.
+On a server, set `APP_PUBLIC_URL` to the https address; AI apps must use exactly that host. For an AI app on the same
+machine, `npm run --silent mcp:stdio` starts a stdio server as the owner with every tool and no sign-in.
 
 ## Running on a server
 
-Any machine that stays on works: a VPS, a home server, or a spare PC. Follow the quick start there, then:
+Any always-on machine works: a VPS, a home server, a spare PC.
 
-**Keep it running.** Use a process manager so it restarts after a crash or a reboot. With
-[pm2](https://pm2.keymetrics.io/), from the project folder:
+1. Follow the quick start there.
+2. **Keep it running** with a process manager:
 
-```bash
-npm install -g pm2
-pm2 start npm --name nova-relay -- start
-pm2 save
-pm2 startup        # prints the command that starts pm2 at boot
-```
+   ```bash
+   npm install -g pm2
+   pm2 start npm --name nova-relay -- start
+   pm2 save && pm2 startup
+   ```
 
-A systemd service or a Windows service that runs `npm start` in the project folder works just as well.
+3. **Put https in front.** The app listens on `127.0.0.1` by default, so only a reverse proxy on the same machine
+   can reach it. With [Caddy](https://caddyserver.com/), which gets the certificate for you:
 
-**Use https.** Put a reverse proxy in front of the app and point it at `127.0.0.1:3000`. With
-[Caddy](https://caddyserver.com/), which gets the certificate for you:
+   ```
+   relay.example.com {
+       reverse_proxy 127.0.0.1:3000
+   }
+   ```
 
-```
-relay.example.com {
-    reverse_proxy 127.0.0.1:3000
-}
-```
+   With nginx, add `proxy_buffering off;` so live updates reach the browser.
 
-With nginx, turn off response buffering (`proxy_buffering off;`) so live updates reach the browser.
+4. Set these in `.env.local` and restart (`pm2 restart nova-relay`):
 
-Then set these in `.env.local` and restart:
+   ```
+   APP_PUBLIC_URL=https://relay.example.com
+   TRUST_PROXY=1
+   ```
 
-```
-APP_PUBLIC_URL=https://relay.example.com
-TRUST_PROXY=1
-```
+5. **Create the owner account right away.** Until it exists, the first visitor gets to create it.
 
-Sign-in cookies are https-only in production. If you really must serve plain http on a server, set
-`INSECURE_COOKIES=1`, but https is the better fix.
-
-Do not expose the port to the internet without https in front of it.
+Sign-in cookies are https-only in production. `INSECURE_COOKIES=1` allows plain http, but https is the real fix.
 
 ## Updating
 
 ```bash
 git pull
-npm install
-npm run build
+npm run setup
 ```
 
-Then restart the app (`pm2 restart nova-relay`, or stop and run `npm start` again). Your data and WhatsApp login are
-kept. New database tables and columns are added on start. Back up `DATA_DIR` first.
+Then restart the app. New tables and columns are added on start; your data and WhatsApp login are kept. Back up
+`DATA_DIR` first.
 
 ## Troubleshooting
 
-**The QR code does not show.** It takes about 30 seconds after start; the page says "Starting" until then. If it never
-appears, check the server output for a Chrome error.
+`npm run doctor` catches most of these and prints the fix.
 
-**"No Chrome found for WhatsApp".** The Chrome download during `npm install` was skipped or failed. Run:
+| Problem | Fix |
+| --- | --- |
+| The QR code never appears | It takes about 30 seconds. If it doesn't come, check the server output for a Chrome error, then run `npm run doctor`. |
+| "No Chrome found for WhatsApp" | `npx puppeteer browsers install chrome`, or set `CHROME_PATH`. |
+| Chrome fails on Linux (missing `.so` libraries) | `npx puppeteer browsers install chrome --install-deps` (Debian/Ubuntu, needs sudo). Or install: `libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2` (`libasound2t64` on Ubuntu 24.04). |
+| WhatsApp logged out | You removed the device on your phone. Open **Connect** and scan again. If it keeps failing, stop the app, delete `.wwebjs_auth/session-default` and start again. |
+| "Port 3000 is already in use" | Another program uses it. Stop it, or set `PORT=4000`. |
+| Can't open the app from another computer | It listens on `127.0.0.1` by default. Use a reverse proxy (above), or set `HOST=0.0.0.0` on a trusted network. |
+| Sign-in doesn't stick on a server | You are on plain http. Use https, or set `INSECURE_COOKIES=1`. |
+| `npm start` says there is no build | Run `npm run build` first (or `npm run setup`). |
 
-```bash
-npx puppeteer browsers install chrome
+## How it fits together
+
+```
+server.ts            one HTTP server: Next.js dashboard + Express API (/v1, /mcp, /oauth, /files, /health)
+app/                 Next.js 16 pages and server actions (the dashboard, sign-in, the MCP Allow page)
+components/          React components (ui/ = shared primitives, inbox/, automations/, mcp/)
+lib/                 shared code: db (SQLite/Postgres), ai providers, automations catalogue, MCP catalogue, OpenAPI
+server/              Express routes, MCP server, OAuth, automations, WhatsApp session, scheduler
+scripts/             setup.mjs and doctor.mjs
+tests/               cross-module tests (db, mcp, oauth, openapi); unit tests sit next to the code
 ```
 
-Or set `CHROME_PATH` to a Chrome or Chromium you already have.
-
-**Chrome fails to start on Linux** (errors about missing `.so` libraries). A minimal Linux server may lack the
-libraries Chrome needs. This is not a requirement on Windows or macOS. On Debian or Ubuntu:
-
-```bash
-npx puppeteer browsers install chrome --install-deps
-```
-
-or install them by hand:
-
-```bash
-sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
-  libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2
-```
-
-(On Ubuntu 24.04 the last one is `libasound2t64`.)
-
-**WhatsApp logged out.** This happens if you remove the device under Linked devices on your phone, or WhatsApp ends
-the session. Open **Connect** and scan the new QR code. If it keeps failing, stop the app, delete
-`.wwebjs_auth/session-default`, and start it again.
-
-**Port already in use.** Another program, or another copy of the app, is using port 3000. Stop it, or start on another
-port with `PORT=4000`.
-
-**Sign-in does not stick on a server.** You are on plain http. Put the app behind https (see above), or set
-`INSECURE_COOKIES=1`.
+The WhatsApp session, the campaign scheduler and the automations all run in the same process.
 
 ## Use it responsibly
 
-Nova Relay drives WhatsApp Web through [whatsapp-web.js](https://github.com/pedroslopez/whatsapp-web.js). This is not
-an official WhatsApp API, and WhatsApp can restrict or ban numbers that it sees as automated or spammy. Message only
-people who agreed to hear from you, keep the campaign pacing slow, and do not use it for spam. You are responsible for
-how you use it.
+Nova Relay drives WhatsApp Web through [whatsapp-web.js](https://github.com/pedroslopez/whatsapp-web.js). It is not an
+official WhatsApp API, and WhatsApp can restrict or ban numbers it sees as automated or spammy. Message only people
+who agreed to hear from you, keep campaign pacing slow, and never use it for spam. You are responsible for how you use
+it. Nova Relay is not affiliated with WhatsApp or Meta.
 
-## Contributing and security
+## Contributing, security, license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to work on the code, and [SECURITY.md](SECURITY.md) to report a vulnerability.
+- [CONTRIBUTING.md](CONTRIBUTING.md): set up a development copy and open a pull request.
+- [SECURITY.md](SECURITY.md): report a vulnerability privately.
+- [MIT License](LICENSE).
 
-## License
-
-[MIT](LICENSE)
+Nova Relay is part of the **Nova** family by [PrimeX Meta](https://www.primexmeta.com).

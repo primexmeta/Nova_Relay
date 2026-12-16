@@ -65,7 +65,7 @@ const PAGE = "/whatsapp/automation"
 
 async function callWorker<T>(path: string, init: RequestInit = {}): Promise<T> {
     const token = await getAuthToken()
-    if (!token) throw new Error("Could not authenticate with the worker — check WhatsApp API settings")
+    if (!token) throw new Error("Could not sign the request to the app's API. Restart Nova Relay; if it keeps happening, run npm run doctor")
     let res: Response
     try {
         res = await fetch(`${workerUrl()}/v1${path}`, {
@@ -74,10 +74,10 @@ async function callWorker<T>(path: string, init: RequestInit = {}): Promise<T> {
             headers: { ...init.headers, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         })
     } catch {
-        throw new Error(`Worker is not reachable at ${workerUrl()}`)
+        throw new Error(`The app's API did not answer at ${workerUrl()}. Restart Nova Relay and check the server log`)
     }
     const body = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(body?.message || body?.error || `Worker returned ${res.status}`)
+    if (!res.ok) throw new Error(body?.message || body?.error || `The app's API returned ${res.status}`)
     return body as T
 }
 
@@ -85,7 +85,7 @@ const workerAction = async <T>(path: string, init?: RequestInit): Promise<T | { 
     try {
         return await callWorker<T>(path, init)
     } catch (e) {
-        return { error: e instanceof Error ? e.message : "Worker request failed" }
+        return { error: e instanceof Error ? e.message : "The request to the app's API failed" }
     }
 }
 
@@ -172,7 +172,7 @@ export async function getWorkerStatus(): Promise<WorkerStatus> {
     try {
         return await callWorker<WorkerStatus>("/automations/status")
     } catch (e) {
-        return { worker: "offline", error: e instanceof Error ? e.message : "Worker offline" }
+        return { worker: "offline", error: e instanceof Error ? e.message : "The app's API is offline" }
     }
 }
 

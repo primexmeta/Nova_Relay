@@ -4,10 +4,32 @@
   "private": false,
   "license": "MIT",
   "description": "Self-hosted WhatsApp marketing and automation: campaigns, live inbox, AI automations, REST API and MCP, in one Node process.",
+  "keywords": [
+    "whatsapp",
+    "whatsapp-marketing",
+    "whatsapp-automation",
+    "self-hosted",
+    "inbox",
+    "campaigns",
+    "mcp",
+    "nextjs",
+    "whatsapp-web-js",
+    "open-source"
+  ],
+  "homepage": "https://github.com/primexmeta/marketing_ai_automation#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/primexmeta/marketing_ai_automation.git"
+  },
+  "bugs": {
+    "url": "https://github.com/primexmeta/marketing_ai_automation/issues"
+  },
   "engines": {
     "node": ">=22.13"
   },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "doctor": "node scripts/doctor.mjs",
     "dev": "tsx watch --clear-screen=false --exclude \"./.next/**\" --exclude \"./.wwebjs_auth/**\" --exclude \"./.wwebjs_cache/**\" --exclude \"./node_modules/**\" server.ts",
     "build": "next build",
     "start": "cross-env NODE_ENV=production tsx server.ts",

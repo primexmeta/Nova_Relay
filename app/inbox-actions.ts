@@ -12,7 +12,7 @@ const workerUrl = internalApiUrl
 
 async function callWorker<T>(path: string, body: unknown): Promise<T> {
     const token = await getAuthToken()
-    if (!token) throw new Error("Could not authenticate with the worker — check WhatsApp API settings")
+    if (!token) throw new Error("Could not sign the request to the app's API. Restart Nova Relay; if it keeps happening, run npm run doctor")
     let res: Response
     try {
         res = await fetch(`${workerUrl()}/v1${path}`, {
@@ -22,10 +22,10 @@ async function callWorker<T>(path: string, body: unknown): Promise<T> {
             body: JSON.stringify(body),
         })
     } catch {
-        throw new Error(`Worker is not reachable at ${workerUrl()}`)
+        throw new Error(`The app's API did not answer at ${workerUrl()}. Restart Nova Relay and check the server log`)
     }
     const json = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(json?.message || json?.error || `Worker returned ${res.status}`)
+    if (!res.ok) throw new Error(json?.message || json?.error || `The app's API returned ${res.status}`)
     return json as T
 }
 
@@ -62,15 +62,15 @@ export async function sendInboxMedia(form: FormData) {
     await requireOwner()
     return wrap(async () => {
         const token = await getAuthToken()
-        if (!token) throw new Error("Could not authenticate with the worker — check WhatsApp API settings")
+        if (!token) throw new Error("Could not sign the request to the app's API. Restart Nova Relay; if it keeps happening, run npm run doctor")
         let res: Response
         try {
             res = await fetch(`${workerUrl()}/v1/inbox/media`, { method: "POST", cache: "no-store", headers: { Authorization: `Bearer ${token}` }, body: form })
         } catch {
-            throw new Error(`Worker is not reachable at ${workerUrl()}`)
+            throw new Error(`The app's API did not answer at ${workerUrl()}. Restart Nova Relay and check the server log`)
         }
         const json = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(json?.message || json?.error || `Worker returned ${res.status}`)
+        if (!res.ok) throw new Error(json?.message || json?.error || `The app's API returned ${res.status}`)
         return json as { message: Message | null; wa_message_id: string | null }
     })
 }

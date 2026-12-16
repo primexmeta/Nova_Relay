@@ -49,7 +49,9 @@ them in a public backup:
 
 ## Running it safely
 
-- Put the app behind https (a reverse proxy) before you expose it to the internet. Do not expose the port directly.
+- The app listens on `127.0.0.1` unless you set `HOST`. Keep it that way and put https (a reverse proxy) in front
+  before you expose it to the internet. Do not expose the port directly.
+- Create the owner account as soon as the app is reachable: until it exists, the first visitor can create it.
 - Behind a proxy, set `TRUST_PROXY=1` so rate limits see the real visitor.
 - Set `CORS_ORIGINS` if only some websites should call `/v1` from a browser.
 - Keep Node.js and the app up to date.

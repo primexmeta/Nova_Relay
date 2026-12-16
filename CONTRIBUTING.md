@@ -8,11 +8,14 @@ first so we can agree on the approach before you spend time on it.
 You need Node.js 22.13 or newer. Nothing else: no Docker, no database server, no build tools.
 
 ```bash
-git clone <repo-url> nova-relay
+git clone https://github.com/primexmeta/marketing_ai_automation nova-relay
 cd nova-relay
-npm install
+npm run setup -- --skip-build   # install, download WhatsApp's Chrome, check the machine
 npm run dev
 ```
+
+If anything is off, `npm run doctor` says what and how to fix it. AI agents working on the code should read
+[AGENTS.md](AGENTS.md); it has the same rules in checklist form.
 
 Open http://localhost:3000, create the owner account and, if your change touches WhatsApp, link a test number on
 **Connect**. Use a spare number for development, not your main one.
@@ -27,6 +30,8 @@ page. It is ignored in production builds.
 
 | Script | What it does |
 | --- | --- |
+| `npm run setup` | Install, Chrome download, build and doctor (`-- --skip-build` for development) |
+| `npm run doctor` | Checks the machine and prints fixes (`-- --json` for scripts) |
 | `npm run dev` | Development server with reload |
 | `npm run build` | Production build of the dashboard |
 | `npm start` | Production server (run `npm run build` first) |
@@ -60,6 +65,7 @@ server/              Express API and background services
   config/            Env, logging, Chrome lookup, WhatsApp session
   data/              Data access used by the API and MCP
   inbox/, channels/  Incoming messages and the WhatsApp channel
+scripts/             setup.mjs and doctor.mjs (plain Node, no build needed)
 tests/               Tests that span modules (db, mcp, oauth, openapi)
 ```
 
@@ -96,6 +102,8 @@ Keep each pull request to one change. Small PRs get reviewed faster.
 - Follow the style of the file you are editing. ESLint (`eslint.config.mjs`) is the reference.
 - Short, plain comments that explain why, not what.
 - UI text is short and plain. The app is light mode only.
+- Colours come from the tokens in `app/globals.css`: WhatsApp green for actions, Nova blue for focus and info,
+  `.nova-hero` for page headers. Don't hard-code new colours in components.
 - In tables, the first column is left-aligned and every other column is centred.
 - Every password field has a show/hide toggle.
 - New database tables go in `lib/db/schema.ts` and must work on both SQLite and Postgres.
