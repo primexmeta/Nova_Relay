@@ -54,7 +54,7 @@ The QR code takes about 30 seconds to appear. WhatsApp needs outbound internet a
 
 | Symptom | Fix |
 | --- | --- |
-| `npm ci` fails with `EBADENGINE` or node:sqlite errors | Node is older than 22.13. Upgrade Node. |
+| `npm ci` fails with `EBADENGINE`, node:sqlite errors, `ReferenceError: File is not defined`, or `npm start` says "needs Node.js 22.13" | Node is older than 22.13 (`npm start`, `dev` and `build` check it first). Install Node 22, then `rm -rf node_modules && npm run setup`. |
 | `No Chrome found for WhatsApp` | `npx puppeteer browsers install chrome`, or set `CHROME_PATH=/path/to/chrome` in `.env.local`. |
 | Chrome exits with `error while loading shared libraries` (Linux) | `npx puppeteer browsers install chrome --install-deps` (needs sudo), or `sudo apt-get install -y libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2` (`libasound2t64` on Ubuntu 24.04). |
 | Chrome cannot start as root in a container | Already handled: the app passes `--no-sandbox`. If it still fails, check memory (needs about 1 GB). |
@@ -87,6 +87,10 @@ for Let's Encrypt); those are the only inputs. The domain's DNS `A` record must 
 ```bash
 npm run deploy -- --domain relay.example.com --email you@example.com
 ```
+
+On a fresh server without Node 22 or the code, `scripts/install.sh` does it all (git, Node.js 22 from NodeSource, clone
+to `~/nova-relay`, then this deploy): `curl -fsSL https://raw.githubusercontent.com/primexmeta/marketing_ai_automation/main/scripts/install.sh | bash -s -- --domain relay.example.com --email you@example.com`.
+Do not run `npm audit fix --force`: it downgrades puppeteer and whatsapp-web.js and breaks WhatsApp.
 
 | Step | What it does | If it fails |
 | --- | --- | --- |
@@ -138,7 +142,7 @@ components/          React components; ui/ holds the shared primitives (shadcn s
 lib/                 shared code: db/ (schema.ts, SQLite/Postgres), auth/, ai/, automations/, mcp/, openapi/
 server/              Express app (app.ts), routes/, mcp/, oauth/, automations/, config/ (env, Chrome, WhatsApp
                      session), data/ (queries), helpers/ (scheduler, campaign and outbox senders), inbox/, channels/
-scripts/             setup.mjs, doctor.mjs, deploy.mjs (server with domain and https), uninstall.mjs
+scripts/             install.sh (server one-liner), check-node.mjs, setup.mjs, doctor.mjs, deploy.mjs (server with domain and https), uninstall.mjs
 tests/               cross-module tests; unit tests sit next to the code as *.test.ts
 public/logo.svg      the Nova Relay mark (also app/icon.svg, app/favicon.ico, app/apple-icon.png)
 ```

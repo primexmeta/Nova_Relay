@@ -17,14 +17,15 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/campaigns.png" alt="Nova Relay campaigns page" width="860">
+  <img src="docs/screenshots/inbox.png" alt="Nova Relay inbox" width="900">
 </p>
 
 ---
 
 Link your WhatsApp number by QR code, then run everything from one dashboard:
 
-- **Inbox**: answer chats live, with media, voice notes, replies, reactions and group chats, in a WhatsApp Web layout.
+- **Inbox**: answer chats live, with media, voice notes, replies, reactions and group chats, in a WhatsApp Web layout
+  (light and dark, like WhatsApp). Your earlier chats are imported from the phone.
 - **Contacts and audiences**: import from a spreadsheet, group into audiences, export.
 - **Templates**: reusable messages with variables and a phone preview.
 - **Campaigns**: send a template to an audience or to groups, paced with random delays, and follow every send.
@@ -35,8 +36,132 @@ Link your WhatsApp number by QR code, then run everything from one dashboard:
 - **AI**: any provider (Anthropic, OpenAI, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, a local Ollama or
   any OpenAI-compatible server), with a model per feature.
 - **REST API** under `/v1` with built-in docs, and **MCP** at `/mcp` so Claude, Cursor and other AI apps can use it.
+- **Light and dark themes** and a sidebar that collapses to icons.
 
 No Docker, no database server, no cloud account. The database is Node's built-in SQLite (Postgres is optional).
+
+**Contents:** [Install on a server (one command)](#install-on-a-server-one-command) ·
+[Install on your computer](#install-on-your-computer) · [Set it up with an AI agent](#set-it-up-with-an-ai-agent) ·
+[First run](#first-run) · [Tour](#tour) · [Commands](#commands) · [Configuration](#configuration) ·
+[REST API](#rest-api) · [MCP](#mcp) · [Server details](#server-details) · [Updating](#updating) ·
+[Uninstalling](#uninstalling) · [Troubleshooting](#troubleshooting)
+
+## Install on a server (one command)
+
+Use this to run Nova Relay around the clock on a VPS with your own domain and https. That's also what claude.ai,
+Claude Desktop and Cursor need to reach it over MCP.
+
+**Before you start**
+
+| You need | Details |
+| --- | --- |
+| A server | Ubuntu 22.04 or 24.04, or Debian 12, with **2 GB of memory** or more and root or sudo access. Any provider works (Hetzner, DigitalOcean, AWS Lightsail, Contabo...). |
+| A domain or subdomain | For example `relay.example.com`. At your DNS provider add an **A record**: `relay.example.com` → the server's public IP. Wait until it resolves (`ping relay.example.com` shows the IP). |
+| Open ports | **80 and 443** in your provider's firewall (security group), if it has one. |
+
+**Install**
+
+Log in to the server (`ssh root@your-server-ip`), then paste this, with your domain and email:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/primexmeta/marketing_ai_automation/main/scripts/install.sh | bash -s -- --domain relay.example.com --email you@example.com
+```
+
+It takes 5 to 10 minutes and does everything:
+
+1. installs `git`, `curl` and **Node.js 22** (from NodeSource) when they are missing or too old;
+2. downloads the code to `~/nova-relay` (or updates it when it is already there);
+3. installs the packages, downloads the Chrome that WhatsApp runs in and builds the app;
+4. sets `APP_PUBLIC_URL=https://relay.example.com` and `TRUST_PROXY=1` in `.env.local`;
+5. installs the system libraries Chrome needs;
+6. sets up [Caddy](https://caddyserver.com/) with a free Let's Encrypt certificate (add `--proxy nginx` if nginx
+   already serves other sites on this server);
+7. runs the app as the `nova-relay` **systemd service**: it starts on boot and restarts if it stops;
+8. opens ports 80 and 443 in ufw (when ufw is on) and checks https, MCP sign-in and the API from the outside.
+
+It ends with `Done.` and the addresses below. If a step fails, it says why and how to fix it; run
+the same command again after fixing it, finished steps are skipped.
+
+**Then, right away:** open `https://relay.example.com` and create the owner account. Until it exists, the first
+visitor gets to create it. Then link WhatsApp ([First run](#first-run)).
+
+| What | Where |
+| --- | --- |
+| Dashboard | `https://relay.example.com` |
+| MCP for AI apps | `https://relay.example.com/mcp` |
+| REST API | `https://relay.example.com/v1` with the `x-api-key` header (key on the **API** page) |
+| Logs | `journalctl -u nova-relay -f` |
+| Restart | `sudo systemctl restart nova-relay` |
+| Check everything | `cd ~/nova-relay && npm run deploy -- --check` |
+| Update to the latest version | Paste the same install command again |
+
+<details>
+<summary>Prefer to read the script first, or to run the steps yourself?</summary>
+
+The installer is [`scripts/install.sh`](scripts/install.sh). The same steps by hand, as root:
+
+```bash
+apt-get update && apt-get install -y git curl ca-certificates
+```
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs
+```
+
+```bash
+git clone https://github.com/primexmeta/marketing_ai_automation ~/nova-relay
+```
+
+```bash
+cd ~/nova-relay && npm run deploy -- --domain relay.example.com --email you@example.com
+```
+
+Installer options: `--dir /path` (default `~/nova-relay`), `--proxy nginx`, `--port 3000`, `--dry-run` (only write
+`.env.local` and the config files in `deploy/generated/`). Without `--domain` it only installs and builds; the app
+then listens on `127.0.0.1` and is not reachable from outside.
+
+</details>
+
+## Install on your computer
+
+For trying it out, or using it from your own Mac or PC. It runs while your computer is on.
+
+**1. Install Node.js 22** (22.13 or newer) and git:
+
+| System | How |
+| --- | --- |
+| macOS | `brew install node@22 git`, or the installer from [nodejs.org](https://nodejs.org) |
+| Windows | The **LTS** installer from [nodejs.org](https://nodejs.org) and [Git for Windows](https://git-scm.com/download/win). Use PowerShell for the commands below. |
+| Ubuntu / Debian | `curl -fsSL https://deb.nodesource.com/setup_22.x \| sudo -E bash - && sudo apt-get install -y nodejs git` |
+| With nvm | `nvm install 22 && nvm use 22` (the repository has an `.nvmrc`) |
+
+Check it with `node --version`: it must print `v22.13.0` or higher.
+
+**2. Get the code and set it up:**
+
+```bash
+git clone https://github.com/primexmeta/marketing_ai_automation nova-relay
+```
+
+```bash
+cd nova-relay
+```
+
+```bash
+npm run setup
+```
+
+`npm run setup` installs the packages, downloads the Chrome that WhatsApp runs in (about 300 MB), builds the app and
+checks everything. It ends with `Ready.` It is safe to run again; it skips what is already done.
+
+**3. Start it:**
+
+```bash
+npm start
+```
+
+Open **http://localhost:3000**. To stop it, press **Ctrl+C** in that terminal. For development use
+`npm run setup -- --skip-build` and then `npm run dev`.
 
 ## Set it up with an AI agent
 
@@ -49,44 +174,46 @@ start the app, and confirm http://localhost:3000/health answers. Then tell me to
 create the owner account and scan the WhatsApp QR code on the Connect page.
 ```
 
-[AGENTS.md](AGENTS.md) is written for agents: every step, the command that checks it, what success looks like and
-the fix for each known failure. `npm run doctor -- --json` gives them a machine-readable health report.
+On a server, ask it to deploy instead: *"...and deploy it with `npm run deploy -- --domain relay.example.com`"*.
+[AGENTS.md](AGENTS.md) is written for agents: every step, the command that checks it, what success looks like and the
+fix for each known failure. `npm run doctor -- --json` gives them a machine-readable health report.
 
-## Quick start (by hand)
+## First run
 
-You need **Node.js 22.13 or newer** and about 1 GB of free RAM. That's all.
-
-```bash
-git clone https://github.com/primexmeta/marketing_ai_automation nova-relay
-cd nova-relay
-npm run setup      # installs, downloads WhatsApp's Chrome, builds, then checks everything
-npm start          # http://localhost:3000
-```
-
-`npm run setup` is safe to run again; it skips what is already done. For development use
-`npm run setup -- --skip-build` and then `npm run dev`.
-
-Then, in the browser, a short guided setup takes you through it:
+A short guided setup opens in the browser:
 
 1. **Create the owner account.** The first visit asks for an email and a password. Only this account can sign in.
-2. **Link WhatsApp.** Right after sign-up the welcome screen shows the QR code. On your phone open WhatsApp, go to
-   **Settings > Linked devices > Link a device** and scan it. The login is saved. You can skip this and do it later
-   on **Connect**; until a number is linked, the dashboard shows a reminder.
-3. **Optional: add an AI provider.** The welcome screen offers it; it lives on the **AI** page. Keys are checked
-   with the provider and stored encrypted.
-
-Something not working? Run `npm run doctor`. It checks Node, dependencies, Chrome, the data folder, the port and
-more, and prints the fix for each problem.
+2. **Link WhatsApp.** The welcome screen shows a QR code within about 30 seconds. On your phone open WhatsApp, go to
+   **Settings > Linked devices > Link a device** and scan it. The login is saved, and your recent chats are imported
+   into the inbox. You can skip this and do it later on **Connect**.
+3. **Optional: add an AI provider** for AI replies and the AI automations. It lives on the **AI** page; keys are
+   checked with the provider and stored encrypted.
 
 <p align="center">
-  <img src="docs/screenshots/automation.png" alt="Automations page" width="420">
-  <img src="docs/screenshots/mcp.png" alt="MCP page" width="420">
+  <img src="docs/screenshots/sign-up.png" alt="Create the owner account" width="440">
+  <img src="docs/screenshots/welcome.png" alt="Link WhatsApp by scanning the QR code" width="440">
 </p>
+
+Something not working? Run `npm run doctor`. It checks Node, the packages, Chrome, the data folder, the port and
+more, and prints the fix for each problem.
+
+## Tour
+
+| | |
+| --- | --- |
+| <img src="docs/screenshots/campaigns.png" alt="Campaigns" width="440"><br>**Campaigns**: sent, delivered and read for every send | <img src="docs/screenshots/automations.png" alt="Automations" width="440"><br>**Automations**: 21 cards, switch on what you need |
+| <img src="docs/screenshots/inbox-dark.png" alt="Inbox in dark mode" width="440"><br>**Inbox** in dark mode, with WhatsApp's colours | <img src="docs/screenshots/lead-capture.png" alt="Lead capture" width="440"><br>**Lead capture**: the AI builds a lead list from chats |
+| <img src="docs/screenshots/contacts.png" alt="Contacts" width="440"><br>**Contacts**, with AI auto-reply per contact | <img src="docs/screenshots/templates.png" alt="Templates" width="440"><br>**Templates** with `{{variables}}` |
+| <img src="docs/screenshots/ai.png" alt="AI providers" width="440"><br>**AI**: any provider, a model per job | <img src="docs/screenshots/mcp.png" alt="MCP" width="440"><br>**MCP**: one-click setup for Claude, Cursor and others |
+| <img src="docs/screenshots/campaigns-dark.png" alt="Dark theme" width="440"><br>**Dark theme**: Light, Dark or System from the top bar | <img src="docs/screenshots/collapsed-dark.png" alt="Collapsed sidebar" width="440"><br>The **sidebar collapses** to icons |
+
+The screenshots use made-up demo data.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
+| `scripts/install.sh` | On a Debian/Ubuntu server: Node.js 22, the code and `npm run deploy` in one go ([Install on a server](#install-on-a-server-one-command)). |
 | `npm run setup` | One-time setup: install, Chrome, build, doctor. Add `-- --skip-build` for development. |
 | `npm run doctor` | Checks the machine and prints fixes. `-- --json` for scripts and agents. Exit code 1 on a problem. |
 | `npm run deploy -- --domain <domain>` | On a Linux server: https, a systemd service and checks ([Running on a server](#running-on-a-server)). `-- --check` tests a running server. |
@@ -146,49 +273,15 @@ MCP is one URL, `<your address>/mcp`, with OAuth sign-in:
 On a server, set `APP_PUBLIC_URL` to the https address; AI apps must use exactly that host. For an AI app on the same
 machine, `npm run --silent mcp:stdio` starts a stdio server as the owner with every tool and no sign-in.
 
-## Running on a server
+## Server details
 
-To use Nova Relay from anywhere, and to connect AI apps such as claude.ai, Claude Desktop or Cursor over MCP, run it
-on an always-on Linux server (a VPS) with your own domain and https. One command sets it all up.
-
-**You need:** a server with Ubuntu or Debian and at least 2 GB of memory, and a domain or subdomain you control
-(here `relay.example.com`).
-
-1. **Point the domain at the server.** At your DNS provider, add an `A` record: `relay.example.com` → the server's
-   public IP. Allow ports 80 and 443 in your provider's firewall, if it has one.
-2. **Get the code and Node.js 22** on the server (as the user that should run the app, or as root):
-
-   ```bash
-   git clone https://github.com/primexmeta/marketing_ai_automation nova-relay && cd nova-relay
-   ```
-
-3. **Deploy:**
-
-   ```bash
-   npm run deploy -- --domain relay.example.com --email you@example.com
-   ```
-
-   It installs and builds the app, sets `APP_PUBLIC_URL` and `TRUST_PROXY` in `.env.local`, installs Chrome's
-   system libraries, sets up [Caddy](https://caddyserver.com/) with a free Let's Encrypt certificate, runs the app as
-   a `nova-relay` systemd service (starts on boot, restarts if it stops), opens ports 80 and 443 in ufw, and then
-   checks https, MCP sign-in and the API from the outside. It uses `sudo` for the system steps and is safe to run
-   again. Already running nginx for other sites? Add `--proxy nginx` (it uses certbot for the certificate).
-
-4. **Create the owner account right away** at `https://relay.example.com`. Until it exists, the first visitor gets
-   to create it. Then scan the WhatsApp QR code on the welcome screen.
-
-Then:
-
-| What | Where |
-| --- | --- |
-| Dashboard | `https://relay.example.com` |
-| MCP | `https://relay.example.com/mcp`: add it to your AI app; it signs in through the dashboard |
-| REST API | `https://relay.example.com/v1` with the `x-api-key` header (key on the API page) |
-| Logs | `journalctl -u nova-relay -f` |
-| Check everything | `npm run deploy -- --check` |
+[Install on a server](#install-on-a-server-one-command) covers the usual case. `npm run deploy` is what the installer
+runs once Node.js and the code are in place; run it yourself from `~/nova-relay` to change the domain or proxy:
+`npm run deploy -- --domain relay.example.com [--email you@example.com] [--proxy caddy|nginx] [--port 3000]`. It uses
+`sudo` for the system steps and is safe to run again.
 
 <details>
-<summary>Doing it by hand, or on another Linux</summary>
+<summary>Without apt or systemd (another Linux), or doing it by hand</summary>
 
 `npm run deploy -- --domain relay.example.com --dry-run` only writes `.env.local` and three files in
 `deploy/generated/` for your domain, paths and user, and prints the remaining steps:
@@ -216,14 +309,30 @@ Sign-in cookies are https-only in production. `INSECURE_COOKIES=1` allows plain 
 
 ## Updating
 
+Back up `DATA_DIR` first (see [Data and backups](#data-and-backups)). Your data and WhatsApp login are kept; new
+tables and columns are added on start.
+
+**On a server installed with the one command:** paste the [install command](#install-on-a-server-one-command) again.
+It pulls the new code, installs the new packages, rebuilds, restarts the service and checks it. Or, from
+`~/nova-relay`:
+
+```bash
+git pull && npm run deploy -- --domain relay.example.com
+```
+
+**On your computer:** stop the app (Ctrl+C), then:
+
 ```bash
 git pull
+```
+
+```bash
 npm run setup
 ```
 
-Then restart the app. On a server set up with `npm run deploy`, run `git pull && npm run deploy -- --domain
-relay.example.com` instead: it rebuilds, restarts the service and checks it. New tables and columns are added on start; your data and WhatsApp login are kept. Back up
-`DATA_DIR` first.
+```bash
+npm start
+```
 
 ## Uninstalling
 
@@ -255,7 +364,10 @@ share). Node.js, Caddy, nginx, certbot and firewall rules stay installed. Then d
 
 | Problem | Fix |
 | --- | --- |
-| The QR code never appears | It takes about 30 seconds. If it doesn't come, check the server output for a Chrome error, then run `npm run doctor`. |
+| `ReferenceError: File is not defined`, `node:sqlite` errors or "Nova Relay needs Node.js 22.13" | Node.js is too old (often 18 or 20 from the system packages). Install Node.js 22 ([Install on your computer](#install-on-your-computer), step 1), then `rm -rf node_modules && npm run setup`. On a server, the [install command](#install-on-a-server-one-command) does this for you. |
+| `npm install` prints `deprecated` warnings and "N vulnerabilities" | Expected: they come from packages that WhatsApp Web and spreadsheet import depend on. Don't run `npm audit fix --force`: it downgrades those packages and breaks WhatsApp. Use `npm run setup`, which runs `npm ci` from the lockfile. |
+| The QR code never appears | It takes about 30 seconds. If it doesn't come, check the server output (`journalctl -u nova-relay -n 80` on a server) for a Chrome error, then run `npm run doctor`. The machine needs internet access to `web.whatsapp.com`. |
+| macOS: "Failed to launch the browser process" | macOS blocked the downloaded Chrome. Install Google Chrome from google.com/chrome: Nova Relay uses it automatically. |
 | "No Chrome found for WhatsApp" | `npx puppeteer browsers install chrome`, or set `CHROME_PATH`. |
 | Chrome fails on Linux (missing `.so` libraries) | `npx puppeteer browsers install chrome --install-deps` (Debian/Ubuntu, needs sudo). Or install: `libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2` (`libasound2t64` on Ubuntu 24.04). |
 | WhatsApp logged out | You removed the device on your phone. Open **Connect** and scan again. If it keeps failing, stop the app, delete `.wwebjs_auth/session-default` and start again. |
@@ -272,7 +384,7 @@ app/                 Next.js 16 pages and server actions (the dashboard, sign-in
 components/          React components (ui/ = shared primitives, inbox/, automations/, mcp/)
 lib/                 shared code: db (SQLite/Postgres), ai providers, automations catalogue, MCP catalogue, OpenAPI
 server/              Express routes, MCP server, OAuth, automations, WhatsApp session, scheduler
-scripts/             setup.mjs and doctor.mjs
+scripts/             install.sh (server one-liner), setup.mjs, doctor.mjs, deploy.mjs, uninstall.mjs
 tests/               cross-module tests (db, mcp, oauth, openapi); unit tests sit next to the code
 ```
 
