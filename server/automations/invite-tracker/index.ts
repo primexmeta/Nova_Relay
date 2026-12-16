@@ -1,5 +1,13 @@
 import type { Client, GroupNotification } from "whatsapp-web.js";
-import { log, sendMessageWithRetry } from "../../config";
+import { log, sendMessageWithRetry as sendRaw } from "../../config";
+import { insertAutoReplyLog } from "../../data/src/automation/autoReplyLog";
+
+/** Sends and records the message in the automation log. */
+const sendMessageWithRetry: typeof sendRaw = async (client, chatId, text, opts) => {
+    const sent = await sendRaw(client, chatId, text, opts);
+    void insertAutoReplyLog({ platform: "whatsapp", contact_identifier: chatId, reply_type: "invite_tracker", reply_text: typeof text === "string" ? text : null });
+    return sent;
+};
 import { deleteAutomationState, getAutomation, getAutomationState, listAutomationState, setAutomationState } from "../store";
 import { zonedNow } from "../lib/time";
 import { botIdForms } from "../automod/ids";

@@ -1,12 +1,33 @@
 export const dynamic = "force-dynamic";
 
-import { getWhatsAppSendingLog, getWhatsAppAutomationLog } from "@/app/logs-actions";
+import { getWhatsAppSendingLog, getWhatsAppAutomationLog, getWhatsAppSentMessages, getWhatsAppQueue } from "@/app/logs-actions";
 import { LogTable, LogColumn } from "@/components/log-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { MessageCircle, Send, Bot } from "lucide-react";
+import { MessageCircle, Send, Bot, Megaphone, Clock } from "lucide-react";
 
 const PAGE_SIZE = 50;
 const BASE = "/logs/whatsapp";
+const TABS = ["all", "queue", "sending", "automation"] as const;
+type Tab = (typeof TABS)[number];
+
+// every message sent from the number, wherever it came from
+const sentColumns: LogColumn[] = [
+    { key: "contact", label: "To", type: "contact" },
+    { key: "preview", label: "Message", type: "text-truncate", maxWidth: "320px" },
+    { key: "source", label: "From", type: "source" },
+    { key: "status", label: "Status", type: "status" },
+    { key: "created_at", label: "Sent", type: "timestamp" },
+    { key: "error", label: "Error", type: "error" },
+];
+
+// what the API, MCP and the AI assistant queued
+const queueColumns: LogColumn[] = [
+    { key: "contact", label: "To", type: "contact" },
+    { key: "message_body", label: "Message", type: "text-truncate", maxWidth: "320px" },
+    { key: "status", label: "Status", type: "status" },
+    { key: "created_at", label: "Queued", type: "timestamp" },
+    { key: "execution_time", label: "Sends at", type: "timestamp" },
+];
 
 const sendingColumns: LogColumn[] = [
     { key: "contact", label: "Recipient", type: "contact" },
@@ -30,13 +51,19 @@ const automationColumns: LogColumn[] = [
 export default async function WhatsAppLogsPage({
     searchParams,
 }: {
-    searchParams: Promise<{ sp?: string; ap?: string }>;
+    searchParams: Promise<{ tab?: string; mp?: string; qp?: string; sp?: string; ap?: string }>;
 }) {
     const params = await searchParams;
-    const sp = Math.max(1, parseInt(params.sp ?? "1", 10));
-    const ap = Math.max(1, parseInt(params.ap ?? "1", 10));
+    const pageOf = (v?: string) => Math.max(1, parseInt(v ?? "1", 10) || 1);
+    const tab: Tab = (TABS as readonly string[]).includes(params.tab ?? "") ? (params.tab as Tab) : "all";
+    const mp = pageOf(params.mp);
+    const qp = pageOf(params.qp);
+    const sp = pageOf(params.sp);
+    const ap = pageOf(params.ap);
 
-    const [sending, automation] = await Promise.all([
+    const [sent, queue, sending, automation] = await Promise.all([
+        getWhatsAppSentMessages(mp, PAGE_SIZE),
+        getWhatsAppQueue(qp, PAGE_SIZE),
         getWhatsAppSendingLog(sp, PAGE_SIZE),
         getWhatsAppAutomationLog(ap, PAGE_SIZE),
     ]);
@@ -51,31 +78,63 @@ export default async function WhatsAppLogsPage({
                     </div>
                     <div>
                         <h1 className="text-lg font-bold text-white">WhatsApp Logs</h1>
-                        <p className="text-white/80 text-sm">Campaign sending history and automation replies</p>
+                        <p className="text-white/80 text-sm">Every message sent from your number, the API queue, campaign sends and automation replies</p>
                     </div>
                 </div>
             </div>
 
-            <Tabs defaultValue="sending" className="w-full">
-                <TabsList className="w-full h-12 bg-muted/50 border border-border rounded-xl p-1 grid grid-cols-2 gap-1">
-                    <TabsTrigger value="sending" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground h-full gap-2 text-sm font-medium transition-all">
+            <Tabs defaultValue={tab} className="w-full">
+                <TabsList className="w-full h-auto sm:h-12 bg-muted/50 border border-border rounded-xl p-1 grid grid-cols-2 sm:grid-cols-4 gap-1">
+                    <TabsTrigger value="all" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground h-10 sm:h-full gap-2 text-sm font-medium transition-all">
                         <Send className="h-3.5 w-3.5 text-[#25D366]" />
-                        <span>Sending Log</span>
-                        <span className="ml-1 text-[10px] font-semibold bg-[#25D366]/10 text-[#25D366] rounded-full px-2 py-0.5">{sending.total}</span>
+                        <span>All sent</span>
+                        <span className="ml-1 text-[10px] font-semibold bg-[#25D366]/10 text-[#128C7E] dark:text-[#25D366] rounded-full px-2 py-0.5">{sent.total}</span>
                     </TabsTrigger>
-                    <TabsTrigger value="automation" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground h-full gap-2 text-sm font-medium transition-all">
+                    <TabsTrigger value="queue" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground h-10 sm:h-full gap-2 text-sm font-medium transition-all">
+                        <Clock className="h-3.5 w-3.5 text-amber-500" />
+                        <span>API queue</span>
+                        <span className="ml-1 text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 rounded-full px-2 py-0.5">{queue.total}</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="sending" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground h-10 sm:h-full gap-2 text-sm font-medium transition-all">
+                        <Megaphone className="h-3.5 w-3.5 text-[#4395F9]" />
+                        <span>Campaign sends</span>
+                        <span className="ml-1 text-[10px] font-semibold bg-[#4395F9]/10 text-[#1D5FD6] dark:text-[#8bbcff] rounded-full px-2 py-0.5">{sending.total}</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="automation" className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-sm data-[state=active]:text-foreground h-10 sm:h-full gap-2 text-sm font-medium transition-all">
                         <Bot className="h-3.5 w-3.5 text-teal-600" />
-                        <span>Automation Log</span>
+                        <span>Automation replies</span>
                         <span className="ml-1 text-[10px] font-semibold bg-teal-100 text-teal-600 rounded-full px-2 py-0.5">{automation.total}</span>
                     </TabsTrigger>
                 </TabsList>
+
+                <TabsContent value="all" className="mt-4">
+                    <div className="border border-border rounded-xl bg-card overflow-hidden">
+                        <div className="p-5">
+                            <p className="mb-3 text-xs text-muted-foreground">Every message sent from your linked number since it was connected: from the phone, the dashboard, campaigns, the API, the AI assistant and automations.</p>
+                            <LogTable rows={sent.rows} columns={sentColumns} total={sent.total}
+                                page={mp} pageSize={PAGE_SIZE} basePath={`${BASE}?tab=all`} pageParam="mp"
+                                emptyMessage="No messages sent yet. Send one from the inbox, or link WhatsApp on Connect so its chats are imported." />
+                        </div>
+                    </div>
+                </TabsContent>
+
+                <TabsContent value="queue" className="mt-4">
+                    <div className="border border-border rounded-xl bg-card overflow-hidden">
+                        <div className="p-5">
+                            <p className="mb-3 text-xs text-muted-foreground">Messages the REST API, MCP and the AI assistant queued. They go out one by one, keeping to the cooldown and break limits in Settings.</p>
+                            <LogTable rows={queue.rows} columns={queueColumns} total={queue.total}
+                                page={qp} pageSize={PAGE_SIZE} basePath={`${BASE}?tab=queue`} pageParam="qp"
+                                emptyMessage="Nothing queued through the API, MCP or the AI assistant yet." />
+                        </div>
+                    </div>
+                </TabsContent>
 
                 <TabsContent value="sending" className="mt-4">
                     <div className="border border-border rounded-xl bg-card overflow-hidden">
                         <div className="p-5">
                             <LogTable rows={sending.rows} columns={sendingColumns} total={sending.total}
-                                page={sp} pageSize={PAGE_SIZE} basePath={BASE} pageParam="sp"
-                                emptyMessage="No WhatsApp campaign messages sent yet." />
+                                page={sp} pageSize={PAGE_SIZE} basePath={`${BASE}?tab=sending`} pageParam="sp"
+                                emptyMessage="No campaign messages sent yet. Campaigns are on the Campaigns page." />
                         </div>
                     </div>
                 </TabsContent>
@@ -84,8 +143,8 @@ export default async function WhatsAppLogsPage({
                     <div className="border border-border rounded-xl bg-card overflow-hidden">
                         <div className="p-5">
                             <LogTable rows={automation.rows} columns={automationColumns} total={automation.total}
-                                page={ap} pageSize={PAGE_SIZE} basePath={BASE} pageParam="ap"
-                                emptyMessage="No automated WhatsApp replies sent yet." />
+                                page={ap} pageSize={PAGE_SIZE} basePath={`${BASE}?tab=automation`} pageParam="ap"
+                                emptyMessage="No automatic replies yet. Switch automations on in Automation; their replies show here." />
                         </div>
                     </div>
                 </TabsContent>

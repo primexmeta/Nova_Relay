@@ -1,6 +1,7 @@
 import type { Client, GroupNotification } from "whatsapp-web.js";
 import { log, sendMessageWithRetry } from "../../config";
 import { getAutomation } from "../store";
+import { insertAutoReplyLog } from "../../data/src/automation/autoReplyLog";
 import { isExcludedNumber } from "../prompt-based/decide";
 import { botIdForms, idFormsOf } from "../automod/ids";
 import { normalizeGroupWelcomeConfig, type GroupWelcomeConfig } from "./config";
@@ -51,6 +52,7 @@ export const handleGroupWelcome = async (client: Client, n: GroupNotification): 
         try {
             const text = renderWelcome(config.welcome_message, { member: mentionOf(member), group });
             await sendMessageWithRetry(client, n.chatId, text, { mentions: [member] });
+            void insertAutoReplyLog({ platform: "whatsapp", contact_identifier: n.chatId, reply_type: "group_welcome", trigger_text: `${member} joined`, reply_text: text });
             log.info(`[GroupWelcome] welcomed ${member} in ${n.chatId}`);
         } catch (e) {
             log.error(`[GroupWelcome] ${n.chatId}: ${e instanceof Error ? e.message : e}`);

@@ -18,7 +18,7 @@ export type LogRow = Record<string, any>;
 export interface LogColumn {
     key: string;
     label: string;
-    type?: "contact" | "campaign" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "platform" | "latency" | "cost" | "tokens" | "default" | "text";
+    type?: "contact" | "campaign" | "source" | "status" | "timestamp" | "error" | "text-mono" | "text-truncate" | "platform" | "latency" | "cost" | "tokens" | "default" | "text";
     maxWidth?: string;
     render?: (value: LogRow[string], row: LogRow) => React.ReactNode;
 }
@@ -46,6 +46,13 @@ const STATUS_COLORS: Record<string, string> = {
     conditional_flow: "bg-emerald-100 text-emerald-700",
     fallback: "bg-orange-100 text-orange-700",
     opt_out_ack: "bg-gray-100 text-gray-600",
+    queued: "bg-yellow-100 text-yellow-700",
+};
+
+const SOURCES: Record<string, { label: string; cls: string }> = {
+    campaign: { label: "Campaign", cls: "bg-[#4395F9]/10 text-[#1D5FD6] dark:text-[#8bbcff]" },
+    inbox: { label: "Dashboard inbox", cls: "bg-[#25D366]/10 text-[#128C7E] dark:text-[#25D366]" },
+    other: { label: "Phone, API or automation", cls: "bg-muted text-muted-foreground" },
 };
 
 export function StatusBadge({ value }: { value: string }) {
@@ -78,7 +85,7 @@ export function LogTable({
     const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-    const pageUrl = (p: number) => `${basePath}?${pageParam}=${p}`;
+    const pageUrl = (p: number) => `${basePath}${basePath.includes("?") ? "&" : "?"}${pageParam}=${p}`;
 
     const toggleRow = (index: number) => {
         const newExpandedRows = new Set(expandedRows);
@@ -111,6 +118,15 @@ export function LogTable({
             }
             case "campaign":
                 return row.campaign?.name ?? <span className="text-muted-foreground/40">—</span>;
+
+            case "source": {
+                const s = SOURCES[value] ?? SOURCES.other!;
+                return (
+                    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${s.cls}`}>
+                        {row.campaign?.name ? `${s.label}: ${row.campaign.name}` : s.label}
+                    </span>
+                );
+            }
             
             case "status":
                 return <StatusBadge value={value} />;

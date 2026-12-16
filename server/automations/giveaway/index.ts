@@ -1,5 +1,13 @@
 import type { Client } from "whatsapp-web.js";
-import { getWhatsAppClient, log, sendMessageWithRetry } from "../../config";
+import { getWhatsAppClient, log, sendMessageWithRetry as sendRaw } from "../../config";
+import { insertAutoReplyLog } from "../../data/src/automation/autoReplyLog";
+
+/** Sends and records the message in the automation log. */
+const sendMessageWithRetry: typeof sendRaw = async (client, chatId, text, opts) => {
+    const sent = await sendRaw(client, chatId, text, opts);
+    void insertAutoReplyLog({ platform: "whatsapp", contact_identifier: chatId, reply_type: "giveaway", reply_text: typeof text === "string" ? text : null });
+    return sent;
+};
 import { idFormsOf } from "../automod/ids";
 import { isOptedOut } from "../../data/src/optOuts/optOuts";
 import { deleteAutomationState, getAutomation, getAutomationState, listAutomationState, setAutomationState } from "../store";

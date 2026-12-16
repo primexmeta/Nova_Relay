@@ -1,4 +1,7 @@
 import { log } from "../../config";
+import { insertAutoReplyLog } from "../../data/src/automation/autoReplyLog";
+const logged = (chatId: string, text: string | null, trigger: string | null = null) =>
+    void insertAutoReplyLog({ platform: "whatsapp", contact_identifier: chatId, reply_type: "engagement", trigger_text: trigger, reply_text: text });
 import type { Channel, ChatSender } from "../../channels/types";
 import { senderForChannel } from "../../channels";
 import { deleteAutomationState, getAutomation, getAutomationState, listAutomationState, setAutomationState } from "../store";
@@ -64,7 +67,7 @@ const recipientsFor = async (_sender: ChatSender, scope: string): Promise<string
 
 const broadcast = async (sender: ChatSender, recipients: string[], text: string, mentions: string[] = []) => {
     for (const chatId of recipients) {
-        await sender.sendText(chatId, text, mentions.length ? { mentions } : undefined).catch((e) =>
+        await sender.sendText(chatId, text, mentions.length ? { mentions } : undefined).then(() => logged(chatId, text)).catch((e) =>
             log.error(`[Engagement] send to ${chatId}: ${e instanceof Error ? e.message : e}`));
     }
 };
@@ -75,6 +78,7 @@ const sendMenus = async (sender: ChatSender, recipients: string[], title: string
     for (const chatId of recipients) {
         try {
             const sent = await sender.sendMenu(chatId, title, labels, { multiple });
+            logged(chatId, `${title}\n${labels.map((l) => `• ${l}`).join("\n")}`);
             if (sent.id) {
                 await set(`poll:${sent.id}`, { ...link, labels } satisfies PollLink);
                 firstId ??= sent.id;
@@ -233,7 +237,7 @@ export const handleEngagementMessage = async (sender: ChatSender, ev: Engagement
     const scope = ev.chatId;
     const today = zonedNow(new Date(), config.timezone).date;
     const reply = (text: string, mentions: string[] = []) =>
-        sender.sendText(ev.chatId, text, { quotedMessageId: ev.messageId, ...(mentions.length ? { mentions } : {}) });
+        sender.sendText(ev.chatId, text, { quotedMessageId: ev.messageId, ...(mentions.length ? { mentions } : {}) }).then((r) => { logged(ev.chatId, text); return r });
     const react = (emoji: string) => sender.react(ev.chatId, ev.messageId, emoji).catch(() => {});
 
     for (const a of config.items) {

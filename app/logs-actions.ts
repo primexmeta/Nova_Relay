@@ -1,7 +1,7 @@
 "use server";
 
 import { requireOwner } from "@/lib/require-user"
-import { listSendingLog, listAutoReplies, listAiInteractions, getAiCosts, type AiCostSummary as Summary } from "@/server/data/src/logs/logs"
+import { listSendingLog, listSentMessages, listQueuedSends, listAutoReplies, listAiInteractions, getAiCosts, type AiCostSummary as Summary } from "@/server/data/src/logs/logs"
 
 // The logs pages read through the same service functions as /v1/logs and the analytics MCP tools.
 
@@ -11,6 +11,20 @@ export type AiCostSummary = Summary
 const unwrap = <T,>(r: { data?: T; error?: string; message?: string }): T => {
     if (r.error !== undefined || r.data === undefined) throw new Error(r.message ?? "Could not read the log")
     return r.data
+}
+
+// ─── Every message sent, and the API queue ─────────────────────────────────
+
+export async function getWhatsAppSentMessages(page = 1, pageSize = 50) {
+    await requireOwner()
+    const { rows, total } = unwrap(await listSentMessages({ page, page_size: pageSize }))
+    return { rows, total }
+}
+
+export async function getWhatsAppQueue(page = 1, pageSize = 50) {
+    await requireOwner()
+    const { rows, total } = unwrap(await listQueuedSends({ page, page_size: pageSize }))
+    return { rows, total }
 }
 
 // ─── WhatsApp Sending Log ──────────────────────────────────────────────────
