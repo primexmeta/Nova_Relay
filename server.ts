@@ -20,7 +20,7 @@ dotenv.config({ path: ".env", quiet: true });
 // APP_SECRET and MCP_API_KEY: from the environment, or generated once into DATA_DIR on first run
 ensureSecrets();
 
-const API_PREFIXES = ["/v1", "/mcp", "/health", "/files", "/api/db", "/api/realtime",
+const API_PREFIXES = ["/v1", "/mcp", "/health", "/files", "/api/db", "/api/realtime", "/api/assistant",
     // MCP OAuth (server/oauth); the consent screen itself is the Next page /connect/consent
     "/oauth", "/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"];
 const isApiPath = (pathname: string) =>

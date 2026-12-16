@@ -146,6 +146,9 @@ server/              Express app (app.ts), routes/, mcp/, oauth/, automations/, 
 scripts/             install.sh (server one-liner), check-node.mjs, setup.mjs, doctor.mjs, deploy.mjs (server with domain and https), uninstall.mjs, reset-2fa.ts
 tests/               cross-module tests; unit tests sit next to the code as *.test.ts
 lib/auth/            owner sign-in: session.ts (cookie), owner.ts, two-factor.ts + totp.ts (optional 2FA, recovery codes)
+server/assistant/    the dashboard's AI assistant (Ask AI): agent.ts runs the model with the MCP tools in-process (reads at once,
+                     sends and changes only after the owner approves), routes.ts serves /api/assistant (owner cookie)
+components/assistant/ its panel (top bar button, Ctrl/Cmd + J)
 lib/brand.ts         NOVA_URL (https://flow.primexmeta.com): every "Part of Nova" link uses it
 public/logo.svg      the Nova Relay mark (also app/icon.svg, app/favicon.ico, app/apple-icon.png)
 ```

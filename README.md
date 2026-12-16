@@ -39,6 +39,11 @@ Link your WhatsApp number by QR code, then run everything from one dashboard:
   weekly digest.
 - **AI**: any provider (Anthropic, OpenAI, Google Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, a local Ollama or
   any OpenAI-compatible server), with a model per feature.
+- **AI assistant**: **Ask AI** in the top bar (or Ctrl/Cmd + J) opens a chat on the right of every page. Ask about your
+  campaigns, chats, contacts and automations, or tell it what to do ("send Maya a message that her order is ready",
+  "make an audience of everyone who asked about cakes"). It works on your own data through the same tools as MCP.
+  Before it sends, creates or changes anything it shows you exactly what it will do, with **Approve** and **Decline**;
+  it never deletes. It uses the main model from the **AI** page.
 - **REST API** under `/v1` with built-in docs, and **MCP** at `/mcp` so Claude, Cursor and other AI apps can use it.
 - **Light and dark themes** and a sidebar that collapses to icons.
 - **Optional two-step sign-in (2FA)** with any authenticator app, plus recovery codes.
@@ -199,7 +204,7 @@ A short guided setup opens in the browser:
 3. **Link WhatsApp.** The welcome screen shows a QR code within about 30 seconds. On your phone open WhatsApp, go to
    **Settings > Linked devices > Link a device** and scan it. The login is saved, and your recent chats are imported
    into the inbox. You can skip this and do it later on **Connect**.
-4. **Optional: add an AI provider** for AI replies and the AI automations. It lives on the **AI** page; keys are
+4. **Optional: add an AI provider** for AI replies, the AI automations and the **Ask AI** assistant. It lives on the **AI** page; keys are
    checked with the provider and stored encrypted.
 
 <p align="center">

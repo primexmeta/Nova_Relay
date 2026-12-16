@@ -15,7 +15,7 @@ export interface BuildMcpServerOptions {
     /** Returns the live, ready WhatsApp client, or null when it is unavailable. */
     getClient: () => Client | null;
     /** what mcp_tool_log.server says: "mcp" (HTTP, the default) or "stdio" */
-    serverKey?: "mcp" | "stdio";
+    serverKey?: "mcp" | "stdio" | "assistant";
 }
 
 /** Tools resolve the live WhatsApp client per call; a missing client becomes a friendly tool error. */

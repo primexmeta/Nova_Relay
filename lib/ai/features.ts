@@ -11,6 +11,7 @@ export const ROLES: { key: Role; title: string; uses: string }[] = [
 export const AI_FEATURES = [
     { key: "ai_reply", label: "AI replies", role: "main" },
     { key: "moderation", label: "Group moderation", role: "main" },
+    { key: "assistant", label: "AI assistant", role: "main" },
     { key: "summary", label: "Chat summaries", role: "fast" },
     { key: "lead_capture", label: "Lead capture", role: "fast" },
     { key: "booking_requests", label: "Booking requests", role: "fast" },

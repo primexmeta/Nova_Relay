@@ -5,6 +5,8 @@ import routes from "./routes";
 import { log, getWhatsAppClient, getIsClientReady } from "./config";
 import { mountMcpServer } from "./mcp";
 import dbRoutes from "./routes/src/dbRoutes";
+import assistantRoutes from "./assistant/routes";
+import { setAssistantWhatsApp } from "./assistant/agent";
 import { apiLimit } from "./config/src/rateLimit";
 import { createOAuthRouter } from "./oauth";
 
@@ -43,6 +45,10 @@ app.get("/health", (_req: Request, res: Response) => {
 
 // Files, and the dashboard's database queries and live updates (owner session cookie)
 app.use(dbRoutes);
+
+// The dashboard's AI assistant (owner session cookie); its tools use the live WhatsApp client like MCP does
+setAssistantWhatsApp(() => (getIsClientReady() ? getWhatsAppClient() : null));
+app.use(assistantRoutes);
 
 // Mount API routes
 app.use("/v1", routes);

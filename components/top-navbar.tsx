@@ -8,6 +8,7 @@ import { useSidebar } from "./sidebar-provider"
 import type { ShellUser } from "./sidebar-nav"
 import { logout } from "@/lib/auth.actions"
 import { ThemeToggle } from "./theme-toggle"
+import { AssistantLauncher } from "./assistant/assistant-panel"
 
 // Map routes to breadcrumb titles
 const routeTitles: Record<string, string> = {
@@ -122,6 +123,8 @@ export function TopNavbar({ user }: { user?: ShellUser }) {
         >
           <Settings className="h-4 w-4" />
         </Link> */}
+
+        <AssistantLauncher />
 
         <ThemeToggle />
 

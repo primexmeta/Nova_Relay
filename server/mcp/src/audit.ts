@@ -91,7 +91,7 @@ const refusal = (text: string) => ({ content: [{ type: "text", text }], isError:
  * Patch a McpServer so every tool registered *afterwards* is permission-checked, limited and logged.
  * Must be applied BEFORE the tools are registered. serverKey goes into mcp_tool_log.server.
  */
-export const enableAudit = (server: McpServer, serverKey: "mcp" | "stdio"): McpServer => {
+export const enableAudit = (server: McpServer, serverKey: "mcp" | "stdio" | "assistant"): McpServer => {
     const original = server.registerTool.bind(server) as (...a: any[]) => any;
     const map = policyMap(server);
     (server as any).registerTool = (name: string, config: any, handler: (...a: any[]) => any) => {
