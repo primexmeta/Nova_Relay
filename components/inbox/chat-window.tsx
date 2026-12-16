@@ -76,7 +76,12 @@ export function ChatWindow({ db }: { db: DbClient }) {
     // pages load and change the list's height
     const pinned = useRef(true)
     const scroller = useRef<HTMLElement | null>(null)
-    const toBottom = useCallback(() => { virtuoso.current?.scrollToIndex({ index: "LAST", align: "end" }) }, [])
+    /** to the very end of the list, the last message sitting just above the input box: scrolls the scroller itself (an
+     *  index can land short while a picture or link preview is still growing), again on the next frames */
+    const toBottom = useCallback(() => {
+        const go = () => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; else virtuoso.current?.scrollToIndex({ index: "LAST", align: "end" }) }
+        go(); requestAnimationFrame(() => { go(); requestAnimationFrame(go) })
+    }, [])
     const [dragging, setDragging] = useState(false)
     const [droppedFile, setDroppedFile] = useState<File | null>(null)
 
