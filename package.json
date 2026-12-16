@@ -37,6 +37,7 @@
     "logs": "node scripts/service.mjs logs",
     "restart": "node scripts/service.mjs restart",
     "stop": "node scripts/service.mjs stop",
+    "reset-2fa": "tsx scripts/reset-2fa.ts",
     "predev": "node scripts/check-node.mjs",
     "prebuild": "node scripts/check-node.mjs",
     "prestart": "node scripts/check-node.mjs",

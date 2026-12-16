@@ -64,6 +64,15 @@ export const TABLES: Table[] = [
             full_name: { type: "text", notNull: true, default: "" },
             /** when the owner finished or skipped the first-run welcome flow (/welcome); null until then */
             onboarded_at: { type: "ts" },
+            /** two-step sign-in (lib/auth/two-factor.ts): the authenticator secret, sealed with the app secret; null = off */
+            totp_secret: { type: "text" },
+            /** a secret shown during setup and not yet confirmed with a code */
+            totp_pending: { type: "text" },
+            totp_enabled_at: { type: "ts" },
+            /** the last time step used to sign in, so a code works only once */
+            totp_last_step: { type: "int" },
+            /** JSON array of SHA-256 hashes of the unused recovery codes */
+            totp_recovery: { type: "text" },
             created_at: nowNN,
             updated_at: nowNN,
         },

@@ -6,6 +6,7 @@ import { cookies, headers } from "next/headers"
 import { getDb } from "@/lib/db"
 import { SESSION_COOKIE, createSessionToken, hashPassword, readSessionToken, sessionCookieOptions, verifyPassword } from "./session"
 import { closeOtherSessions, closeSession, liveSessionFromToken, openSession } from "./session-store"
+import { checkSecondFactor, createTwoFactorTicket, readTwoFactorTicket } from "./two-factor"
 
 export type Owner = { id: string; email: string; sid: string }
 
@@ -58,12 +59,23 @@ const createOwnerAccountNow = async (email: string, password: string): Promise<{
     return {}
 }
 
-export const signInOwner = async (email: string, password: string): Promise<{ error?: string }> => {
+/** Step one: the password. With two-step sign-in on, no session yet: a ticket for the code step instead. */
+export const signInOwner = async (email: string, password: string): Promise<{ error?: string; twoFactorTicket?: string }> => {
     const clean = email.trim().toLowerCase()
     const denied = { error: "Wrong email or password." }
-    const { data } = await getDb().from("app_owner").select("id, email, password_hash").eq("email", clean).maybeSingle()
+    const { data } = await getDb().from("app_owner").select("id, email, password_hash, totp_secret").eq("email", clean).maybeSingle()
     if (!data || !(await verifyPassword(password, data.password_hash))) return denied
+    if (data.totp_secret) return { twoFactorTicket: createTwoFactorTicket(data.id, data.email) }
     await startSession(data.id, data.email)
+    return {}
+}
+
+/** Step two: the code from the authenticator app, or a recovery code. */
+export const completeTwoFactorSignIn = async (ticket: string, code: string): Promise<{ error?: string }> => {
+    const t = readTwoFactorTicket(ticket)
+    if (!t) return { error: "That took too long. Enter your password again." }
+    if (!(await checkSecondFactor(t.uid, code))) return { error: "That code is not right." }
+    await startSession(t.uid, t.email)
     return {}
 }
 

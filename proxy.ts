@@ -14,6 +14,6 @@ export const config = {
      * skipped: a page or route whose URL merely ends in ".png" still goes through the sign-in check.
      * /v1, /mcp, /health, /files and /api/db are served by the custom server before Next sees them.
      */
-    "/((?!_next/static/|_next/image|favicon\\.ico|icon\\.svg|apple-icon\\.png|logo\\.svg|icon-192\\.png|icon-512\\.png).*)",
+    "/((?!_next/static/|_next/image|favicon\\.ico|icon\\.svg|apple-icon\\.png|logo\\.svg|chat-doodles(?:-dark)?\\.svg|icon-192\\.png|icon-512\\.png).*)",
   ],
 };

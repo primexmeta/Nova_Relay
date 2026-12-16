@@ -45,7 +45,7 @@ Then tell the user:
 > Open http://localhost:3000 and create the owner account. The welcome screen then shows the QR code: scan it with
 > WhatsApp on your phone (**Settings > Linked devices > Link a device**). You can also do it later on **Connect**.
 
-After sign-up the app sends the owner to `/welcome` (link WhatsApp, optional AI, done). The dashboard redirects there
+After sign-up the app sends the owner to `/welcome` (optional two-step sign-in, link WhatsApp, optional AI, done). The dashboard redirects there
 until the owner finishes or skips it, or a number has been linked (`app_owner.onboarded_at`, `lib/onboarding.ts`).
 
 The QR code takes about 30 seconds to appear. WhatsApp needs outbound internet access to `web.whatsapp.com`.
@@ -63,6 +63,7 @@ The QR code takes about 30 seconds to appear. WhatsApp needs outbound internet a
 | The QR code never shows; log says `net::ERR_...` at web.whatsapp.com | No internet access to WhatsApp from this machine (firewall, proxy, sandbox). Not fixable in the app. |
 | The dashboard is unreachable from another machine | By design it listens on `127.0.0.1`. Use a reverse proxy (README > Running on a server) or `HOST=0.0.0.0` on a trusted network. |
 | Sign-in does not stick on a server over http | Use https behind a reverse proxy, or `INSECURE_COOKIES=1`. |
+| Owner locked out by two-step sign-in (no phone, no recovery code) | Only when the user asks: `npm run reset-2fa` on the server turns it off; they sign in with the password and can turn it on again in **Profile**. Never turn 2FA off on your own. |
 | WhatsApp logged out / keeps asking for a QR | The device was removed on the phone. Scan again on **Connect**. If it loops: stop the app, delete `.wwebjs_auth/session-default`, start again. |
 
 ## Configuration
@@ -142,8 +143,9 @@ components/          React components; ui/ holds the shared primitives (shadcn s
 lib/                 shared code: db/ (schema.ts, SQLite/Postgres), auth/, ai/, automations/, mcp/, openapi/
 server/              Express app (app.ts), routes/, mcp/, oauth/, automations/, config/ (env, Chrome, WhatsApp
                      session), data/ (queries), helpers/ (scheduler, campaign and outbox senders), inbox/, channels/
-scripts/             install.sh (server one-liner), check-node.mjs, setup.mjs, doctor.mjs, deploy.mjs (server with domain and https), uninstall.mjs
+scripts/             install.sh (server one-liner), check-node.mjs, setup.mjs, doctor.mjs, deploy.mjs (server with domain and https), uninstall.mjs, reset-2fa.ts
 tests/               cross-module tests; unit tests sit next to the code as *.test.ts
+lib/auth/            owner sign-in: session.ts (cookie), owner.ts, two-factor.ts + totp.ts (optional 2FA, recovery codes)
 lib/brand.ts         NOVA_URL (https://flow.primexmeta.com): every "Part of Nova" link uses it
 public/logo.svg      the Nova Relay mark (also app/icon.svg, app/favicon.ico, app/apple-icon.png)
 ```

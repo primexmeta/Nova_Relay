@@ -740,17 +740,18 @@ html[data-sidebar=collapsed] .app-aside {
 }
 
 
-/* WhatsApp chat wallpaper: the familiar beige with a faint doodle-like dot pattern */
+/* Chat wallpaper in the WhatsApp style: the beige (dark: near-black) with a faint tiled doodle pattern
+   (public/chat-doodles*.svg, our own drawings). Chat themes change the colour; the doodles stay. */
 .wa-chat-bg {
   background-color: #efeae2;
-  background-image: radial-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background-image: url("/chat-doodles.svg");
+  background-size: 360px 360px;
+  background-repeat: repeat;
 }
 
-/* WhatsApp's own dark wallpaper */
 .dark .wa-chat-bg {
   background-color: #0B141A;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-image: url("/chat-doodles-dark.svg");
 }
 
 

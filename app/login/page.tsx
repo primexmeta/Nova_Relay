@@ -6,10 +6,10 @@ import { AuthShell } from "@/components/auth-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { createOwner, ownerSetupNeeded, signInOwner } from "./actions"
+import { createOwner, ownerSetupNeeded, signInOwner, verifySignInCode } from "./actions"
 import { devSignIn, isDevLoginEnabled } from "./dev-actions"
 
-type Pending = "form" | "dev" | null
+type Pending = "form" | "dev" | "code" | null
 
 /** Where to go after sign-in: a path on this site only. Browsers read "/\evil.com" or "/\t/evil.com" as another
  * host, so the value is resolved against this origin and anything that lands elsewhere goes to "/". */
@@ -32,6 +32,10 @@ export default function LoginPage() {
   const [pending, setPending] = useState<Pending>(null)
   const [error, setError] = useState<string | null>(null)
   const [next, setNext] = useState("/")
+  // two-step sign-in: the ticket a right password gives, then a code from the app or a recovery code
+  const [ticket, setTicket] = useState<string | null>(null)
+  const [code, setCode] = useState("")
+  const [useRecovery, setUseRecovery] = useState(false)
 
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("next") ?? ""
@@ -45,14 +49,79 @@ export default function LoginPage() {
     e.preventDefault()
     setPending("form")
     setError(null)
-    const result = setup ? await createOwner(email, password) : await signInOwner(email, password)
+    const result: { error?: string; twoFactorTicket?: string } = setup ? await createOwner(email, password) : await signInOwner(email, password)
     if (result.error) {
       setError(result.error)
       setPending(null)
       return
     }
+    if (result.twoFactorTicket) {
+      setTicket(result.twoFactorTicket)
+      setPending(null)
+      return
+    }
     // a new install continues with the first-run setup (link WhatsApp), not the dashboard
     window.location.assign(setup ? "/welcome" : next)
+  }
+
+  async function submitCode(e: React.FormEvent) {
+    e.preventDefault()
+    if (!ticket) return
+    setPending("code")
+    setError(null)
+    const result = await verifySignInCode(ticket, code)
+    if (result.error) {
+      setError(result.error)
+      setPending(null)
+      // an expired ticket means the password step again
+      if (/too long/i.test(result.error)) { setTicket(null); setCode("") }
+      return
+    }
+    window.location.assign(next)
+  }
+
+  if (ticket) {
+    return (
+      <AuthShell
+        tagline="WhatsApp marketing and automation"
+        title="Two-step sign-in"
+        subtitle={useRecovery ? "Enter one of the recovery codes you saved. Each works once." : "Enter the 6-digit code from your authenticator app."}
+      >
+        {error && (
+          <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {error}
+          </div>
+        )}
+        <form onSubmit={submitCode} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="code">{useRecovery ? "Recovery code" : "Code"}</Label>
+            <Input
+              id="code"
+              autoFocus
+              required
+              inputMode={useRecovery ? "text" : "numeric"}
+              autoComplete="one-time-code"
+              placeholder={useRecovery ? "xxxxx-xxxxx" : "123 456"}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              className="text-center font-mono text-lg tracking-[0.3em]"
+            />
+          </div>
+          <Button type="submit" className="w-full h-11 text-base font-medium" disabled={pending !== null || !code.trim()}>
+            {pending === "code" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Verify and sign in
+          </Button>
+        </form>
+        <div className="flex items-center justify-between text-sm">
+          <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => { setUseRecovery((v) => !v); setCode(""); setError(null) }}>
+            {useRecovery ? "Use the authenticator app" : "Lost your phone? Use a recovery code"}
+          </button>
+          <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => { setTicket(null); setCode(""); setError(null); setUseRecovery(false) }}>
+            Back
+          </button>
+        </div>
+      </AuthShell>
+    )
   }
 
   async function signInDev() {

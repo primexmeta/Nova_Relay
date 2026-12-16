@@ -8,6 +8,7 @@ const PUBLIC = new Set([
     "app/login/actions.ts:ownerSetupNeeded",
     "app/login/actions.ts:createOwner",
     "app/login/actions.ts:signInOwner",
+    "app/login/actions.ts:verifySignInCode", // needs the signed ticket a right password gives
     "app/login/dev-actions.ts:isDevLoginEnabled",
     "app/login/dev-actions.ts:devSignIn",
     "lib/auth.actions.ts:getUser", // returns the caller's own session, or null

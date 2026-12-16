@@ -23,12 +23,14 @@ import {
 import { WhatsAppQRConnector } from "@/components/whatsapp-qr-connector"
 import type { WhatsAppConnectionRecord } from "@/app/whatsapp-auth-actions"
 import type { SetupState } from "@/lib/onboarding"
+import { TwoFactorSetup } from "@/components/two-factor-setup"
 import { finishWelcome } from "./actions"
 
-type Step = "whatsapp" | "ai" | "ready"
+type Step = "security" | "whatsapp" | "ai" | "ready"
 
 const STEPS: { id: Step | "account"; label: string }[] = [
     { id: "account", label: "Account" },
+    { id: "security", label: "2FA (optional)" },
     { id: "whatsapp", label: "Link WhatsApp" },
     { id: "ai", label: "AI (optional)" },
     { id: "ready", label: "Ready" },
@@ -43,12 +45,13 @@ const NEXT_UP: { href: string; title: string; text: string; icon: LucideIcon }[]
     { href: "/mcp", title: "Connect an AI agent", text: "Let Claude or another agent use Nova Relay over MCP.", icon: Sparkles },
 ]
 
-export function WelcomeFlow({ initialState, initialRecord }: { initialState: SetupState; initialRecord: WhatsAppConnectionRecord | null }) {
+export function WelcomeFlow({ initialState, initialRecord, twoFactorOn = false }: { initialState: SetupState; initialRecord: WhatsAppConnectionRecord | null; twoFactorOn?: boolean }) {
     const router = useRouter()
-    const [step, setStep] = useState<Step>(initialState.whatsappReady ? "ai" : "whatsapp")
+    const [step, setStep] = useState<Step>(initialState.whatsappReady ? "ai" : twoFactorOn ? "whatsapp" : "security")
     const [phone, setPhone] = useState<string | null>(initialState.phone)
     const [linked, setLinked] = useState(initialState.whatsappReady)
     const [leaving, setLeaving] = useState<string | null>(null)
+    const [secured, setSecured] = useState(twoFactorOn)
 
     const onConnected = useCallback((p: string | null) => {
         setLinked(true)
@@ -92,7 +95,7 @@ export function WelcomeFlow({ initialState, initialRecord }: { initialState: Set
             <main className="mx-auto w-full max-w-4xl px-4 pb-12 sm:px-6">
                 <ol className="mb-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3" aria-label="Setup steps">
                     {STEPS.map((s, i) => {
-                        const skipped = s.id === "whatsapp" && i < current && !linked
+                        const skipped = (s.id === "whatsapp" && i < current && !linked) || (s.id === "security" && i < current && !secured)
                         const done = i < current && !skipped
                         const active = i === current
                         return (
@@ -117,6 +120,34 @@ export function WelcomeFlow({ initialState, initialRecord }: { initialState: Set
                 </ol>
 
                 <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_18px_40px_-28px_rgb(13_13_18/0.35)]">
+                    {step === "security" && (
+                        <div className="space-y-6 p-5 sm:p-8">
+                            <div className="space-y-1 text-center">
+                                <div className="nova-tile mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl">
+                                    <ShieldCheck className="h-6 w-6 text-white" />
+                                </div>
+                                <h1 className="text-2xl font-bold tracking-tight">Protect your account with two-step sign-in</h1>
+                                <p className="mx-auto max-w-xl text-sm text-muted-foreground">
+                                    Optional, and recommended on a server. Signing in will also ask for a code from an authenticator
+                                    app on your phone, so a stolen password alone is not enough. You can turn it on or off later in{" "}
+                                    <strong>Profile</strong>.
+                                </p>
+                            </div>
+                            <TwoFactorSetup
+                                onDone={() => { setSecured(true); setStep("whatsapp") }}
+                                secondary={
+                                    <button
+                                        type="button"
+                                        onClick={() => setStep("whatsapp")}
+                                        className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                    >
+                                        Skip for now
+                                    </button>
+                                }
+                            />
+                        </div>
+                    )}
+
                     {step === "whatsapp" && (
                         <div className="space-y-6 p-5 sm:p-8">
                             <div className="space-y-1 text-center">

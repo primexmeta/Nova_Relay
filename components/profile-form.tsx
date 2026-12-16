@@ -9,6 +9,7 @@ import { Key, Loader2, LogOut, Mail, Save } from "lucide-react";
 import { PasswordInput } from "@/components/password-input";
 import { signOutEverywhereElse, updateOwnerName, updateOwnerPassword } from "@/app/profile-actions";
 import { logout } from "@/lib/auth.actions";
+import { TwoFactorCard } from "@/components/two-factor-card";
 
 const MIN_PASSWORD = 10;
 
@@ -103,6 +104,8 @@ export function ProfileForm({ userEmail, userName }: ProfileFormProps) {
                     </div>
                 </form>
             </div>
+
+            <TwoFactorCard />
 
             <div className="space-y-4 border-t pt-6">
                 <h3 className="text-lg font-semibold">Session</h3>

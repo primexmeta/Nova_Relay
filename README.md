@@ -41,6 +41,7 @@ Link your WhatsApp number by QR code, then run everything from one dashboard:
   any OpenAI-compatible server), with a model per feature.
 - **REST API** under `/v1` with built-in docs, and **MCP** at `/mcp` so Claude, Cursor and other AI apps can use it.
 - **Light and dark themes** and a sidebar that collapses to icons.
+- **Optional two-step sign-in (2FA)** with any authenticator app, plus recovery codes.
 
 No Docker, no database server, no cloud account. The database is Node's built-in SQLite (Postgres is optional).
 
@@ -192,10 +193,13 @@ fix for each known failure. `npm run doctor -- --json` gives them a machine-read
 A short guided setup opens in the browser:
 
 1. **Create the owner account.** The first visit asks for an email and a password. Only this account can sign in.
-2. **Link WhatsApp.** The welcome screen shows a QR code within about 30 seconds. On your phone open WhatsApp, go to
+2. **Optional: turn on two-step sign-in (2FA).** Scan a QR code with an authenticator app (Google Authenticator,
+   Microsoft Authenticator, 1Password, Authy...) and save the ten recovery codes. Sign-in then asks for a code after
+   your password. Recommended on a server. **Skip for now** if you like: it is in **Profile** any time.
+3. **Link WhatsApp.** The welcome screen shows a QR code within about 30 seconds. On your phone open WhatsApp, go to
    **Settings > Linked devices > Link a device** and scan it. The login is saved, and your recent chats are imported
    into the inbox. You can skip this and do it later on **Connect**.
-3. **Optional: add an AI provider** for AI replies and the AI automations. It lives on the **AI** page; keys are
+4. **Optional: add an AI provider** for AI replies and the AI automations. It lives on the **AI** page; keys are
    checked with the provider and stored encrypted.
 
 <p align="center">
@@ -227,6 +231,7 @@ The screenshots use made-up demo data.
 | `npm run doctor` | Checks the machine and prints fixes. `-- --json` for scripts and agents. Exit code 1 on a problem. |
 | `npm run deploy -- --domain <domain>` | On a Linux server: https, a systemd service and checks ([Running on a server](#running-on-a-server)). `-- --check` tests a running server. |
 | `npm run uninstall` | Removes the app from this machine: the service, the https site, `node_modules`, the build and (unless `-- --keep-data`) your data. Asks first; `-- --dry-run` only shows what it would remove ([Uninstalling](#uninstalling)). |
+| `npm run reset-2fa` | Turns two-step sign-in off, for when you lost your phone and your recovery codes. Run it on the server. |
 | `npm run status` / `logs` / `restart` / `stop` | Control the app on a server, whether systemd (the default) or pm2 (`--pm2`) keeps it running. |
 | `npm run dev` | Development server with reload, on http://localhost:3000. |
 | `npm run build` / `npm start` | Production build, then the production server. |
@@ -388,6 +393,7 @@ share). Node.js, Caddy, nginx, certbot and firewall rules stay installed. Then d
 | WhatsApp logged out | You removed the device on your phone. Open **Connect** and scan again. If it keeps failing, stop the app, delete `.wwebjs_auth/session-default` and start again. |
 | "Port 3000 is already in use" | Another program uses it. Stop it, or set `PORT=4000`. |
 | Can't open the app from another computer | It listens on `127.0.0.1` by default. Use a reverse proxy (above), or set `HOST=0.0.0.0` on a trusted network. |
+| Lost the phone with your authenticator app | On the sign-in page, choose **Use a recovery code**. No recovery codes left? Run `npm run reset-2fa` in the app's folder on the server, sign in with your password and turn 2FA on again in **Profile**. |
 | Sign-in doesn't stick on a server | You are on plain http. Use https, or set `INSECURE_COOKIES=1`. |
 | `npm start` says there is no build | Run `npm run build` first (or `npm run setup`). |
 

@@ -1,7 +1,7 @@
 "use server"
 
 import { headers } from "next/headers"
-import { createOwnerAccount, ownerSetupNeeded as setupNeeded, signInOwner as signIn } from "@/lib/auth/owner"
+import { completeTwoFactorSignIn, createOwnerAccount, ownerSetupNeeded as setupNeeded, signInOwner as signIn } from "@/lib/auth/owner"
 import { clearOwnerLoginFailures, ownerLoginBlockedFor, recordOwnerLoginFailure } from "@/server/config/src/rateLimit"
 
 // Owner sign-in with email and password. The first person to open a new install creates the owner account; after
@@ -30,12 +30,26 @@ export async function createOwner(email: string, password: string): Promise<{ er
   return createOwnerAccount(email, password)
 }
 
-/** Sign in; after 10 wrong passwords from one IP in 15 minutes, that IP waits. */
-export async function signInOwner(email: string, password: string): Promise<{ error?: string }> {
+const tooMany = (wait: number) => ({ error: `Too many sign-in attempts. Try again in ${Math.ceil(wait / 60)} minute${wait > 60 ? "s" : ""}.` })
+
+/** Sign in; after 10 wrong passwords (or codes) from one IP in 15 minutes, that IP waits. */
+export async function signInOwner(email: string, password: string): Promise<{ error?: string; twoFactorTicket?: string }> {
   const ip = await clientIp()
   const wait = ownerLoginBlockedFor(ip)
-  if (wait) return { error: `Too many sign-in attempts. Try again in ${Math.ceil(wait / 60)} minute${wait > 60 ? "s" : ""}.` }
+  if (wait) return tooMany(wait)
   const result = await signIn(email, password)
+  if (result.error) recordOwnerLoginFailure(ip)
+  // the failure count is cleared only once the whole sign-in succeeds, so codes share the same limit
+  else if (!result.twoFactorTicket) clearOwnerLoginFailures(ip)
+  return result
+}
+
+/** The second step of sign-in when two-step sign-in is on: the ticket from signInOwner and a code. */
+export async function verifySignInCode(ticket: string, code: string): Promise<{ error?: string }> {
+  const ip = await clientIp()
+  const wait = ownerLoginBlockedFor(ip)
+  if (wait) return tooMany(wait)
+  const result = await completeTwoFactorSignIn(String(ticket ?? ""), String(code ?? ""))
   if (result.error) recordOwnerLoginFailure(ip)
   else clearOwnerLoginFailures(ip)
   return result
