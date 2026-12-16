@@ -53,7 +53,7 @@ export default async function WhatsAppCampaignDetailPage({
   return (
     <div className="w-full space-y-8">
       {/* Hero Header */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#25D366] via-[#128C7E] to-[#075E54] p-8">
+      <div className="relative overflow-hidden rounded-2xl nova-hero p-8">
         <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0zNiAxOGMtOS45NCAwLTE4IDguMDYtMTggMTggMCAxMCAxOCAxOCAxOCAxOCAwIDAgMTgtOCAxOC0xOCAwLTkuOTQtOC4wNi0xOC0xOC0xOHoiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjEpIiBzdHJva2Utd2lkdGg9IjIiLz48L2c+PC9zdmc+')] opacity-20"></div>
         <div className="relative">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6">
@@ -129,7 +129,7 @@ export default async function WhatsAppCampaignDetailPage({
         <div className="group relative bg-card rounded-2xl border border-border p-5 hover-lift overflow-hidden">
           <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-[#25D366]/5 to-transparent rounded-bl-full"></div>
           <div className="relative">
-            <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-[#25D366]/10 to-[#53BDEB]/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
+            <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-[#25D366]/10 to-[#4395F9]/10 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform duration-300">
               <Eye className="h-5 w-5 text-[#25D366]" />
             </div>
             <p className="text-sm font-medium text-muted-foreground">Read</p>
@@ -176,7 +176,7 @@ export default async function WhatsAppCampaignDetailPage({
             <span className="font-semibold text-[#25D366]">{readRate}%</span>
           </div>
           <div className="h-3 bg-gray-100 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-[#25D366] to-[#53BDEB] rounded-full transition-all duration-1000" style={{ width: `${readRate}%` }}></div>
+            <div className="h-full bg-gradient-to-r from-[#25D366] to-[#4395F9] rounded-full transition-all duration-1000" style={{ width: `${readRate}%` }}></div>
           </div>
         </div>
       </div>
@@ -198,7 +198,7 @@ export default async function WhatsAppCampaignDetailPage({
               </div>
             </div>
             <div className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-br from-[#25D366]/5 to-transparent border border-[#25D366]/10">
-              <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#25D366]/10 to-[#53BDEB]/10 flex items-center justify-center shrink-0">
+              <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-[#25D366]/10 to-[#4395F9]/10 flex items-center justify-center shrink-0">
                 <FileText className="h-6 w-6 text-[#25D366]" />
               </div>
               <div>

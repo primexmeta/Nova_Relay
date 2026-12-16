@@ -136,7 +136,7 @@ export function WebhookAutomationClient({
   return (
     <div className="w-full space-y-5">
       {/* Header banner */}
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#25D366] to-emerald-600 p-4">
+      <div className="relative overflow-hidden rounded-xl nova-hero p-4">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.1),transparent_70%)]" />
         <div className="relative flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">

@@ -74,7 +74,7 @@ export function ContactTable({
   return (
     <div className="w-full space-y-5">
       {/* Header */}
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r p-4 from-[#25D366] to-emerald-600">
+      <div className="relative overflow-hidden rounded-xl nova-hero p-4">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.1),transparent_70%)]" />
         <div className="relative flex items-center justify-between">
           <div className="flex items-center gap-3">

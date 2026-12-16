@@ -27,7 +27,7 @@ function Section({ title, description, children, aside }: { title: string; descr
 export default function McpView({ data }: { data: McpPageData }) {
   return (
     <div className="w-full max-w-5xl space-y-5">
-      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#128C7E] via-[#25D366] to-[#128C7E] p-4">
+      <div className="relative overflow-hidden rounded-xl nova-hero p-4">
         <div className="relative flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/20 backdrop-blur-sm">
             <Sparkles className="h-5 w-5 text-white" />

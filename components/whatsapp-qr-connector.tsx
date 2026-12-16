@@ -169,7 +169,7 @@ export function WhatsAppQRConnector({ initialRecord = null }: { initialRecord?: 
   return (
     <div className="space-y-5">
       {/* Header */}
-      <header className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#25D366] to-[#128C7E] p-5 text-white shadow-sm">
+      <header className="relative overflow-hidden rounded-2xl nova-hero p-5 text-white shadow-sm">
         <div className="pointer-events-none absolute -right-10 -top-12 h-44 w-44 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -bottom-16 right-24 h-36 w-36 rounded-full bg-white/10" />
         <div className="relative flex flex-wrap items-center justify-between gap-4">
@@ -200,7 +200,7 @@ export function WhatsAppQRConnector({ initialRecord = null }: { initialRecord?: 
               <>
                 <div className="relative">
                   <div className="absolute inset-0 rounded-full bg-[#25D366]/20 blur-xl" />
-                  <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white shadow-lg">
+                  <div className="relative flex h-20 w-20 items-center justify-center rounded-full nova-tile text-white shadow-lg">
                     <Check className="h-10 w-10" strokeWidth={3} />
                   </div>
                 </div>
@@ -214,7 +214,7 @@ export function WhatsAppQRConnector({ initialRecord = null }: { initialRecord?: 
               <>
                 <div className="relative rounded-2xl bg-white p-4 shadow-md ring-1 ring-black/5">
                   <QRCodeSVG value={qr} size={216} />
-                  <span className="absolute -right-3 -top-3 flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white shadow">
+                  <span className="absolute -right-3 -top-3 flex h-9 w-9 items-center justify-center rounded-full nova-tile text-white shadow">
                     <QrCode className="h-4 w-4" />
                   </span>
                 </div>
@@ -238,7 +238,7 @@ export function WhatsAppQRConnector({ initialRecord = null }: { initialRecord?: 
                 <div className="relative flex h-24 w-24 items-center justify-center">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#25D366]/25" />
                   <span className="absolute inline-flex h-16 w-16 rounded-full bg-[#25D366]/20" />
-                  <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white shadow-lg">
+                  <span className="relative flex h-14 w-14 items-center justify-center rounded-full nova-tile text-white shadow-lg">
                     <Smartphone className="h-7 w-7" />
                   </span>
                 </div>
@@ -249,7 +249,7 @@ export function WhatsAppQRConnector({ initialRecord = null }: { initialRecord?: 
                 <div className="w-full max-w-xs">
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
                     <div
-                      className={cn('h-full rounded-full bg-gradient-to-r from-[#25D366] to-[#128C7E] transition-all duration-500', progress <= 0 && 'w-1/3 animate-pulse')}
+                      className={cn('h-full rounded-full bg-gradient-to-r from-[#25D366] to-[#4395F9] transition-all duration-500', progress <= 0 && 'w-1/3 animate-pulse')}
                       style={progress > 0 ? { width: `${Math.min(progress, 100)}%` } : undefined}
                     />
                   </div>
@@ -303,7 +303,7 @@ export function WhatsAppQRConnector({ initialRecord = null }: { initialRecord?: 
                   <span
                     className={cn(
                       'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
-                      done && 'border-transparent bg-gradient-to-br from-[#25D366] to-[#128C7E] text-white shadow',
+                      done && 'border-transparent nova-tile text-white shadow',
                       current && !problem && 'border-[#25D366] bg-[#25D366]/10 text-[#128C7E] dark:text-[#25D366]',
                       current && problem && 'border-destructive bg-destructive/10 text-destructive',
                       !done && !current && 'border-border bg-muted text-muted-foreground',

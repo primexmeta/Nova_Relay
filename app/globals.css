@@ -45,14 +45,33 @@
 }
 
 /*
- * Nova Relay design system: white and WhatsApp green.
- *   Primary #128C7E, accent green #25D366, text #111B21, muted #6B7280.
+ * Nova Relay design system: the Nova family (nova-site, docs/THEME.md) meets WhatsApp.
+ *   - WhatsApp green is the action colour: buttons, sends, chats (#128C7E, bright #25D366).
+ *   - Nova blue is the system colour: focus rings, links, info (#4395F9, text #1D5FD6).
+ *   - The brand gradient runs from WhatsApp green into Nova cyan, blue and indigo.
+ *   - The sidebar wears Nova's night (#09090B); the work area stays WhatsApp-light.
+ * Change a colour here and every page follows. Fonts: Geist and Geist Mono (the `geist` package).
  */
 
 :root {
   --radius: 0.75rem;
 
-  /* White and green, taken from the logo: #25D366 -> #128C7E */
+  /* Brand tokens, shared by the logo, the sidebar, page headers and charts */
+  --wa-green: #25D366;
+  --wa-teal: #128C7E;
+  --wa-deep: #075E54;
+  --nova-night: #09090B;
+  --nova-night-2: #111115;
+  --nova-line: #242429;
+  --nova-blue: #4395F9;
+  --nova-blue-text: #1D5FD6;
+  --nova-cyan: #22D3EE;
+  --nova-indigo: #6366F1;
+  --nova-act: #00D294;
+  --grad-brand: linear-gradient(120deg, #25D366 0%, #00D294 22%, #22D3EE 55%, #4395F9 80%, #6366F1 100%);
+  /* white text sits on this one (all stops >= 4.5:1 against white) */
+  --grad-hero: linear-gradient(115deg, #0B6E5F 0%, #0F766E 28%, #0E7490 55%, #1D5FD6 82%, #4F46E5 100%);
+
   --background: #FFFFFF;
   --foreground: #111B21;
 
@@ -62,17 +81,17 @@
   --popover: #FFFFFF;
   --popover-foreground: #111B21;
 
-  /* Primary - the logo's deep green; the logo's bright green #25D366 is the accent */
+  /* Primary: WhatsApp's deep green, so sending feels like WhatsApp */
   --primary: #128C7E;
   --primary-foreground: #FFFFFF;
 
-  --secondary: #F7F8FA;
+  --secondary: #F6F7F9;
   --secondary-foreground: #111B21;
 
   --muted: #F3F4F6;
   --muted-foreground: #6B7280;
 
-  /* Accent - pale green tint */
+  /* Accent: a pale green tint */
   --accent: #E9FBF0;
   --accent-foreground: #128C7E;
 
@@ -80,22 +99,23 @@
 
   --border: #E5E7EB;
   --input: #E5E7EB;
-  --ring: #25D366;
+  /* Focus: Nova blue */
+  --ring: #4395F9;
 
   --chart-1: #128C7E;
   --chart-2: #25D366;
-  --chart-3: #53BDEB;
-  --chart-4: #F59E0B;
-  --chart-5: #8696A0;
+  --chart-3: #4395F9;
+  --chart-4: #6366F1;
+  --chart-5: #22D3EE;
 
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #111B21;
-  --sidebar-primary: #128C7E;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E9FBF0;
-  --sidebar-accent-foreground: #128C7E;
-  --sidebar-border: #E5E7EB;
-  --sidebar-ring: #128C7E;
+  --sidebar: #09090B;
+  --sidebar-foreground: #FAFAFA;
+  --sidebar-primary: #25D366;
+  --sidebar-primary-foreground: #09090B;
+  --sidebar-accent: rgb(37 211 102 / 0.12);
+  --sidebar-accent-foreground: #FAFAFA;
+  --sidebar-border: #242429;
+  --sidebar-ring: #4395F9;
 }
 
 
@@ -153,11 +173,11 @@
 
 /* Brand gradient */
 .brand-gradient {
-  background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+  background: var(--grad-brand);
 }
 
 .brand-gradient-text {
-  background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+  background: var(--grad-brand);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -170,7 +190,7 @@
 
 .hover-lift:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 25px -5px rgba(27, 164, 229, 0.1), 0 4px 10px -5px rgba(27, 164, 229, 0.05);
+  box-shadow: 0 8px 25px -5px rgb(67 149 249 / 0.12), 0 4px 10px -5px rgb(37 211 102 / 0.06);
 }
 
 /* Glass effect for cards */
@@ -603,3 +623,66 @@
 }
 
 
+
+
+/* =============================================
+   Nova Relay brand layer
+   ============================================= */
+
+/* Page headers: Nova's night glow over the green-to-blue hero gradient */
+.nova-hero {
+  background:
+    radial-gradient(80% 140% at 0% 0%, rgb(37 211 102 / 0.35), transparent 60%),
+    radial-gradient(60% 120% at 100% 100%, rgb(99 102 241 / 0.35), transparent 65%),
+    var(--grad-hero);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 18px 40px -28px rgb(29 95 214 / 0.55);
+}
+
+/* Small solid icon tiles on white (status icons, steps) */
+.nova-tile {
+  background: linear-gradient(135deg, #128C7E 0%, #0E7490 55%, #1D5FD6 100%);
+}
+
+/* The sidebar in Nova night: scoped tokens, so every class inside follows */
+.sidebar-root {
+  --foreground: #FAFAFA;
+  --muted-foreground: #A1A1AA;
+  --fg: #FAFAFA;
+  --muted-fg: #B4B4BE;
+  --muted-fg-light: #8B8B96;
+  --sidebar-border-color: #1C1C22;
+  --sidebar-hover-bg: rgb(255 255 255 / 0.05);
+  --sidebar-active-bg: rgb(37 211 102 / 0.10);
+  color: #FAFAFA;
+  background:
+    radial-gradient(120% 40% at 0% 0%, rgb(37 211 102 / 0.10), transparent 70%),
+    radial-gradient(120% 35% at 100% 100%, rgb(67 149 249 / 0.10), transparent 70%),
+    #09090B;
+  border-right-color: #1C1C22;
+}
+
+.sidebar-root .sidebar-link-active {
+  box-shadow: inset 0 0 0 1px rgb(37 211 102 / 0.18);
+}
+
+.sidebar-root .sidebar-link-indicator {
+  background: linear-gradient(180deg, #25D366, #4395F9) !important;
+}
+
+.sidebar-root .sidebar-user-avatar {
+  background: linear-gradient(135deg, #128C7E, #1D5FD6);
+}
+
+.sidebar-root .sidebar-logout-btn:hover {
+  background: rgb(248 113 113 / 0.14);
+  color: #F87171;
+}
+
+.sidebar-root .sidebar-compact-logo {
+  color: #25D366;
+  background: rgb(37 211 102 / 0.12);
+}
+
+.sidebar-root .sidebar-nav-scroll:hover::-webkit-scrollbar-thumb {
+  background: #33333B;
+}

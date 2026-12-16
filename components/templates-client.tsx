@@ -78,7 +78,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
     return (
         <div className="w-full space-y-5">
             {/* Compact Hero Header */}
-            <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-[#25D366] via-[#128C7E] to-[#25D366] p-4">
+            <div className="relative overflow-hidden rounded-xl nova-hero p-4">
                 <div className="absolute inset-0 opacity-20" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='15' y='15' width='30' height='30' rx='4' stroke='rgba(255,255,255,0.1)' fill='none'/%3E%3C/svg%3E\")" }}></div>
                 <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -136,7 +136,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
             {templates.length === 0 ? (
                 <div className="bg-card rounded-xl border border-border/60 p-12">
                     <div className="flex flex-col items-center justify-center">
-                        <div className="h-14 w-14 rounded-full bg-gradient-to-br from-[#25D366]/10 to-[#53BDEB]/10 flex items-center justify-center mb-4">
+                        <div className="h-14 w-14 rounded-full bg-gradient-to-br from-[#25D366]/10 to-[#4395F9]/10 flex items-center justify-center mb-4">
                             <FileText className="h-7 w-7 text-[#25D366]" />
                         </div>
                         <h3 className="text-base font-semibold text-foreground mb-1">No templates yet</h3>
@@ -144,7 +144,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
                             Create your first message template for WhatsApp campaigns
                         </p>
                         <Link href="/whatsapp/templates/new">
-                            <Button size="sm" className="gap-1.5 font-medium bg-gradient-to-r from-[#25D366] to-[#53BDEB] hover:opacity-90 h-8 text-xs">
+                            <Button size="sm" className="gap-1.5 font-medium bg-gradient-to-r from-[#25D366] to-[#4395F9] hover:opacity-90 h-8 text-xs">
                                 <FilePlus className="h-3.5 w-3.5" />Create Template
                             </Button>
                         </Link>
@@ -243,7 +243,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
 
                     {/* Add New Card */}
                     <Link href="/whatsapp/templates/new" className="group block">
-                        <div className="h-full min-h-[220px] bg-gradient-to-br from-gray-50 to-white rounded-xl border-2 border-dashed border-gray-200 hover:border-[#25D366]/40 hover:bg-gradient-to-br hover:from-[#25D366]/5 hover:to-[#53BDEB]/5 p-4 flex flex-col items-center justify-center transition-all duration-300">
+                        <div className="h-full min-h-[220px] bg-gradient-to-br from-gray-50 to-white rounded-xl border-2 border-dashed border-gray-200 hover:border-[#25D366]/40 hover:bg-gradient-to-br hover:from-[#25D366]/5 hover:to-[#4395F9]/5 p-4 flex flex-col items-center justify-center transition-all duration-300">
                             <div className="h-12 w-12 rounded-xl bg-card flex items-center justify-center mb-3 shadow-sm border border-border/60 group-hover:scale-110 group-hover:shadow-md transition-all duration-300">
                                 <Plus className="h-5 w-5 text-[#25D366]" />
                             </div>

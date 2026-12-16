@@ -54,7 +54,7 @@ export default async function WhatsAppCampaignsPage() {
   return (
     <div className="w-full space-y-5">
       {/* Compact Hero Header */}
-      <div className="relative overflow-hidden rounded-xl bg-linear-to-r from-[#25D366] via-[#128C7E] to-[#075E54] p-4">
+      <div className="relative overflow-hidden rounded-xl nova-hero p-4">
         <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxwYXRoIGQ9Ik0zNiAxOGMtOS45NCAwLTE4IDguMDYtMTggMTggMCAxMCAxOCAxOCAxOCAxOCAwIDAgMTgtOCAxOC0xOCAwLTkuOTQtOC4wNi0xOC0xOC0xOHoiIHN0cm9rZT0icmdiYSgyNTUsMjU1LDI1NSwwLjEpIiBzdHJva2Utd2lkdGg9IjIiLz48L2c+PC9zdmc+')] opacity-20"></div>
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -117,7 +117,7 @@ export default async function WhatsAppCampaignsPage() {
 
         <div className="group relative bg-card rounded-xl border border-border/60 p-4 hover:border-[#25D366]/20 transition-colors overflow-hidden">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-lg bg-linear-to-br from-[#25D366]/10 to-[#53BDEB]/10 flex items-center justify-center">
+            <div className="h-9 w-9 rounded-lg bg-linear-to-br from-[#25D366]/10 to-[#4395F9]/10 flex items-center justify-center">
               <Eye className="h-4.5 w-4.5 text-[#25D366]" />
             </div>
             <div className="flex-1 min-w-0">
@@ -129,7 +129,7 @@ export default async function WhatsAppCampaignsPage() {
             </div>
           </div>
           <div className="mt-2 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-            <div className="h-full bg-linear-to-r from-[#25D366] to-[#53BDEB] rounded-full" style={{ width: `${readRate}%` }}></div>
+            <div className="h-full bg-linear-to-r from-[#25D366] to-[#4395F9] rounded-full" style={{ width: `${readRate}%` }}></div>
           </div>
         </div>
       </div>

@@ -39,7 +39,7 @@ export default async function AiLogsPage({
 
     return (
         <div className="w-full space-y-5">
-            <div className="relative overflow-hidden rounded-xl p-4" style={{ background: "linear-gradient(to right, #0f172a, #1e293b, #334155)" }}>
+            <div className="relative overflow-hidden rounded-xl p-4 nova-hero">
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_40%,rgba(255,255,255,0.15),transparent_70%)]" />
                 <div className="relative flex items-center gap-3">
                     <div className="h-10 w-10 rounded-lg bg-white/20 backdrop-blur-sm flex items-center justify-center">
