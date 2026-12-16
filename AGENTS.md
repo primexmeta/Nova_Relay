@@ -3,7 +3,7 @@
 This file is for AI coding agents (Claude Code, Cursor, Codex, Hermes, Aider and others) that are asked to **set up**,
 **run** or **change** Nova Relay. Humans can read [README.md](README.md) instead; both say the same things.
 
-Nova Relay is a self-hosted WhatsApp marketing and automation app: one Node.js process (`server.ts`) that serves a
+Nova Relay, part of [Nova](https://flow.primexmeta.com) by PrimeX Meta, is a self-hosted WhatsApp marketing and automation app: one Node.js process (`server.ts`) that serves a
 Next.js 16 dashboard, an Express REST API (`/v1`), MCP (`/mcp`) and `/health`, and runs the WhatsApp session
 (whatsapp-web.js in a headless Chrome), the campaign scheduler and the automations. Data is in SQLite under `./data`.
 
@@ -144,6 +144,7 @@ server/              Express app (app.ts), routes/, mcp/, oauth/, automations/, 
                      session), data/ (queries), helpers/ (scheduler, campaign and outbox senders), inbox/, channels/
 scripts/             install.sh (server one-liner), check-node.mjs, setup.mjs, doctor.mjs, deploy.mjs (server with domain and https), uninstall.mjs
 tests/               cross-module tests; unit tests sit next to the code as *.test.ts
+lib/brand.ts         NOVA_URL (https://flow.primexmeta.com): every "Part of Nova" link uses it
 public/logo.svg      the Nova Relay mark (also app/icon.svg, app/favicon.ico, app/apple-icon.png)
 ```
 

@@ -1,3 +1,4 @@
+import { NOVA_URL } from "@/lib/brand"
 import type { Metadata, Viewport } from 'next'
 // Geist, the Nova family's typeface, ships inside the `geist` package: the build needs no network.
 import { GeistSans } from 'geist/font/sans'
@@ -20,7 +21,9 @@ export async function generateMetadata(): Promise<Metadata> {
   
   return {
     title: settings.company_name && settings.company_name !== 'Nova Relay' ? `${settings.company_name} - Nova Relay` : 'Nova Relay',
-    description: settings.tagline || 'Self-hosted WhatsApp marketing and automation',
+    description: settings.tagline || 'Self-hosted WhatsApp marketing and automation. Part of Nova.',
+    applicationName: 'Nova Relay',
+    authors: [{ name: 'Nova by PrimeX Meta', url: NOVA_URL }],
     icons: {
       icon: settings.favicon_url || '/favicon.ico',
     },

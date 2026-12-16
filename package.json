@@ -17,6 +17,7 @@
     "open-source"
   ],
   "homepage": "https://github.com/primexmeta/marketing_ai_automation#readme",
+  "author": "Nova by PrimeX Meta (https://flow.primexmeta.com)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/primexmeta/marketing_ai_automation.git"

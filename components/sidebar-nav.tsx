@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { NOVA_LABEL, NOVA_URL } from "@/lib/brand";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
+  ArrowUpRight,
   Users,
   FileText,
   LogOut,
@@ -171,6 +173,18 @@ export function SidebarNav({
 
       {/* User Section */}
       <div className="sidebar-user-area">
+        <a
+          href={NOVA_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="sidebar-collapse-btn sidebar-nova-link"
+          title={NOVA_LABEL}
+          aria-label={`${NOVA_LABEL} (opens in a new tab)`}
+        >
+          <Image src="/logo.svg" alt="" width={16} height={16} className="h-4 w-4" />
+          <span className="sidebar-collapse-label">{NOVA_LABEL}</span>
+          <ArrowUpRight className="sidebar-collapse-label ml-auto h-3.5 w-3.5" />
+        </a>
         {!mobile && !compact && (
           <button
             type="button"

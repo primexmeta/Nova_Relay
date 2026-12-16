@@ -1,3 +1,4 @@
+import { NOVA_URL } from "../brand";
 import { ROUTES, TAGS, openApiPath, routeKey, type Field, type RouteDoc } from "./routes"
 import { EXAMPLES } from "./examples"
 
@@ -90,6 +91,7 @@ export const buildOpenApiSpec = (serverUrl?: string) => {
     info: {
       title: "Nova Relay API",
       version: "1.0.0",
+      contact: { name: "Nova", url: NOVA_URL },
       description: [
         "Authentication:", ...AUTH_TEXT.map((t) => `- ${t}`),
         "", "Rate limits:", ...RATE_LIMIT_TEXT.map((t) => `- ${t}`),

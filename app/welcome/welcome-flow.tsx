@@ -1,5 +1,6 @@
 "use client"
 
+import { NOVA_URL } from "@/lib/brand"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useCallback, useState } from "react"
@@ -278,6 +279,11 @@ export function WelcomeFlow({ initialState, initialRecord }: { initialState: Set
                         </div>
                     )}
                 </section>
+                <p className="mt-8 text-center text-xs text-muted-foreground">
+                    Nova Relay is{" "}
+                    <a href={NOVA_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground/80 underline-offset-4 hover:text-[#4395F9] hover:underline">part of Nova</a>
+                    , by PrimeX Meta.
+                </p>
             </main>
         </div>
     )

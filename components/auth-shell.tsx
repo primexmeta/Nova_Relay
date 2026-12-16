@@ -1,4 +1,5 @@
 import Image from "next/image"
+import { NOVA_LABEL, NOVA_URL } from "@/lib/brand"
 
 /** The frame the sign-in page uses: logo and one centred card (`wide` for the Allow page). */
 export function AuthShell({ tagline, title, subtitle, children, footer, wide = false }: { tagline: string; title: string; subtitle?: string; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
@@ -34,7 +35,9 @@ export function AuthShell({ tagline, title, subtitle, children, footer, wide = f
                 </div>
 
                 {footer && <div className="mt-6 text-center text-sm text-muted-foreground">{footer}</div>}
-                <p className="mt-6 text-center text-xs text-muted-foreground">Part of the Nova family · open source</p>
+                <p className="mt-6 text-center text-xs text-muted-foreground">
+                    <a href={NOVA_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground/80 underline-offset-4 hover:text-[#4395F9] hover:underline">{NOVA_LABEL}</a> · open source
+                </p>
             </div>
         </div>
     )

@@ -6,14 +6,15 @@
 
 <p align="center">
   <b>Self-hosted WhatsApp marketing and automation.</b><br>
-  Live inbox, campaigns, 21 automations, AI replies, a REST API and MCP, in one Node process on your own machine.
+  Live inbox, campaigns, 21 automations, AI replies, a REST API and MCP, in one Node process on your own machine.<br>
+  Part of <a href="https://flow.primexmeta.com"><b>Nova</b></a>.
 </p>
 
 <p align="center">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-25D366"></a>
   <img alt="Node 22.13+" src="https://img.shields.io/badge/node-%E2%89%A522.13-4395F9">
   <img alt="No Docker, no database server" src="https://img.shields.io/badge/setup-npm%20run%20setup-6366F1">
-  <img alt="Part of the Nova family" src="https://img.shields.io/badge/Nova-family-09090B">
+  <a href="https://flow.primexmeta.com"><img alt="Part of Nova" src="https://img.shields.io/badge/part%20of-Nova-4395F9"></a>
 </p>
 
 <p align="center">
@@ -21,6 +22,9 @@
 </p>
 
 ---
+
+> **Part of Nova.** Nova Relay is the WhatsApp app of **[Nova](https://flow.primexmeta.com)** by PrimeX Meta.
+> Discover the rest of Nova at **[flow.primexmeta.com](https://flow.primexmeta.com)**.
 
 Link your WhatsApp number by QR code, then run everything from one dashboard:
 
@@ -414,4 +418,5 @@ it. Nova Relay is not affiliated with WhatsApp or Meta.
 - [SECURITY.md](SECURITY.md): report a vulnerability privately.
 - [MIT License](LICENSE).
 
-Nova Relay is part of the **Nova** family by [PrimeX Meta](https://www.primexmeta.com).
+Nova Relay is part of **[Nova](https://flow.primexmeta.com)** by [PrimeX Meta](https://www.primexmeta.com).
+See the rest of Nova at **[flow.primexmeta.com](https://flow.primexmeta.com)**.
