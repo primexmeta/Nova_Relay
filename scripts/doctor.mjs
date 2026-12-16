@@ -151,6 +151,19 @@ if (publicUrl) {
         const local = ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
         if (u.protocol !== "https:" && !local) add("warn", "APP_PUBLIC_URL", `${publicUrl} is not https; MCP sign-in needs https unless it is localhost`, "Put the app behind https (Caddy or nginx) and use the https address");
         else add("ok", "APP_PUBLIC_URL", publicUrl);
+        if (!local) {
+            if (!process.env.TRUST_PROXY) add("warn", "TRUST_PROXY", "not set: behind Caddy or nginx every visitor looks like 127.0.0.1, so sign-in rate limits hit everyone at once", "Set TRUST_PROXY=1 in .env.local (npm run deploy does this)");
+            // what an AI app does first: read the OAuth metadata at the public address
+            try {
+                const res = await fetch(`${u.origin}/.well-known/oauth-authorization-server`, { signal: AbortSignal.timeout(6000) });
+                const issuer = res.ok ? (await res.json()).issuer : null;
+                if (issuer === u.origin) add("ok", "Public address", `${u.origin} answers over https; MCP sign-in works there`);
+                else if (res.ok) add("warn", "Public address", `${u.origin} answers, but its OAuth issuer is ${issuer}: that server runs with another APP_PUBLIC_URL`, "Make APP_PUBLIC_URL in .env.local match the address, then restart the app");
+                else add("warn", "Public address", `${u.origin}/.well-known/oauth-authorization-server answered HTTP ${res.status}`, "npm run deploy -- --check   explains what is wrong");
+            } catch (error) {
+                add("warn", "Public address", `${u.origin} is not reachable from here (${error.cause?.code || error.message})`, "Normal before the proxy is set up. Otherwise: npm run deploy -- --domain " + u.hostname);
+            }
+        }
     } catch {
         add("fail", "APP_PUBLIC_URL", `${publicUrl} is not a valid URL`, "Use an origin such as https://relay.example.com");
     }

@@ -70,7 +70,7 @@ else run(npm, ["run", "build"]);
 
 step(5, "Doctor");
 const doctor = spawnSync(process.execPath, [path.join(root, "scripts", "doctor.mjs")], { stdio: "inherit" });
-if (doctor.status === 0) {
+if (doctor.status === 0 && !process.env.NOVA_DEPLOY) {
     console.log(`Next: \x1b[1m${skipBuild ? "npm run dev" : "npm start"}\x1b[0m, open http://localhost:${process.env.PORT || 3000}, create the owner account, then scan the QR code the welcome screen shows.`);
 }
 process.exit(doctor.status ?? 1);

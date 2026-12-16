@@ -89,6 +89,7 @@ more, and prints the fix for each problem.
 | --- | --- |
 | `npm run setup` | One-time setup: install, Chrome, build, doctor. Add `-- --skip-build` for development. |
 | `npm run doctor` | Checks the machine and prints fixes. `-- --json` for scripts and agents. Exit code 1 on a problem. |
+| `npm run deploy -- --domain <domain>` | On a Linux server: https, a systemd service and checks ([Running on a server](#running-on-a-server)). `-- --check` tests a running server. |
 | `npm run dev` | Development server with reload, on http://localhost:3000. |
 | `npm run build` / `npm start` | Production build, then the production server. |
 | `npm test` | Unit and end-to-end tests (Vitest). They never touch your data. |
@@ -146,36 +147,69 @@ machine, `npm run --silent mcp:stdio` starts a stdio server as the owner with ev
 
 ## Running on a server
 
-Any always-on machine works: a VPS, a home server, a spare PC.
+To use Nova Relay from anywhere, and to connect AI apps such as claude.ai, Claude Desktop or Cursor over MCP, run it
+on an always-on Linux server (a VPS) with your own domain and https. One command sets it all up.
 
-1. Follow the quick start there.
-2. **Keep it running** with a process manager:
+**You need:** a server with Ubuntu or Debian and at least 2 GB of memory, and a domain or subdomain you control
+(here `relay.example.com`).
+
+1. **Point the domain at the server.** At your DNS provider, add an `A` record: `relay.example.com` → the server's
+   public IP. Allow ports 80 and 443 in your provider's firewall, if it has one.
+2. **Get the code and Node.js 22** on the server (as the user that should run the app, or as root):
 
    ```bash
-   npm install -g pm2
-   pm2 start npm --name nova-relay -- start
-   pm2 save && pm2 startup
+   git clone https://github.com/primexmeta/marketing_ai_automation nova-relay && cd nova-relay
    ```
 
-3. **Put https in front.** The app listens on `127.0.0.1` by default, so only a reverse proxy on the same machine
-   can reach it. With [Caddy](https://caddyserver.com/), which gets the certificate for you:
+3. **Deploy:**
 
-   ```
-   relay.example.com {
-       reverse_proxy 127.0.0.1:3000
-   }
+   ```bash
+   npm run deploy -- --domain relay.example.com --email you@example.com
    ```
 
-   With nginx, add `proxy_buffering off;` so live updates reach the browser.
+   It installs and builds the app, sets `APP_PUBLIC_URL` and `TRUST_PROXY` in `.env.local`, installs Chrome's
+   system libraries, sets up [Caddy](https://caddyserver.com/) with a free Let's Encrypt certificate, runs the app as
+   a `nova-relay` systemd service (starts on boot, restarts if it stops), opens ports 80 and 443 in ufw, and then
+   checks https, MCP sign-in and the API from the outside. It uses `sudo` for the system steps and is safe to run
+   again. Already running nginx for other sites? Add `--proxy nginx` (it uses certbot for the certificate).
 
-4. Set these in `.env.local` and restart (`pm2 restart nova-relay`):
+4. **Create the owner account right away** at `https://relay.example.com`. Until it exists, the first visitor gets
+   to create it. Then scan the WhatsApp QR code on the welcome screen.
 
-   ```
-   APP_PUBLIC_URL=https://relay.example.com
-   TRUST_PROXY=1
-   ```
+Then:
 
-5. **Create the owner account right away.** Until it exists, the first visitor gets to create it.
+| What | Where |
+| --- | --- |
+| Dashboard | `https://relay.example.com` |
+| MCP | `https://relay.example.com/mcp`: add it to your AI app; it signs in through the dashboard |
+| REST API | `https://relay.example.com/v1` with the `x-api-key` header (key on the API page) |
+| Logs | `journalctl -u nova-relay -f` |
+| Check everything | `npm run deploy -- --check` |
+
+<details>
+<summary>Doing it by hand, or on another Linux</summary>
+
+`npm run deploy -- --domain relay.example.com --dry-run` only writes `.env.local` and three files in
+`deploy/generated/` for your domain, paths and user, and prints the remaining steps:
+
+- `nova-relay.service`: copy to `/etc/systemd/system/`, then `sudo systemctl enable --now nova-relay`.
+  (pm2 works too: `pm2 start npm --name nova-relay -- start && pm2 save && pm2 startup`.)
+- `Caddyfile`: a site block for Caddy, which gets the certificate itself.
+- `nginx-nova-relay.conf`: for nginx, then `sudo certbot --nginx -d relay.example.com`. It turns off buffering
+  (live updates and MCP stream), allows 100 MB uploads and passes the original host and visitor IP.
+
+The app itself needs two settings in `.env.local`, then a restart:
+
+```
+APP_PUBLIC_URL=https://relay.example.com
+TRUST_PROXY=1
+```
+
+`APP_PUBLIC_URL` must be exactly the address people and AI apps use: MCP sign-in and the API docs are built from it.
+Keep `HOST` at its default (`127.0.0.1`) so the app is reachable only through the proxy. Behind Cloudflare's proxy,
+set Cloudflare's SSL mode to **Full (strict)**.
+
+</details>
 
 Sign-in cookies are https-only in production. `INSECURE_COOKIES=1` allows plain http, but https is the real fix.
 
@@ -186,7 +220,8 @@ git pull
 npm run setup
 ```
 
-Then restart the app. New tables and columns are added on start; your data and WhatsApp login are kept. Back up
+Then restart the app. On a server set up with `npm run deploy`, run `git pull && npm run deploy -- --domain
+relay.example.com` instead: it rebuilds, restarts the service and checks it. New tables and columns are added on start; your data and WhatsApp login are kept. Back up
 `DATA_DIR` first.
 
 ## Troubleshooting

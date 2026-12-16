@@ -58,3 +58,6 @@ next-env.d.ts
 # editor settings
 .vscode/
 .idea/
+
+# made by npm run deploy for this server (domain, paths, user)
+/deploy/generated/

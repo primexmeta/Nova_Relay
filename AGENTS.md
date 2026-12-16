@@ -81,12 +81,29 @@ All optional, in `.env.local` (copy from `.env.example`). The ones an agent may 
 
 ## Server deployment (when the user asks for it)
 
-1. Set up as above on the server.
-2. Keep `HOST` at its default. Install Caddy (or nginx) and proxy `relay.example.com` to `127.0.0.1:3000`
-   (nginx also needs `proxy_buffering off;`).
-3. In `.env.local`: `APP_PUBLIC_URL=https://relay.example.com` and `TRUST_PROXY=1`.
-4. `npm run build`, then run `npm start` under pm2 or systemd.
-5. Tell the user to create the owner account immediately.
+On a Debian or Ubuntu server, one command does everything. Ask the user for the **domain** (and optionally an email
+for Let's Encrypt); those are the only inputs. The domain's DNS `A` record must already point at the server.
+
+```bash
+npm run deploy -- --domain relay.example.com --email you@example.com
+```
+
+| Step | What it does | If it fails |
+| --- | --- | --- |
+| DNS | the domain resolves to this server (a NAT warning on AWS/GCP is normal) | add the A record, wait, run again |
+| Setup | `scripts/setup.mjs` as the repo's owner | see the setup table above |
+| `.env.local` | `APP_PUBLIC_URL=https://<domain>`, `TRUST_PROXY=1` | — |
+| Chrome libraries | `apt-get install` of what headless Chrome needs | read the apt output |
+| Proxy | Caddy (default; certificate automatic) or `--proxy nginx` (certbot). An nginx already serving other sites is detected and used | port 80/443 taken: `--proxy nginx`, or stop that program |
+| Service | systemd unit `nova-relay` (boot start, restart on crash), restarted to pick up the build | `journalctl -u nova-relay -n 80 --no-pager` |
+| Firewall | ufw allows 80 and 443 if ufw is on | also open them in the provider's firewall |
+| Check | `/health` over https, OAuth issuer = the domain, `/mcp` returns 401 with a sign-in challenge, `/v1` answers | `npm run deploy -- --check` after fixing |
+
+It uses `sudo` for system steps (or runs them directly as root), is idempotent, and exits non-zero on failure.
+Without apt or systemd, or with `--dry-run`, it only writes `.env.local` and `deploy/generated/` (Caddyfile,
+nginx config, systemd unit) and prints the manual steps. Then tell the user to open `https://<domain>` and create the
+owner account **immediately** (the first visitor creates it), and that the MCP URL is `https://<domain>/mcp`.
+Updating later: `git pull && npm run deploy -- --domain <domain>`.
 
 ## Working on the code
 
@@ -114,7 +131,7 @@ components/          React components; ui/ holds the shared primitives (shadcn s
 lib/                 shared code: db/ (schema.ts, SQLite/Postgres), auth/, ai/, automations/, mcp/, openapi/
 server/              Express app (app.ts), routes/, mcp/, oauth/, automations/, config/ (env, Chrome, WhatsApp
                      session), data/ (queries), helpers/ (scheduler, campaign and outbox senders), inbox/, channels/
-scripts/             setup.mjs, doctor.mjs
+scripts/             setup.mjs, doctor.mjs, deploy.mjs (server with domain and https)
 tests/               cross-module tests; unit tests sit next to the code as *.test.ts
 public/logo.svg      the Nova Relay mark (also app/icon.svg, app/favicon.ico, app/apple-icon.png)
 ```
