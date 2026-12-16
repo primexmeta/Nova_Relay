@@ -18,11 +18,11 @@ export function DashboardShell({ children, user, whatsappNeverLinked = false }: 
   const remind = whatsappNeverLinked && !pathname.startsWith("/whatsapp/connect");
   return (
     <div className="flex min-h-screen bg-secondary">
-      <aside className="fixed left-0 top-0 z-40 h-screen hidden lg:block shadow-sm w-56">
+      <aside className="app-aside fixed left-0 top-0 z-40 h-screen hidden lg:block shadow-sm">
         <SidebarNav user={user} />
       </aside>
 
-      <div className="flex-1 flex flex-col min-h-screen w-full lg:pl-56">
+      <div className="app-main flex-1 flex flex-col min-h-screen w-full">
         <TopNavbar user={user} />
 
         {remind && (

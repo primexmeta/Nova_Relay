@@ -6,9 +6,13 @@ import './globals.css'
 import { Toaster } from '@/components/ui/sonner'
 import { ThemeProvider } from '@/components/theme-provider'
 import { getBranding } from '@/lib/system-settings'
+import { APPEARANCE_SCRIPT } from '@/lib/ui/appearance'
 
 export const viewport: Viewport = {
-  themeColor: '#09090B',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
+    { media: '(prefers-color-scheme: dark)', color: '#09090B' },
+  ],
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,7 +33,11 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    // the appearance script sets class="dark" and data-sidebar before React loads: expected, not a mismatch
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
+      </head>
       <body className={`${GeistSans.className} min-h-screen`}>
         <ThemeProvider>
           {children}

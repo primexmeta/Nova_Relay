@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Users,
   FileText,
@@ -21,9 +21,12 @@ import {
   ClipboardList,
   Webhook,
   BrainCircuit,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { logout } from "@/lib/auth.actions";
+import { applySidebarCollapsed, readSidebarCollapsed } from "@/lib/ui/appearance";
 
 /** The signed-in owner, as the dashboard chrome shows it. */
 export type ShellUser = {
@@ -38,6 +41,8 @@ type NavLink = { href: string; label: string; icon: LucideIcon };
 interface SidebarNavProps {
   user: ShellUser;
   compact?: boolean;
+  /** the phone drawer: always full width, no collapse button */
+  mobile?: boolean;
 }
 const whatsappLinks: NavLink[] = [
   { href: "/whatsapp", label: "Overview", icon: LayoutDashboard },
@@ -62,8 +67,21 @@ const whatsappLinks: NavLink[] = [
 export function SidebarNav({
   user,
   compact = false,
+  mobile = false,
 }: SidebarNavProps) {
   const pathname = usePathname();
+  // the desktop sidebar can shrink to icons; the choice is saved in this browser
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the saved choice is only readable in the browser
+    if (!mobile) setCollapsed(readSidebarCollapsed());
+  }, [mobile]);
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    applySidebarCollapsed(next);
+  };
+  const iconsOnly = compact || (collapsed && !mobile);
 
 
   // the owner's company logo and name, or the app's own
@@ -91,15 +109,16 @@ export function SidebarNav({
 
 
   return (
-    <nav className={`sidebar-root ${compact ? "sidebar-root-compact" : ""}`}>
+    <nav className={`sidebar-root ${compact ? "sidebar-root-compact" : ""} ${mobile ? "sidebar-root-mobile" : ""}`}>
       {/* Logo */}
       <div className="sidebar-logo-area">
-        <Link href="/" className="sidebar-logo-link">
-          {compact ? (
-            <span className="sidebar-compact-logo" aria-hidden="true">
-              <Sparkles className="h-4 w-4" />
-            </span>
-          ) : branding.logo_url ? (
+        <Link href="/" className="sidebar-logo-link" aria-label={branding.company_name}>
+          {/* icons-only sidebar: the mark alone (CSS shows one of the two) */}
+          <span className="sidebar-compact-logo" aria-hidden="true">
+            <Image src="/logo.svg" alt="" width={24} height={24} className="object-contain" />
+          </span>
+          <span className="sidebar-full-logo">
+          {branding.logo_url ? (
             <Image
               src={branding.logo_url}
               alt={`${branding.company_name} Logo`}
@@ -122,6 +141,7 @@ export function SidebarNav({
               <span className="text-sm font-bold text-foreground">{branding.company_name}</span>
             </span>
           )}
+          </span>
         </Link>
       </div>
 
@@ -135,13 +155,12 @@ export function SidebarNav({
                 key={link.href}
                 href={link.href}
                 className={`sidebar-link ${active ? "sidebar-link-active" : ""}`}
-                title={compact ? link.label : undefined}
-                aria-label={compact ? link.label : undefined}
+                title={iconsOnly ? link.label : undefined}
+                aria-label={iconsOnly ? link.label : undefined}
                 aria-current={active ? "page" : undefined}
-                style={active ? ({ "--link-accent": "#25D366" } as React.CSSProperties) : undefined}
               >
-                {active && <span className="sidebar-link-indicator" style={{ backgroundColor: "#25D366" }} />}
-                <link.icon className="sidebar-link-icon" style={active ? { color: "#25D366" } : undefined} />
+                {active && <span className="sidebar-link-indicator" />}
+                <link.icon className="sidebar-link-icon" />
                 <span className="sidebar-link-label">{link.label}</span>
               </Link>
             );
@@ -152,7 +171,20 @@ export function SidebarNav({
 
       {/* User Section */}
       <div className="sidebar-user-area">
-        <div className="sidebar-user-card">
+        {!mobile && !compact && (
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            className="sidebar-collapse-btn"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+          >
+            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            <span className="sidebar-collapse-label">Collapse</span>
+          </button>
+        )}
+        <div className="sidebar-user-card" title={iconsOnly ? (user?.email ?? undefined) : undefined}>
           <div className="sidebar-user-avatar">
             <span>{user?.full_name ? user.full_name.charAt(0) : "U"}</span>
           </div>

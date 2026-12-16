@@ -423,7 +423,7 @@ function ChatHeader({ conversation, onBack, onSearch, onSelect }: { conversation
         : [shown !== phone ? phone : null, hint].filter(Boolean).join(" · ") || (phone ? "Tap for contact info" : "Number hidden by WhatsApp")
 
     return (
-        <header className="flex items-center gap-2 border-b border-border/60 bg-card px-3 py-2">
+        <header className="wa-panel-header flex items-center gap-2 border-b border-border/60 bg-card px-3 py-2">
             <Button variant="ghost" size="icon" className="h-8 w-8 md:hidden" onClick={onBack} aria-label="Back to conversations">
                 <ArrowLeft className="h-4 w-4" />
             </Button>

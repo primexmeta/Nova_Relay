@@ -145,8 +145,11 @@ Conventions:
 - New settings go in `.env.example` (and the README if users need them) and in `scripts/doctor.mjs` if they can break
   startup.
 - Design: colours come from tokens in `app/globals.css`. WhatsApp green (`--primary` `#128C7E`, `#25D366`) is the
-  action colour; Nova blue (`#4395F9`) is focus and info; page headers use `.nova-hero`; the sidebar is Nova night
-  (`#09090B`). The font is Geist (`geist` package). Light mode only.
+  action colour; Nova blue (`#4395F9`) is focus and info; page headers use `.nova-hero`. The font is Geist (`geist`
+  package). Light and dark themes (top bar toggle: Light, Dark, System; `lib/ui/appearance.ts` sets `.dark` on
+  `<html>` before paint). Use the tokens (`bg-card`, `text-muted-foreground`, `border-border`) or give fixed palette
+  colours a `dark:` pair; a dark fallback layer in `globals.css` covers plain `bg-amber-50`-style classes. The inbox
+  (`.wa-inbox`) uses WhatsApp's own light and dark colours. The sidebar collapses to icons (`data-sidebar` on `<html>`).
 - In tables, the first column is left-aligned and the others centred. Every password field has a show/hide toggle.
 
 <!-- BEGIN:nextjs-agent-rules -->

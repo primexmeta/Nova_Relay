@@ -7,6 +7,7 @@ import { useState, useRef, useEffect } from "react"
 import { useSidebar } from "./sidebar-provider"
 import type { ShellUser } from "./sidebar-nav"
 import { logout } from "@/lib/auth.actions"
+import { ThemeToggle } from "./theme-toggle"
 
 // Map routes to breadcrumb titles
 const routeTitles: Record<string, string> = {
@@ -121,6 +122,8 @@ export function TopNavbar({ user }: { user?: ShellUser }) {
         >
           <Settings className="h-4 w-4" />
         </Link> */}
+
+        <ThemeToggle />
 
         {/* Profile Dropdown */}
         <div className="relative" ref={dropdownRef}>

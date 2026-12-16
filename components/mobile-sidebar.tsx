@@ -50,7 +50,7 @@ export function MobileSidebar({ isOpen, onClose, user }: MobileSidebarProps) {
                     <X className="h-5 w-5" />
                 </button>
 
-                <SidebarNav user={user ?? null} />
+                <SidebarNav user={user ?? null} mobile />
             </aside>
         </>
     )
