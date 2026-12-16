@@ -29,6 +29,7 @@ import {
     type Conversation, type Message,
 } from "@/lib/inbox/types"
 import { START_INDEX, selectLists, selectVisible, useInbox } from "./store"
+import { QueuedBubbles, useQueuedMessages } from "./queued-messages"
 import { MessageBubble, type BubbleActions } from "./message-bubble"
 import { AttachMenu } from "./attach-menu"
 import type { ComposeInput } from "@/app/inbox-actions"
@@ -78,6 +79,8 @@ export function ChatWindow({ db }: { db: DbClient }) {
     const scroller = useRef<HTMLElement | null>(null)
     /** to the very end of the list, the last message sitting just above the input box: scrolls the scroller itself (an
      *  index can land short while a picture or link preview is still growing), again on the next frames */
+    // what the AI assistant, the API or MCP queued for this person: shown under the last message with a countdown
+    const queued = useQueuedMessages(db, conversation && !conversation.is_group ? conversation.phone ?? conversation.chat_id : null)
     const toBottom = useCallback(() => {
         const go = () => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; else virtuoso.current?.scrollToIndex({ index: "LAST", align: "end" }) }
         go(); requestAnimationFrame(() => { go(); requestAnimationFrame(go) })
@@ -283,7 +286,12 @@ export function ChatWindow({ db }: { db: DbClient }) {
                 {messages.length === 0 ? (
                     loading
                         ? <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-                        : <div className="flex h-full items-center justify-center p-6 text-center text-xs text-muted-foreground">No messages yet. Say hello 👋</div>
+                        : (
+                            <div className="flex h-full flex-col">
+                                <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-muted-foreground">{queued.length ? "No messages yet." : "No messages yet. Say hello 👋"}</div>
+                                <div className="pb-3"><QueuedBubbles rows={queued} /></div>
+                            </div>
+                        )
                 ) : (
                     <Virtuoso
                         // one list per chat, mounted once its first page is there, so it always opens on the newest message
@@ -309,7 +317,7 @@ export function ChatWindow({ db }: { db: DbClient }) {
                         atBottomThreshold={120}
                         startReached={() => { if (!loading) void loadOlder(selectedId) }}
                         computeItemKey={(_, m) => m.id}
-                        components={{ Header: () => (loading ? <div className="flex justify-center py-2"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div> : <div className="h-2" />), Footer: () => <div className="h-3" /> }}
+                        components={{ Header: () => (loading ? <div className="flex justify-center py-2"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div> : <div className="h-2" />), Footer: () => <><QueuedBubbles rows={queued} /><div className="h-3" /></> }}
                         itemContent={(index, m) => {
                             const i = index - firstItemIndex
                             const prev = messages[i - 1]
