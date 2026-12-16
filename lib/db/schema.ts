@@ -62,6 +62,8 @@ export const TABLES: Table[] = [
             email: { type: "text", notNull: true, unique: true },
             password_hash: { type: "text", notNull: true },
             full_name: { type: "text", notNull: true, default: "" },
+            /** when the owner finished or skipped the first-run welcome flow (/welcome); null until then */
+            onboarded_at: { type: "ts" },
             created_at: nowNN,
             updated_at: nowNN,
         },

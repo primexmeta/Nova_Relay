@@ -42,8 +42,11 @@ For development only, `npm run setup -- --skip-build` skips the build and you us
 
 Then tell the user:
 
-> Open http://localhost:3000, create the owner account, then open **Connect** and scan the QR code with WhatsApp on
-> your phone (**Settings > Linked devices > Link a device**).
+> Open http://localhost:3000 and create the owner account. The welcome screen then shows the QR code: scan it with
+> WhatsApp on your phone (**Settings > Linked devices > Link a device**). You can also do it later on **Connect**.
+
+After sign-up the app sends the owner to `/welcome` (link WhatsApp, optional AI, done). The dashboard redirects there
+until the owner finishes or skips it, or a number has been linked (`app_owner.onboarded_at`, `lib/onboarding.ts`).
 
 The QR code takes about 30 seconds to appear. WhatsApp needs outbound internet access to `web.whatsapp.com`.
 
@@ -105,7 +108,7 @@ server.ts            entry point: one HTTP server; routes /v1 /mcp /oauth /files
                      everything else to Next.js; listens on HOST:PORT; starts the background services
 proxy.ts             Next.js proxy: sign-in check for dashboard pages
 app/                 Next.js pages and server actions ("use server" files; every exported action calls requireOwner())
-  (dashboard)/       the signed-in dashboard          login/  owner sign-up and sign-in
+  (dashboard)/       the signed-in dashboard          login/  owner sign-up and sign-in      welcome/  first-run setup after sign-up
   connect/consent/   the MCP Allow page               globals.css  the design tokens (Nova + WhatsApp)
 components/          React components; ui/ holds the shared primitives (shadcn style)
 lib/                 shared code: db/ (schema.ts, SQLite/Postgres), auth/, ai/, automations/, mcp/, openapi/

@@ -66,12 +66,14 @@ npm start          # http://localhost:3000
 `npm run setup` is safe to run again; it skips what is already done. For development use
 `npm run setup -- --skip-build` and then `npm run dev`.
 
-Then, in the browser:
+Then, in the browser, a short guided setup takes you through it:
 
 1. **Create the owner account.** The first visit asks for an email and a password. Only this account can sign in.
-2. **Link WhatsApp.** Open **Connect**. When the QR code appears, on your phone open WhatsApp, go to
-   **Settings > Linked devices > Link a device** and scan it. The login is saved.
-3. **Optional: add an AI provider** on the **AI** page. Keys are checked with the provider and stored encrypted.
+2. **Link WhatsApp.** Right after sign-up the welcome screen shows the QR code. On your phone open WhatsApp, go to
+   **Settings > Linked devices > Link a device** and scan it. The login is saved. You can skip this and do it later
+   on **Connect**; until a number is linked, the dashboard shows a reminder.
+3. **Optional: add an AI provider.** The welcome screen offers it; it lives on the **AI** page. Keys are checked
+   with the provider and stored encrypted.
 
 Something not working? Run `npm run doctor`. It checks Node, dependencies, Chrome, the data folder, the port and
 more, and prints the fix for each problem.

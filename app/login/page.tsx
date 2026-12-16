@@ -51,7 +51,8 @@ export default function LoginPage() {
       setPending(null)
       return
     }
-    window.location.assign(next)
+    // a new install continues with the first-run setup (link WhatsApp), not the dashboard
+    window.location.assign(setup ? "/welcome" : next)
   }
 
   async function signInDev() {
