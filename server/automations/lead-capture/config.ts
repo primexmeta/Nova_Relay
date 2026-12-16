@@ -2,7 +2,7 @@
 // Capture itself is passive; the one-shot follow-up nudge below is the only thing it ever sends.
 
 export interface LeadCaptureConfig {
-    /** "always" = every inbound DM; "keywords" = only chats whose first message matched one of these */
+    /** "always" = every inbound DM; "keywords" = only messages that contain one of these */
     trigger: "always" | "keywords";
     trigger_keywords: string[];
     /** extra instructions folded into the extraction prompt, e.g. "We sell industrial pumps" */

@@ -3,11 +3,12 @@ import { env, log, sendMessageWithRetry } from "../../config";
 import { insertAutoReplyLog } from "../../data";
 import { getAiFor } from "../../../lib/ai/config";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
-import { botAdminStatus, groupInfo } from "../lib/group-admins";
+import { groupInfo } from "../lib/group-admins";
 import { mentionOf, phoneOf, type GroupMessageEvent } from "../group-event";
 import { normalizeModerationConfig, type ModerationConfig } from "./config";
 import { addStrike, findBlockedWords, render, type StrikeData } from "./match";
 import { classifyMessage, type AiVerdict } from "./classify";
+import { hasAnyForm, idFormsOf, botAdminStatusAnyForm, isBotAdmin, phoneFormOf } from "../automod/ids";
 
 export * from "./config";
 export * from "./match";
@@ -43,15 +44,20 @@ export const handleModerationMessage = async (client: Client, ev: GroupMessageEv
     if (!enabled || !appliesTo(config, ev.chatId) || (!config.words.length && !config.ai.enabled)) return false;
 
     const info = await groupInfo(client, ev.chatId).catch(() => null);
-    if (config.exempt_admins && info?.admins.has(ev.senderId)) return false;
+    if (config.exempt_admins && info && (await hasAnyForm(client, info.admins, ev.senderId))) return false;
 
     const violation = await detect(config, ev.body);
     if (!violation) return false;
 
     const vars = { mention: mentionOf(ev.senderId), name: ev.senderName ?? "", group: info?.name ?? "the group", limit: config.strikes.limit };
+    // without admin rights WhatsApp only deletes the message on this phone, not for the group
+    const botAdmin = info && (config.action !== "warn" || (config.strikes.enabled && config.strikes.remove_member)) ? await isBotAdmin(client, info) : null;
     let deleted = false;
     if (config.action !== "warn") {
         deleted = await ev.msg.delete(true).then(() => true).catch(() => false);
+        if (botAdmin === false) {
+            log.warning(`[Moderation] ${info?.name ?? ev.chatId}: the linked number is not a group admin, so messages cannot be deleted for everyone. Make it an admin.`);
+        }
     }
     if (config.action !== "delete") {
         await sendMessageWithRetry(client, ev.chatId, render(config.warning, vars), { mentions: [ev.senderId] }).catch(() => {});
@@ -59,10 +65,14 @@ export const handleModerationMessage = async (client: Client, ev: GroupMessageEv
 
     let strikes: StrikeData | null = null;
     let removed = false;
+    let removeFailed = false;
     if (config.strikes.enabled) {
         const key = `strike:${ev.chatId}|${ev.senderId}`;
         strikes = addStrike(await getAutomationState<StrikeData>(MODERATION_KEY, key), Date.now(), config.strikes.window_hours);
-        if (strikes.count >= config.strikes.limit && config.strikes.remove_member) {
+        if (strikes.count >= config.strikes.limit && config.strikes.remove_member && botAdmin === false) {
+            removeFailed = true;
+            log.error(`[Moderation] Could not remove ${ev.senderId} from ${ev.chatId}: the linked number is not a group admin`);
+        } else if (strikes.count >= config.strikes.limit && config.strikes.remove_member) {
             try {
                 const chat = (await client.getChatById(ev.chatId)) as GroupChat;
                 await chat.removeParticipants([ev.senderId]);
@@ -70,6 +80,7 @@ export const handleModerationMessage = async (client: Client, ev: GroupMessageEv
                 await sendMessageWithRetry(client, ev.chatId, render(config.strikes.final_warning, vars), { mentions: [ev.senderId] }).catch(() => {});
                 strikes = { count: 0, since: Date.now() };
             } catch (e) {
+                removeFailed = true;
                 log.error(`[Moderation] Could not remove ${ev.senderId} from ${ev.chatId}: ${e instanceof Error ? e.message : e}`);
             }
         }
@@ -77,15 +88,19 @@ export const handleModerationMessage = async (client: Client, ev: GroupMessageEv
     }
 
     const summary = [
-        deleted ? "deleted" : config.action === "warn" ? "warned" : "delete failed (is the bot a group admin?)",
+        config.action === "warn" ? "warned"
+            : botAdmin === false ? "not deleted (the linked number is not a group admin)"
+                : deleted ? "deleted" : "delete failed (is the bot a group admin?)",
         strikes && !removed ? `strike ${strikes.count}/${config.strikes.limit}` : "",
         removed ? "member removed" : "",
+        removeFailed ? "could not remove member" : "",
     ].filter(Boolean).join(" · ");
 
     if (config.notify_admin.enabled && config.notify_admin.number.replace(/\D/g, "").length >= 8) {
         const admin = `${config.notify_admin.number.replace(/\D/g, "")}@c.us`;
+        const phone = phoneFormOf(await idFormsOf(client, ev.senderId)) ?? phoneOf(ev.senderId);
         await sendMessageWithRetry(client, admin,
-            `🚨 *Moderation* — ${info?.name ?? ev.chatId}\nFrom: ${ev.senderName ?? ""} (+${phoneOf(ev.senderId)})\nReason: ${reasonOf(violation)}\nAction: ${summary}\n\nMessage:\n${ev.body.slice(0, 500)}`,
+            `🚨 *Moderation* — ${info?.name ?? ev.chatId}\nFrom: ${ev.senderName ?? ""} (+${phone})\nReason: ${reasonOf(violation)}\nAction: ${summary}\n\nMessage:\n${ev.body.slice(0, 500)}`,
         ).catch(() => {});
     }
 
@@ -121,6 +136,6 @@ export const testModeration = async (rawConfig: unknown, text: string) => {
 /** Whether the bot can actually delete messages in each selected group. */
 export const moderationGroupStatus = async (client: Client | null, rawConfig: unknown) => {
     const cfg = normalizeModerationConfig(rawConfig);
-    const groups = await botAdminStatus(client, cfg.groups);
+    const groups = await botAdminStatusAnyForm(client, cfg.groups);
     return { groups, ai_available: !!(await getAiFor("moderation")), whatsapp_ready: !!client };
 };

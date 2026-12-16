@@ -89,7 +89,13 @@ const runDelegate = async (sender: ChatSender, msg: CommandMessage, d: NonNullab
         return;
     }
     const r = await generateReply({ config: prompt.config, history: [], incoming: d.text || "Hi", summary: null, contactIdentifier: msg.chatId });
-    if (r.text) await sender.sendText(msg.chatId, r.text);
+    if (r.text) {
+        await sender.sendText(msg.chatId, r.text);
+    } else {
+        // no AI model set, or the provider failed: say so instead of leaving the command unanswered
+        log.error(`[Commands] AI answer failed for ${msg.chatId}: ${r.error ?? "no reply"}`);
+        await sender.sendText(msg.chatId, "The AI assistant isn't available right now.");
+    }
 };
 
 /**
@@ -119,7 +125,8 @@ export const handleCommandMessage = async (
     const result = handleCommandInput(config, session, msg.body, ctx);
     if (!result.handled) {
         // drop a timed-out session so it doesn't linger
-        if (session && result.session === null) await setAutomationState(COMMANDS_KEY, key, {});
+        const timedOut = !!session && ctx.now - session.updated_at >= config.timeout_minutes * 60_000;
+        if (session && (result.session === null || timedOut)) await setAutomationState(COMMANDS_KEY, key, {});
         return false;
     }
 

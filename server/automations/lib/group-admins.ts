@@ -19,7 +19,13 @@ export const groupInfo = async (client: Client, chatId: string, fresh = false): 
     const chat = (await client.getChatById(chatId)) as GroupChat;
     const admins = new Set((chat.participants ?? []).filter((p) => p.isAdmin || p.isSuperAdmin).map((p) => p.id._serialized));
     const botId = client.info?.wid?._serialized ?? "";
-    const info = { at: Date.now(), admins, botIsAdmin: admins.has(botId), name: chat.name || chatId };
+    // groups that list members by private @lid ids hold the linked number under its lid, not its phone id
+    let botIsAdmin = admins.has(botId);
+    if (!botIsAdmin && botId) {
+        const [r] = await client.getContactLidAndPhone([botId]).catch(() => [] as Array<{ lid: string; pn: string }>);
+        botIsAdmin = !!r?.lid && admins.has(r.lid);
+    }
+    const info = { at: Date.now(), admins, botIsAdmin, name: chat.name || chatId };
     adminCache.set(cacheKey, info);
     return info;
 };

@@ -35,40 +35,37 @@ import { loadConversationTagsAutomation, tagConversation } from "../../automatio
 import { loadBusinessHoursAutomation, handleBusinessHours } from "../../automations/business-hours";
 import { loadAutoTranslationAutomation, translateIncoming } from "../../automations/auto-translation";
 import type { GroupMessageEvent } from "../../automations/group-event";
-import { loadPromptAutomation, gateFor, decide, isAiPaused, pauseAi, generateReply } from "../../automations/prompt-based";
+import { loadPromptAutomation, gateFor, decide, isAiPaused, pauseAi, generateReply, containsKeyword } from "../../automations/prompt-based";
 
 // ---------------------------------------------------------------------------
 // Opt-out keywords
 // ---------------------------------------------------------------------------
 
-const OPT_OUT_KEYWORDS = ["stop", "unsubscribe", "opt out", "optout", "cancel", "quit", "end"];
+// Only the whole message: "cancel my order" or "end of season sale?" must not opt anyone out of everything.
+const OPT_OUT_KEYWORDS = ["stop", "unsubscribe", "opt out", "optout"];
 const OPT_OUT_ACK = "You have been unsubscribed. You will no longer receive automated messages from us.";
 
 const isOptOutRequest = (text: string): boolean => {
-    const norm = text.toLowerCase().trim();
-    return OPT_OUT_KEYWORDS.some((kw) => norm === kw || norm.startsWith(kw + " "));
+    const norm = text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+    return OPT_OUT_KEYWORDS.includes(norm);
 };
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-const normalise = (text: string) => text.toLowerCase().trim();
+// whole words: a trigger "hi" must not fire on "this", an option "1" must not match "10"
+const matchesKeywords = (body: string, keywords: string[]): boolean => containsKeyword(body, keywords) !== null;
 
-const matchesKeywords = (body: string, keywords: string[]): boolean => {
-    const normalBody = normalise(body);
-    return keywords.some((kw) => normalBody.includes(normalise(kw)));
-};
+/** A flow conversation left alone this long is over: the next message starts fresh. */
+const FLOW_SESSION_TTL_MS = 24 * 3_600_000;
 
 const findStep = (flow: ConditionalFlow, stepId: string): ConditionalFlowStep | undefined =>
     flow.steps.find((s) => s.id === stepId);
 
 const resolveNextStep = (step: ConditionalFlowStep, reply: string): string | null => {
-    const normalReply = normalise(reply);
     for (const option of step.options) {
-        if (option.match.some((m) => normalReply.includes(normalise(m)))) {
-            return option.next_step;
-        }
+        if (containsKeyword(reply, option.match)) return option.next_step;
     }
     return step.fallback_step;
 };
@@ -365,12 +362,19 @@ export const processWhatsAppAutomation = async (
         // ── 1. Conditional flows ───────────────────────────────────────────────
         if (conditionalEnabled) {
             addDebugStep(env.debugModeOn, trace, "Conditional Flows", "ENABLED — checking active session");
-            const activeSession = await getActiveFlowSession("whatsapp", from);
+            let activeSession = await getActiveFlowSession("whatsapp", from);
+            const lastActivity = activeSession ? Date.parse(activeSession.last_activity) : NaN;
+            if (activeSession && Number.isFinite(lastActivity) && Date.now() - lastActivity > FLOW_SESSION_TTL_MS) {
+                addDebugStep(env.debugModeOn, trace, "Flow Session", "EXPIRED — older than 24 hours, ending it");
+                await endFlowSession("whatsapp", from);
+                activeSession = null;
+            }
 
             if (activeSession) {
                 addDebugStep(env.debugModeOn, trace, "Flow Session", "FOUND active session", { flow_id: activeSession.flow_id, current_step_id: activeSession.current_step_id });
                 const flows = await getConditionalFlows("whatsapp");
-                const flow = flows.find((f) => f.id === activeSession.flow_id);
+                // a flow switched off stops its open conversations too
+                const flow = flows.find((f) => f.id === activeSession!.flow_id && f.is_active);
 
                 if (!flow) {
                     addDebugStep(env.debugModeOn, trace, "Flow Lookup", "WARN — active session references unknown flow, ending session", { flow_id: activeSession.flow_id });
@@ -386,36 +390,34 @@ export const processWhatsAppAutomation = async (
                         const nextStepId = resolveNextStep(currentStep, body);
                         addDebugStep(env.debugModeOn, trace, "Resolve Next Step", nextStepId ? `→ ${nextStepId}` : "null — no match (fallback_step also null)", { nextStepId });
 
+                        const nextStep = nextStepId === null ? undefined : findStep(flow, nextStepId);
                         if (nextStepId === null) {
-                            addDebugStep(env.debugModeOn, trace, "Flow End", "No next step — ending session");
+                            // the reply matched no branch: end the flow and let the trigger check and the AI answer it
+                            addDebugStep(env.debugModeOn, trace, "Flow End", "No next step — ending session, continuing");
                             log.info(`[AutoFlow] No next step for ${from}, ending session`);
                             await endFlowSession("whatsapp", from);
-                            trace.outcome = "skipped";
-                            writeDebugReport(env.debugModeOn, trace);
-                            return;
-                        }
-                        const nextStep = findStep(flow, nextStepId);
-                        if (!nextStep) {
+                        } else if (!nextStep) {
                             addDebugStep(env.debugModeOn, trace, "Next Step Lookup", "WARN — next step ID not found in flow, ending session", { nextStepId });
                             await endFlowSession("whatsapp", from);
                             trace.outcome = "skipped";
                             writeDebugReport(env.debugModeOn, trace);
                             return;
-                        }
-                        addDebugStep(env.debugModeOn, trace, "Send Conditional Reply", "SENDING", { message: nextStep.message.slice(0, 100) });
-                        await sendAutoReply(sender, from, body, inboxMessageId, nextStep.message, "conditional_flow", flow.id, nextStepId);
-                        addDebugStep(env.debugModeOn, trace, "Send Conditional Reply", "SENT ✅");
-
-                        if (!nextStep.options || nextStep.options.length === 0) {
-                            addDebugStep(env.debugModeOn, trace, "Flow Session Update", "No more options — ending session");
-                            await endFlowSession("whatsapp", from);
                         } else {
-                            addDebugStep(env.debugModeOn, trace, "Flow Session Update", `Advancing to step ${nextStepId}`);
-                            await upsertFlowSession("whatsapp", from, flow.id, nextStepId);
+                            addDebugStep(env.debugModeOn, trace, "Send Conditional Reply", "SENDING", { message: nextStep.message.slice(0, 100) });
+                            await sendAutoReply(sender, from, body, inboxMessageId, nextStep.message, "conditional_flow", flow.id, nextStepId);
+                            addDebugStep(env.debugModeOn, trace, "Send Conditional Reply", "SENT ✅");
+
+                            if (!nextStep.options || nextStep.options.length === 0) {
+                                addDebugStep(env.debugModeOn, trace, "Flow Session Update", "No more options — ending session");
+                                await endFlowSession("whatsapp", from);
+                            } else {
+                                addDebugStep(env.debugModeOn, trace, "Flow Session Update", `Advancing to step ${nextStepId}`);
+                                await upsertFlowSession("whatsapp", from, flow.id, nextStepId);
+                            }
+                            trace.outcome = "sent";
+                            writeDebugReport(env.debugModeOn, trace);
+                            return;
                         }
-                        trace.outcome = "sent";
-                        writeDebugReport(env.debugModeOn, trace);
-                        return;
                     }
                 }
             } else {
@@ -501,7 +503,7 @@ export const processWhatsAppAutomation = async (
                     log.success(`[AutoAI] Reply sent to ${from} (${sender.channel})`);
                     refreshConversationSummary(from, history).catch(() => {});
                     trace.outcome = "sent";
-                } else if (cfg.fallback_mode === "reply" && cfg.fallback_message.trim()) {
+                } else if (!result.notConfigured && cfg.fallback_mode === "reply" && cfg.fallback_message.trim()) {
                     addDebugStep(env.debugModeOn, trace, "Fallback", `AI returned nothing (${result.error ?? "unknown"}) — sending fallback`);
                     await sendAutoReply(sender, from, body, inboxMessageId, cfg.fallback_message, "fallback");
                     trace.outcome = "sent";
@@ -568,13 +570,12 @@ export const processWhatsAppGroupMessage = async (ev: GroupMessageEvent): Promis
             await handleAutomodMessage(client, ev);
             return;
         }
-        // passive, never consumes the message -- translation runs alongside whichever
-        // automation below also handles it
-        void translateIncoming(sender, ev.chatId, ev.body, true);
-        // first automation that uses the message wins; a removed message goes nowhere else
-        (await handleModerationMessage(client, ev)) ||
-            (await handleAutomodMessage(client, ev)) ||
-            (await handleCommandMessage(sender, { chatId: ev.chatId, senderId: ev.senderId, senderName: ev.senderName, body: ev.body, isGroup: true })) ||
+        // moderation first: a removed message goes nowhere else, not even to translation
+        if ((await handleModerationMessage(client, ev)) || (await handleAutomodMessage(client, ev))) return;
+        // passive, never consumes the message: runs alongside whichever automation below handles it
+        void translateIncoming(sender, ev.chatId, ev.body, true, undefined, ev.senderId);
+        // first automation that uses the message wins
+        (await handleCommandMessage(sender, { chatId: ev.chatId, senderId: ev.senderId, senderName: ev.senderName, body: ev.body, isGroup: true })) ||
             (await handleGiveawayMessage(client, ev)) ||
             (await handleEngagementMessage(sender, { chatId: ev.chatId, senderId: ev.senderId, senderName: ev.senderName, body: ev.body, messageId: ev.msg.id._serialized })) ||
             (await handleInviteCommand(client, ev.chatId, ev.senderId, ev.body));

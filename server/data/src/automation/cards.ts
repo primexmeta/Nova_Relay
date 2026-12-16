@@ -344,6 +344,8 @@ const prepare = (key: string, raw: unknown, enabled: boolean, channel: Automatio
                 if (!g.keyword.trim()) return { problem: `"${name}": add an entry keyword` };
                 if (!g.start_at || !g.end_at || g.end_at <= g.start_at) return { problem: `"${name}": end time must be after start time` };
                 if (g.winners_count < 1 || g.winners_count > MAX_WINNERS) return { problem: `"${name}": winners must be 1–${MAX_WINNERS}` };
+                // members react to the start announcement: without it nobody could ever enter
+                if (g.require_reaction && !g.messages.start?.enabled) return { problem: `"${name}": "Must react" needs "Announce when the giveaway starts" on` };
             }
             return {
                 label: "Giveaways",
@@ -461,7 +463,19 @@ const prepare = (key: string, raw: unknown, enabled: boolean, channel: Automatio
         case "business_hours": {
             const c: BusinessHoursConfig = withBusinessHoursDefaults(raw);
             if (!c.away_message.trim()) return { problem: "Add an away message" };
-            return { label: "Business hours", config: { ...c, excluded_numbers: cleanList(c.excluded_numbers) } };
+            try {
+                new Intl.DateTimeFormat("en-US", { timeZone: c.timezone });
+            } catch {
+                return { problem: `Unknown timezone "${c.timezone}"` };
+            }
+            const hhmm = /^([01]?\d|2[0-3]):[0-5]\d$|^24:00$/;
+            for (const [day, h] of Object.entries(c.hours)) {
+                if (h?.enabled && (!hhmm.test(String(h.open)) || !hhmm.test(String(h.close)))) return { problem: `Set an opening and closing time for ${day}` };
+            }
+            return {
+                label: "Business hours",
+                config: { ...c, excluded_numbers: cleanList(c.excluded_numbers), cooldown_hours: Math.min(720, Math.max(0, Number(c.cooldown_hours) || 0)) },
+            };
         }
         case "booking_requests": {
             const c: BookingRequestsConfig = withBookingRequestsDefaults(raw);
@@ -480,7 +494,8 @@ const prepare = (key: string, raw: unknown, enabled: boolean, channel: Automatio
             if (!c.question_message.trim() || !c.thank_you_message.trim()) return { problem: "Both messages are required" };
             return {
                 label: "Feedback requests",
-                config: { ...c, excluded_numbers: cleanList(c.excluded_numbers), after_hours: Math.min(168, Math.max(0, Math.round(Number(c.after_hours) || 1))) },
+                // 0 is valid (ask right after resolving); only a non-number falls back to 1
+                config: { ...c, excluded_numbers: cleanList(c.excluded_numbers), after_hours: Math.min(168, Math.max(0, Math.round(Number.isFinite(Number(c.after_hours)) ? Number(c.after_hours) : 1))) },
             };
         }
         case "group_welcome": {
@@ -523,7 +538,14 @@ const prepare = (key: string, raw: unknown, enabled: boolean, channel: Automatio
         }
         case "weekly_digest": {
             const c: WeeklyDigestConfig = withWeeklyDigestDefaults(raw);
-            if (!c.recipient.replace(/\D/g, "")) return { problem: "Add a recipient WhatsApp number" };
+            // the worker only sends to 8+ digit numbers (server/automations/weekly-digest): refuse shorter ones here
+            if (c.recipient.replace(/\D/g, "").length < 8) return { problem: "Add a recipient WhatsApp number, with country code" };
+            try {
+                new Intl.DateTimeFormat("en-US", { timeZone: c.timezone });
+            } catch {
+                return { problem: "Pick a valid timezone" };
+            }
+            if (c.schedule.repeat === "once" && !/^\d{4}-\d{2}-\d{2}$/.test(c.schedule.date ?? "")) return { problem: "Pick a date" };
             if (!Object.values(c.sections).some(Boolean)) return { problem: "Include at least one section" };
             if (c.schedule.repeat === "weekly" && c.schedule.days.length === 0) return { problem: "Pick at least one day" };
             return { label: "Weekly digest", config: c };

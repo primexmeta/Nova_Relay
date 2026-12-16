@@ -25,7 +25,7 @@ export const ENGAGEMENT_KEY = "quiz_poll_challenge";
  *   ans:<a>|<g>|<round>|<voter>  quiz answer (first one counts)
  *   vote:<a>|<g>|<round>|<voter> poll selection (latest counts)
  *   score:<a>|<g>|<member>       ScoreData
- *   qn:<a>                       quiz rounds asked so far
+ *   qn:<a>|<g>                   quiz rounds asked so far in that group (older rows: qn:<a>, shared)
  *   poll:<messageId>             → which activity/round a poll belongs to
  */
 
@@ -100,7 +100,8 @@ const postQuiz = async (sender: ChatSender, a: Quiz, scope: string, recipients: 
     if (!a.questions.length || !recipients.length) return false;
     // close a round still open from last time before asking the next question
     await closeRound(sender, a, scope);
-    const n = (await get<{ n: number }>(`qn:${a.id}`))?.n ?? 0;
+    // counted per group: one shared counter made each group skip the questions asked in the others
+    const n = (await get<{ n: number }>(`qn:${a.id}|${scope}`))?.n ?? (await get<{ n: number }>(`qn:${a.id}`))?.n ?? 0;
     const qi = questionIndexFor(a.questions.length, a.order, n, randomInt);
     const q = a.questions[qi]!;
     const round_id = `${Date.now()}`;
@@ -112,7 +113,7 @@ const postQuiz = async (sender: ChatSender, a: Quiz, scope: string, recipients: 
         await broadcast(sender, recipients, quizText(q, a.answer_minutes));
     }
     await set(`round:${a.id}|${scope}`, { round_id, q_index: qi, poll_id, posted_at: Date.now(), closes_at: Date.now() + a.answer_minutes * 60_000 } satisfies Round);
-    await set(`qn:${a.id}`, { n: n + 1 });
+    await set(`qn:${a.id}|${scope}`, { n: n + 1 });
     return true;
 };
 
@@ -283,7 +284,8 @@ export const handleEngagementMessage = async (sender: ChatSender, ev: Engagement
 export const handleEngagementVote = async (pollMessageId: string, voterId: string, selected: string[], voterName?: string): Promise<boolean> => {
     const link = await get<PollLink>(`poll:${pollMessageId}`);
     if (!link) return false;
-    const { config } = await loadEngagement();
+    const { enabled, config } = await loadEngagement();
+    if (!enabled) return true; // our menu, but the card is off: the tap is ignored
     const a = config.items.find((x) => x.id === link.activity_id);
     const round = await get<Round>(`round:${link.activity_id}|${link.group_id}`);
     if (!a || !round || round.closed || round.round_id !== link.round_id) return true;

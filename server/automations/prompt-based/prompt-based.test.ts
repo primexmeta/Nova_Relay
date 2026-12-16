@@ -99,3 +99,12 @@ describe("buildBusinessPrompt", () => {
         expect(buildBusinessPrompt(cfg({ system_prompt: "x" }))).toBe(buildBusinessPrompt(cfg({ system_prompt: "x" })));
     });
 });
+
+describe("isWithinActiveHours: start == end", () => {
+    test("means the whole (allowed) day, not never", () => {
+        const hours = { enabled: true, timezone: "UTC", days: ["fri"], start: "00:00", end: "00:00" };
+        expect(isWithinActiveHours(hours, new Date("2026-12-18T00:00:00Z"))).toBe(true); // Friday
+        expect(isWithinActiveHours(hours, new Date("2026-12-18T23:59:00Z"))).toBe(true);
+        expect(isWithinActiveHours(hours, new Date("2026-12-19T10:00:00Z"))).toBe(false); // Saturday
+    });
+});

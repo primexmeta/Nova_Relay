@@ -70,7 +70,7 @@ export function BusinessHoursEditor({ initialConfig, initialEnabled, initialChan
                     <Field label="Timezone">
                         <Select value={config.timezone} onValueChange={v => set("timezone", v)}>
                             <SelectTrigger className="h-9 text-sm w-full sm:w-64"><SelectValue /></SelectTrigger>
-                            <SelectContent>{TIMEZONES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                            <SelectContent>{(TIMEZONES.includes(config.timezone) ? TIMEZONES : [config.timezone, ...TIMEZONES]).map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                         </Select>
                     </Field>
                     <div className="space-y-2">
@@ -85,6 +85,7 @@ export function BusinessHoursEditor({ initialConfig, initialEnabled, initialChan
                                             <Input type="time" value={d.open} onChange={e => setDay(day, { open: e.target.value })} className="h-8 text-xs w-28" />
                                             <span className="text-xs text-muted-foreground">to</span>
                                             <Input type="time" value={d.close} onChange={e => setDay(day, { close: e.target.value })} className="h-8 text-xs w-28" />
+                                            {d.close && d.open && d.close <= d.open && <span className="text-xs text-muted-foreground">{d.close === d.open ? "open all day" : "next day"}</span>}
                                         </div>
                                     ) : (
                                         <span className="text-xs text-muted-foreground">Closed</span>

@@ -2,8 +2,9 @@ import type { Client, GroupChat } from "whatsapp-web.js";
 import { log, sendMessageWithRetry } from "../../config";
 import { insertAutoReplyLog } from "../../data";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
-import { botAdminStatus, groupInfo } from "../lib/group-admins";
+import { groupInfo } from "../lib/group-admins";
 import { mentionOf, phoneOf, type GroupMessageEvent } from "../group-event";
+import { hasAnyForm, idFormsOf, botAdminStatusAnyForm, isBotAdmin, phoneFormOf } from "./ids";
 import { addStrike, render, type StrikeData } from "../moderation/match";
 import { anyRuleOn, normalizeAutomodConfig, type AutomodConfig } from "./config";
 import {
@@ -52,9 +53,14 @@ export const handleAutomodMessage = async (client: Client, ev: GroupMessageEvent
     const { enabled, config } = await loadAutomod();
     if (!enabled || !appliesTo(config, ev.chatId) || !anyRuleOn(config)) return false;
     if (isWhitelisted(config.whitelist, ev.senderId)) return false;
+    // members in "@lid" groups have no phone in their id: check the phone form too
+    if (config.whitelist.length && !ev.senderId.endsWith("@c.us")) {
+        const forms = await idFormsOf(client, ev.senderId);
+        if (forms.some((f) => f !== ev.senderId && isWhitelisted(config.whitelist, f))) return false;
+    }
 
     const info = await groupInfo(client, ev.chatId).catch(() => null);
-    if (config.exempt_admins && info?.admins.has(ev.senderId)) return false;
+    if (config.exempt_admins && info && (await hasAnyForm(client, info.admins, ev.senderId))) return false;
 
     const now = Date.now();
     const keepMs = activityWindowMs(config);
@@ -67,7 +73,12 @@ export const handleAutomodMessage = async (client: Client, ev: GroupMessageEvent
     if (!violation) return false;
 
     const deletes = violation.action !== "warn";
+    // without admin rights WhatsApp only deletes the message on this phone, not for the group
+    const botAdmin = info && (deletes || config.strikes.remove_member) ? await isBotAdmin(client, info) : null;
     const deleted = deletes ? await ev.msg.delete(true).then(() => true).catch(() => false) : false;
+    if (deletes && botAdmin === false) {
+        log.warning(`[Automod] ${info?.name ?? ev.chatId}: the linked number is not a group admin, so messages cannot be deleted for everyone. Make it an admin.`);
+    }
 
     const cooldownKey = `${member}|${violation.rule}`;
     if (now - (lastPunished.get(cooldownKey) ?? 0) < COOLDOWN_MS) return true;
@@ -80,10 +91,14 @@ export const handleAutomodMessage = async (client: Client, ev: GroupMessageEvent
 
     let strikes: StrikeData | null = null;
     let removed = false;
+    let removeFailed = false;
     if (config.strikes.enabled) {
         const key = `strike:${member}`;
         strikes = addStrike(await getAutomationState<StrikeData>(AUTOMOD_KEY, key), now, config.strikes.window_hours);
-        if (strikes.count >= config.strikes.limit && config.strikes.remove_member) {
+        if (strikes.count >= config.strikes.limit && config.strikes.remove_member && botAdmin === false) {
+            removeFailed = true;
+            log.error(`[Automod] Could not remove ${ev.senderId} from ${ev.chatId}: the linked number is not a group admin`);
+        } else if (strikes.count >= config.strikes.limit && config.strikes.remove_member) {
             try {
                 const chat = (await client.getChatById(ev.chatId)) as GroupChat;
                 await chat.removeParticipants([ev.senderId]);
@@ -91,6 +106,7 @@ export const handleAutomodMessage = async (client: Client, ev: GroupMessageEvent
                 await sendMessageWithRetry(client, ev.chatId, render(config.strikes.final_warning, vars), { mentions: [ev.senderId] }).catch(() => {});
                 strikes = { count: 0, since: now };
             } catch (e) {
+                removeFailed = true;
                 log.error(`[Automod] Could not remove ${ev.senderId} from ${ev.chatId}: ${e instanceof Error ? e.message : e}`);
             }
         }
@@ -98,15 +114,17 @@ export const handleAutomodMessage = async (client: Client, ev: GroupMessageEvent
     }
 
     const summary = [
-        deleted ? "deleted" : deletes ? "delete failed (is the bot a group admin?)" : "warned",
+        !deletes ? "warned" : botAdmin === false ? "not deleted (the linked number is not a group admin)" : deleted ? "deleted" : "delete failed (is the bot a group admin?)",
         strikes && !removed ? `strike ${strikes.count}/${config.strikes.limit}` : "",
         removed ? "member removed" : "",
+        removeFailed ? "could not remove member" : "",
     ].filter(Boolean).join(" · ");
 
     if (config.notify_admin.enabled && config.notify_admin.number.replace(/\D/g, "").length >= 8) {
         const admin = `${config.notify_admin.number.replace(/\D/g, "")}@c.us`;
+        const phone = phoneFormOf(await idFormsOf(client, ev.senderId)) ?? phoneOf(ev.senderId);
         await sendMessageWithRetry(client, admin,
-            `🛡️ *Automod* — ${info?.name ?? ev.chatId}\nFrom: ${ev.senderName ?? ""} (+${phoneOf(ev.senderId)})\nRule: ${violation.rule} — ${violation.detail}\nAction: ${summary}${ev.body ? `\n\nMessage:\n${ev.body.slice(0, 500)}` : ""}`,
+            `🛡️ *Automod* — ${info?.name ?? ev.chatId}\nFrom: ${ev.senderName ?? ""} (+${phone})\nRule: ${violation.rule} — ${violation.detail}\nAction: ${summary}${ev.body ? `\n\nMessage:\n${ev.body.slice(0, 500)}` : ""}`,
         ).catch(() => {});
     }
 
@@ -160,5 +178,5 @@ export const testAutomod = (rawConfig: unknown, input: AutomodTestInput): { viol
 /** Whether the bot can actually delete messages in each selected group. */
 export const automodGroupStatus = async (client: Client | null, rawConfig: unknown) => {
     const cfg = normalizeAutomodConfig(rawConfig);
-    return { groups: await botAdminStatus(client, cfg.groups), whatsapp_ready: !!client };
+    return { groups: await botAdminStatusAnyForm(client, cfg.groups), whatsapp_ready: !!client };
 };

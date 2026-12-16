@@ -48,11 +48,15 @@ export const extractLeadFields = async (config: LeadCaptureConfig, message: stri
 
         const toolUse = await callAiTool({ feature: "lead_capture", system: system, message, tool: EXTRACT_TOOL, contact });
         if (!toolUse) return null;
-        const input = toolUse.input as ExtractedLeadFields & { is_buying_signal: boolean };
-        if (!input.is_buying_signal) return null;
-        const { is_buying_signal: _ignored, ...fields } = input;
-        const hasAny = Object.values(fields).some((v) => typeof v === "string" && v.trim());
-        return hasAny ? fields : null;
+        const input = (toolUse.input ?? {}) as Record<string, unknown>;
+        if (input.is_buying_signal !== true) return null;
+        // keep only the four known fields, and only real strings (a model can return null, numbers or extra keys)
+        const fields: ExtractedLeadFields = {};
+        for (const k of ["name", "email", "company", "need"] as const) {
+            const v = input[k];
+            if (typeof v === "string" && v.trim()) fields[k] = v.trim();
+        }
+        return Object.keys(fields).length ? fields : null;
     } catch (err) {
         log.error(`[LeadCapture] extraction failed: ${err instanceof Error ? err.message : String(err)}`);
         return null;

@@ -66,13 +66,60 @@ export const DEFAULT_COMMANDS_CONFIG: CommandsConfig = {
     admin_numbers: [],
 }
 
+const asObj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
+const asList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [])
+
+/** One step with every field present, so a partial step (API / MCP) can be checked and saved. */
+function withStepDefaults(raw: unknown, i: number): FlowStep {
+    const r = asObj(raw)
+    const type = (["message", "question", "condition", "action", "end"] as const).find((t) => t === r.type) ?? "message"
+    const base = newStep(type, i + 1)
+    return {
+        ...base,
+        ...(r as Partial<FlowStep>),
+        id: typeof r.id === "string" && r.id.trim() ? r.id : `s${i + 1}`,
+        type,
+        text: typeof r.text === "string" ? r.text : base.text,
+        var: typeof r.var === "string" ? r.var : base.var,
+        cond_var: typeof r.cond_var === "string" ? r.cond_var : "",
+        then_go: typeof r.then_go === "string" && r.then_go ? r.then_go : "next",
+        else_go: typeof r.else_go === "string" && r.else_go ? r.else_go : "next",
+        options: asList(r.options),
+        notify: { ...base.notify, ...asObj(r.notify) } as FlowStep["notify"],
+        webhook: { ...base.webhook, ...asObj(r.webhook) } as FlowStep["webhook"],
+    }
+}
+
+/** One command with every field present (the editor always sends them all; the API and MCP may not). */
+function withCommandDefaults(raw: unknown, i: number): Command {
+    const r = asObj(raw)
+    const base: Command = {
+        id: `cmd${i + 1}`, name: "", aliases: [], description: "", enabled: true, where: "dm", admins_only: false,
+        action: "reply", reply_text: "", media_url: "", steps: [],
+    }
+    return {
+        ...base,
+        ...(r as Partial<Command>),
+        id: typeof r.id === "string" && r.id.trim() ? r.id : base.id,
+        name: typeof r.name === "string" ? r.name : "",
+        description: typeof r.description === "string" ? r.description : "",
+        reply_text: typeof r.reply_text === "string" ? r.reply_text : "",
+        media_url: typeof r.media_url === "string" ? r.media_url.trim() : "",
+        aliases: asList(r.aliases),
+        steps: Array.isArray(r.steps) ? r.steps.map(withStepDefaults) : [],
+    }
+}
+
 export function withCommandsDefaults(raw: unknown): CommandsConfig {
     const r = (raw && typeof raw === "object" ? raw : {}) as Partial<CommandsConfig>
     const d = DEFAULT_COMMANDS_CONFIG
     return {
         ...d,
         ...r,
-        commands: Array.isArray(r.commands) ? r.commands : [],
+        prefix: typeof r.prefix === "string" ? r.prefix : d.prefix,
+        cancel_word: typeof r.cancel_word === "string" ? r.cancel_word : d.cancel_word,
+        admin_numbers: asList(r.admin_numbers),
+        commands: Array.isArray(r.commands) ? r.commands.map(withCommandDefaults) : [],
         help: { ...d.help, ...(r.help ?? {}) },
         unknown_reply: { ...d.unknown_reply, ...(r.unknown_reply ?? {}) },
     }

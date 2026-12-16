@@ -66,15 +66,24 @@ export type CommandMatch =
 /** "/order 2kg" → order + args "2kg". Plain-word aliases must be the whole message. */
 export const matchCommand = (cfg: CommandsConfig, body: string): CommandMatch => {
     const text = body.trim();
-    const lower = text.toLowerCase();
+    // "Info  please" and "info please" are the same plain-word alias
+    const lower = text.toLowerCase().replace(/\s+/g, " ");
+    // "info?" ≈ "info" for plain-word aliases (never for prefixed text: "/info" is the command, not the alias "info")
     const p = cfg.prefix.toLowerCase();
+    const plain = lower.startsWith(p) ? "" : simplify(lower);
     const [first = ""] = lower.split(/\s+/);
     const args = text.slice(first.length).trim();
 
     for (const c of cfg.commands) {
         if (!c.enabled) continue;
         for (const a of c.aliases) {
-            if (a.startsWith(p) ? first === a : lower === a) return { kind: "command", command: c, args: a.startsWith(p) ? args : "" };
+            const alias = a.replace(/\s+/g, " ");
+            if (alias.startsWith(p)) {
+                if (first === alias) return { kind: "command", command: c, args };
+            } else if (lower === alias || (plain && plain === simplify(alias))) {
+                // a plain word must be the whole message; trailing punctuation ("info?") is fine
+                return { kind: "command", command: c, args: "" };
+            }
         }
     }
     if (!first.startsWith(p) || first.length <= p.length) return null;
@@ -161,7 +170,7 @@ const DEFAULT_ERROR: Record<FlowStep["input"], string> = {
 };
 
 const summaryOf = (vars: Record<string, string>) =>
-    Object.entries(vars).filter(([k]) => !["name", "phone", "args", "order_id", "ref"].includes(k)).map(([k, v]) => `${k}: ${v}`).join("\n");
+    Object.entries(vars).filter(([k]) => !["name", "phone", "prefix", "args", "order_id", "ref"].includes(k)).map(([k, v]) => `${k}: ${v}`).join("\n");
 
 // ─── flow runner ─────────────────────────────────────────────────────────────
 

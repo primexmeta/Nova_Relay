@@ -25,7 +25,8 @@ export function normalizeFeedbackRequestsConfig(raw: unknown): FeedbackRequestsC
     const r = obj(raw);
     const d = DEFAULT_FEEDBACK_REQUESTS_CONFIG;
     return {
-        after_hours: Number.isFinite(Number(r.after_hours)) && Number(r.after_hours) > 0 ? Number(r.after_hours) : d.after_hours,
+        // 0 = ask as soon as the ticket is resolved (the editor allows 0)
+        after_hours: r.after_hours !== null && r.after_hours !== "" && Number.isFinite(Number(r.after_hours)) && Number(r.after_hours) >= 0 ? Number(r.after_hours) : d.after_hours,
         question_message: str(r.question_message, d.question_message),
         thank_you_message: str(r.thank_you_message, d.thank_you_message),
         excluded_numbers: strList(r.excluded_numbers),

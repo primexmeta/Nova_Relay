@@ -18,6 +18,9 @@ const TAG_TOOL: AiTool = {
     },
 };
 
+const SENTIMENTS: readonly Sentiment[] = ["positive", "neutral", "negative"];
+const INTENTS: readonly Intent[] = ["sales", "support", "complaint", "other"];
+
 export interface Classification {
     sentiment: Sentiment;
     intent: Intent;
@@ -45,9 +48,10 @@ export const classifyMessage = async (config: ConversationTagsConfig, message: s
 
         const toolUse = await callAiTool({ feature: "conversation_tags", system: system, message, tool: TAG_TOOL, contact });
         if (!toolUse) return null;
-        const input = toolUse.input as Classification;
-        if (!input.sentiment || !input.intent) return null;
-        return input;
+        const input = (toolUse.input ?? {}) as Partial<Record<keyof Classification, unknown>>;
+        // the table only accepts these values: anything else would fail the insert, so drop it here
+        if (!SENTIMENTS.includes(input.sentiment as Sentiment) || !INTENTS.includes(input.intent as Intent)) return null;
+        return { sentiment: input.sentiment as Sentiment, intent: input.intent as Intent };
     } catch (err) {
         log.error(`[ConversationTags] classification failed: ${err instanceof Error ? err.message : String(err)}`);
         return null;

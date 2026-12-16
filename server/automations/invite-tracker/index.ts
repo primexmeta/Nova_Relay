@@ -2,6 +2,7 @@ import type { Client, GroupNotification } from "whatsapp-web.js";
 import { log, sendMessageWithRetry } from "../../config";
 import { deleteAutomationState, getAutomation, getAutomationState, listAutomationState, setAutomationState } from "../store";
 import { zonedNow } from "../lib/time";
+import { botIdForms } from "../automod/ids";
 import { normalizeInviteConfig, type InviteTrackerConfig } from "./config";
 import {
     appliesTo, creditedMembers, crossedMilestone, isAutoPostDue, leaderboardText, matchesCommand,
@@ -57,8 +58,10 @@ export const handleInviteJoin = async (client: Client, n: GroupNotification): Pr
     const { enabled, config } = await loadInviteTracker();
     if (!enabled || !appliesTo(config, n.chatId)) return;
 
-    const botId = client.info?.wid?._serialized ?? null;
-    const members = creditedMembers(n.type, n.author, n.recipientIds ?? [], botId, config.count_bot_adds);
+    // the linked number may appear as its phone id or its "@lid" id
+    const bot = await botIdForms(client);
+    const botId = n.author && bot.includes(n.author) ? n.author : (client.info?.wid?._serialized ?? null);
+    const members = creditedMembers(n.type, n.author, (n.recipientIds ?? []).filter((m) => !bot.includes(m)), botId, config.count_bot_adds);
     if (!members.length) return;
     const inviter = n.author;
 

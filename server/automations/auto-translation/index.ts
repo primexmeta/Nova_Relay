@@ -30,11 +30,14 @@ export const translateIncoming = async (
     chatId: string,
     body: string,
     isGroup: boolean,
-    preloaded?: AutoTranslationAutomation
+    preloaded?: AutoTranslationAutomation,
+    /** who wrote it; in a group this is the member, so "excluded numbers" can apply to them */
+    senderId?: string
 ): Promise<void> => {
     const automation = preloaded ?? (await loadAutoTranslationAutomation());
     const { config } = automation;
-    if (!activeOn(automation, sender) || !inScope(config.scope, isGroup) || isExcludedNumber(chatId, config.excluded_numbers)) return;
+    if (!activeOn(automation, sender) || !inScope(config.scope, isGroup)) return;
+    if (isExcludedNumber(senderId ?? chatId, config.excluded_numbers)) return;
     if (body.trim().length < 2) return;
 
     const result = await translateMessage(config.target_language, body, chatId);

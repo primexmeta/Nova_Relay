@@ -29,9 +29,9 @@ export const getWeeklyDigestStats = async (since: string): Promise<WeeklyDigestS
         countWhere("wa_support_tickets", "created_at", since),
         // "resolved this week" looks at when it was last updated into that status, not when it was first opened
         countWhere("wa_support_tickets", "updated_at", since, (q) => q.in("status", ["resolved", "closed"])),
-        countWhere("wa_conversation_tags", "created_at", since, (q) => q.eq("sentiment", "positive")),
-        countWhere("wa_conversation_tags", "created_at", since, (q) => q.eq("sentiment", "neutral")),
-        countWhere("wa_conversation_tags", "created_at", since, (q) => q.eq("sentiment", "negative")),
+        countWhere("wa_conversation_tags", "updated_at", since, (q) => q.eq("sentiment", "positive")),
+        countWhere("wa_conversation_tags", "updated_at", since, (q) => q.eq("sentiment", "neutral")),
+        countWhere("wa_conversation_tags", "updated_at", since, (q) => q.eq("sentiment", "negative")),
     ]);
     return {
         leads,

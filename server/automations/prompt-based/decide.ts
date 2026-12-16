@@ -54,7 +54,8 @@ export const isWithinActiveHours = (hours: PromptAutomationConfig["active_hours"
     if (s === null || e === null) return true;
     const z = zoned(now, hours.timezone);
     const dayOk = (d: string) => hours.days.length === 0 || hours.days.includes(d);
-    if (s <= e) return dayOk(z.day) && z.minutes >= s && z.minutes < e;
+    if (s === e) return dayOk(z.day); // 00:00–00:00 = the whole day
+    if (s < e) return dayOk(z.day) && z.minutes >= s && z.minutes < e;
     if (z.minutes >= s) return dayOk(z.day);
     if (z.minutes < e) return dayOk(WEEKDAYS[(WEEKDAYS.indexOf(z.day) + 6) % 7]!);
     return false;

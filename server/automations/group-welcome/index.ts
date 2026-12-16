@@ -2,6 +2,7 @@ import type { Client, GroupNotification } from "whatsapp-web.js";
 import { log, sendMessageWithRetry } from "../../config";
 import { getAutomation } from "../store";
 import { isExcludedNumber } from "../prompt-based/decide";
+import { botIdForms, idFormsOf } from "../automod/ids";
 import { normalizeGroupWelcomeConfig, type GroupWelcomeConfig } from "./config";
 
 export * from "./config";
@@ -15,7 +16,7 @@ export const loadGroupWelcomeAutomation = async (): Promise<{ enabled: boolean; 
 
 const appliesTo = (config: GroupWelcomeConfig, chatId: string) => !config.groups.length || config.groups.some((g) => g.id === chatId);
 const mentionOf = (id: string) => `@${id.split("@")[0] ?? id}`;
-const render = (template: string, vars: Record<string, string>) => template.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");
+export const renderWelcome = (template: string, vars: Record<string, string>) => template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => vars[k] ?? "");
 
 const groupName = async (client: Client, chatId: string): Promise<string> => {
     try {
@@ -33,14 +34,22 @@ export const handleGroupWelcome = async (client: Client, n: GroupNotification): 
     const { enabled, config } = await loadGroupWelcomeAutomation();
     if (!enabled || !appliesTo(config, n.chatId)) return;
 
-    const botId = client.info?.wid?._serialized ?? null;
-    const joined = (n.recipientIds ?? []).filter((id) => id !== botId && !isExcludedNumber(id, config.excluded_numbers));
+    // the number itself joining is not welcomed; "@lid" ids are matched by their phone form too
+    const bot = new Set(await botIdForms(client));
+    const joined: string[] = [];
+    for (const id of new Set(n.recipientIds ?? [])) {
+        if (!id) continue;
+        const forms = await idFormsOf(client, id);
+        if (forms.some((f) => bot.has(f))) continue;
+        if (forms.some((f) => f.endsWith("@c.us") && isExcludedNumber(f, config.excluded_numbers))) continue;
+        joined.push(id);
+    }
     if (!joined.length) return;
 
     const group = await groupName(client, n.chatId);
     for (const member of joined) {
         try {
-            const text = render(config.welcome_message, { member: mentionOf(member), group });
+            const text = renderWelcome(config.welcome_message, { member: mentionOf(member), group });
             await sendMessageWithRetry(client, n.chatId, text, { mentions: [member] });
             log.info(`[GroupWelcome] welcomed ${member} in ${n.chatId}`);
         } catch (e) {

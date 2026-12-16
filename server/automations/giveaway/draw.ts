@@ -13,11 +13,31 @@ export interface GiveawayRun {
     winners?: Array<{ id: string; name?: string }>;
 }
 
+/**
+ * The message part of a serialized id ("true_<chat>_<id>[_<participant>]" → "<chat>_<id>").
+ * The id we got back when sending and the one a reaction points at can differ in the
+ * trailing participant (phone vs "@lid" form), so compare without it.
+ */
+const messageCore = (serialized: string): string => {
+    const parts = serialized.split("_");
+    return parts.length >= 3 ? `${parts[1]}_${parts[2]}` : serialized;
+};
+
+/** Is `messageId` one of the giveaway's start announcements? */
+export const isStartMessage = (run: GiveawayRun | null, messageId: string): boolean => {
+    if (!run?.start_messages || !messageId) return false;
+    const core = messageCore(messageId);
+    return Object.values(run.start_messages).some((id) => id === messageId || messageCore(id) === core);
+};
+
+/** "❤️" and "❤" are the same reaction (the emoji variation selector is optional). */
+const sameEmoji = (a: string, b: string) => a.replace(/\uFE0F/g, "") === b.replace(/\uFE0F/g, "");
+
 /** Is this reaction on one of the giveaway's start messages, and does the emoji count? */
 export const reactionCounts = (g: Pick<Giveaway, "require_reaction" | "reaction_emoji">, run: GiveawayRun | null, messageId: string, emoji: string): boolean => {
-    if (!run?.start_messages || !Object.values(run.start_messages).includes(messageId)) return false;
+    if (!isStartMessage(run, messageId)) return false;
     if (!emoji) return false; // a removed reaction
-    return !g.reaction_emoji || g.reaction_emoji === emoji;
+    return !g.reaction_emoji || sameEmoji(g.reaction_emoji, emoji);
 };
 
 export interface EligibilityFacts {

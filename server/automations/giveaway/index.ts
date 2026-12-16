@@ -1,12 +1,13 @@
 import type { Client } from "whatsapp-web.js";
-import { log, sendMessageWithRetry } from "../../config";
+import { getWhatsAppClient, log, sendMessageWithRetry } from "../../config";
+import { idFormsOf } from "../automod/ids";
 import { isOptedOut } from "../../data/src/optOuts/optOuts";
 import { deleteAutomationState, getAutomation, getAutomationState, listAutomationState, setAutomationState } from "../store";
 import { mentionOf, type GroupMessageEvent } from "../group-event";
 import { INVITE_TRACKER_KEY } from "../invite-tracker";
 import { normalizeGiveawayConfig, type Giveaway, type GiveawayConfig } from "./config";
 import {
-    eligibleEntrants, formatLocal, isEntryMessage, pickWinners, reactionCounts, render, statusOf, windowOf,
+    eligibleEntrants, formatLocal, isEntryMessage, isStartMessage, pickWinners, reactionCounts, render, statusOf, windowOf,
     type EligibilityFacts, type GiveawayRun, type GiveawayStatus,
 } from "./draw";
 
@@ -36,8 +37,20 @@ const listEntries = async (gid: string) =>
 const listReacted = async (gid: string) =>
     new Set((await listAutomationState<ReactionMark>(GIVEAWAY_KEY, reactKey(gid))).map((r) => r.state_key.slice(reactKey(gid).length)));
 
-const inviteCount = async (chatId: string, memberId: string) =>
-    (await getAutomationState<{ count: number }>(INVITE_TRACKER_KEY, `count:${chatId}|${memberId}`))?.count ?? 0;
+/** A member's id in every form WhatsApp knows (phone and "@lid"); just the id when offline. */
+const formsOf = async (id: string): Promise<string[]> => {
+    const client = getWhatsAppClient();
+    return client ? idFormsOf(client, id) : [id];
+};
+
+/** Invite Tracker count, whichever id form the invite was credited to. */
+const inviteCount = async (chatId: string, memberId: string) => {
+    let best = 0;
+    for (const id of await formsOf(memberId)) {
+        best = Math.max(best, (await getAutomationState<{ count: number }>(INVITE_TRACKER_KEY, `count:${chatId}|${id}`))?.count ?? 0);
+    }
+    return best;
+};
 
 /** What each entrant looks like right now — used by the draw and the dashboard. */
 const factsFor = async (g: Giveaway, entries: Array<{ id: string; chat_id: string }>): Promise<EligibilityFacts> => {
@@ -138,14 +151,17 @@ export const handleGiveawayReaction = async (ev: ReactionEvent): Promise<boolean
     for (const g of config.items) {
         if (!g.enabled || !g.require_reaction || !g.groups.some((x) => x.id === ev.chatId)) continue;
         const run = await getRun(g.id);
-        if (!run?.start_messages || !Object.values(run.start_messages).includes(ev.messageId)) continue;
+        if (!isStartMessage(run, ev.messageId)) continue;
         if (statusOf(g, config.timezone, now, run) !== "running") return true;
         if (reactionCounts(g, run, ev.messageId, ev.emoji)) {
-            await setAutomationState(GIVEAWAY_KEY, reactKey(g.id, ev.senderId), { emoji: ev.emoji, chat_id: ev.chatId, at: Date.now() } satisfies ReactionMark);
+            // marked under every id form: the "#join" message may come from the other one
+            for (const id of await formsOf(ev.senderId)) {
+                await setAutomationState(GIVEAWAY_KEY, reactKey(g.id, id), { emoji: ev.emoji, chat_id: ev.chatId, at: Date.now() } satisfies ReactionMark);
+            }
             log.info(`[Giveaway] ${ev.senderId} reacted ${ev.emoji} on "${g.name}"`);
         } else {
             // removed, or changed to an emoji that doesn't count
-            await deleteAutomationState(GIVEAWAY_KEY, reactKey(g.id, ev.senderId));
+            for (const id of await formsOf(ev.senderId)) await deleteAutomationState(GIVEAWAY_KEY, reactKey(g.id, id));
             log.info(`[Giveaway] ${ev.senderId} un-reacted on "${g.name}"`);
         }
         return true;

@@ -1,5 +1,6 @@
-import { log } from "../../config";
+import { db, log } from "../../config";
 import { insertAutoReplyLog, markLeadFollowupSent, upsertLeadFields, getLeadsDueForFollowup } from "../../data";
+import { isOptedOut } from "../../data/src/optOuts/optOuts";
 import { senderForChannel } from "../../channels";
 import type { Channel, ChatSender } from "../../channels/types";
 import { getAutomation } from "../store";
@@ -53,6 +54,13 @@ const fillTemplate = (template: string, lead: { contact_name: string | null; nam
         .replace(/\{\{name\}\}/g, lead.name || lead.contact_name || "there")
         .replace(/\{\{need\}\}/g, lead.need || "that");
 
+/** Did this chat write to us after `iso`? (wa_contact_last_inbound: one row per contact.) */
+const wroteSince = async (chatId: string, iso: string): Promise<boolean> => {
+    const { data } = await db.from("wa_contact_last_inbound").select("last_inbound_at").eq("chat_id", chatId).maybeSingle();
+    const last = (data as { last_inbound_at?: string | null } | null)?.last_inbound_at;
+    return !!last && Date.parse(last) > Date.parse(iso);
+};
+
 /** Runs once a minute from the ticker: nudges leads that have sat untouched past the cutoff. */
 export const tickLeadFollowUp = async (now: Date): Promise<void> => {
     const { enabled, channel, config } = await loadLeadCaptureAutomation();
@@ -63,6 +71,14 @@ export const tickLeadFollowUp = async (now: Date): Promise<void> => {
     const cutoff = new Date(now.getTime() - config.followup.after_hours * 3_600_000).toISOString();
     const due = await getLeadsDueForFollowup(cutoff);
     for (const lead of due) {
+        // Opted out (STOP / unsubscribed) or excluded: never nudge. Close the lead's one-shot slot so it
+        // neither fires later nor keeps a place in the 50-row due window ahead of other leads.
+        if (isExcludedNumber(lead.chat_id, config.excluded_numbers) || (await isOptedOut(lead.chat_id))) {
+            await markLeadFollowupSent(lead.id);
+            continue;
+        }
+        // Still talking (just not about new lead details): not quiet yet, nudge once they go quiet.
+        if (await wroteSince(lead.chat_id, cutoff)) continue;
         try {
             const message = fillTemplate(config.followup.message, lead);
             await sender.sendText(lead.chat_id, message);

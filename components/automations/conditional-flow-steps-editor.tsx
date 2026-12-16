@@ -15,6 +15,8 @@ import { TagInput } from "./tag-input"
 
 const newId = () => Math.random().toString(36).slice(2, 10)
 const newStep = (): ConditionalFlowStep => ({ id: newId(), message: "", options: [], fallback_step: null })
+/** Select value for "End flow" (stored as null): an empty value would show the placeholder instead of the choice */
+const END = "__end__"
 
 type Props = {
     platform: AutomationPlatform
@@ -35,7 +37,7 @@ export function ConditionalFlowStepsEditor({ platform, flow, open, onOpenChange,
         if (i === -1) return "End flow"
         return `Step ${i + 1}${steps[i]!.message.trim() ? `: ${steps[i]!.message.trim().slice(0, 24)}${steps[i]!.message.trim().length > 24 ? "…" : ""}` : ""}`
     }
-    const targetOptions = useMemo(() => [{ id: "", label: "End flow" }, ...steps.map((s, i) => ({ id: s.id, label: stepLabel(s.id, i) }))], [steps])
+    const targetOptions = useMemo(() => [{ id: END, label: "End flow" }, ...steps.map((s, i) => ({ id: s.id, label: stepLabel(s.id, i) }))], [steps])
 
     function updateStep(id: string, patch: Partial<ConditionalFlowStep>) {
         setSteps(ss => ss.map(s => (s.id === id ? { ...s, ...patch } : s)))
@@ -114,10 +116,10 @@ export function ConditionalFlowStepsEditor({ platform, flow, open, onOpenChange,
                                     <div key={oi} className="flex items-start gap-2 rounded-md bg-muted/40 p-2">
                                         <div className="flex-1 min-w-0 space-y-1.5">
                                             <TagInput value={opt.match} onChange={v => updateBranch(step.id, oi, { match: v })} placeholder="yes, sure…" />
-                                            <Select value={opt.next_step ?? ""} onValueChange={v => updateBranch(step.id, oi, { next_step: v || null })}>
+                                            <Select value={opt.next_step ?? END} onValueChange={v => updateBranch(step.id, oi, { next_step: v === END ? null : v })}>
                                                 <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Then go to…" /></SelectTrigger>
                                                 <SelectContent>
-                                                    {targetOptions.filter(t => t.id !== step.id).map(t => <SelectItem key={t.id || "end"} value={t.id} className="text-xs">{t.label}</SelectItem>)}
+                                                    {targetOptions.filter(t => t.id !== step.id).map(t => <SelectItem key={t.id} value={t.id} className="text-xs">{t.label}</SelectItem>)}
                                                 </SelectContent>
                                             </Select>
                                         </div>
@@ -133,10 +135,10 @@ export function ConditionalFlowStepsEditor({ platform, flow, open, onOpenChange,
                             </div>
 
                             <Field label="If nothing matches">
-                                <Select value={step.fallback_step ?? ""} onValueChange={v => updateStep(step.id, { fallback_step: v || null })}>
+                                <Select value={step.fallback_step ?? END} onValueChange={v => updateStep(step.id, { fallback_step: v === END ? null : v })}>
                                     <SelectTrigger className="h-8 text-xs w-56"><SelectValue placeholder="End flow" /></SelectTrigger>
                                     <SelectContent>
-                                        {targetOptions.filter(t => t.id !== step.id).map(t => <SelectItem key={t.id || "end"} value={t.id} className="text-xs">{t.label}</SelectItem>)}
+                                        {targetOptions.filter(t => t.id !== step.id).map(t => <SelectItem key={t.id} value={t.id} className="text-xs">{t.label}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                             </Field>

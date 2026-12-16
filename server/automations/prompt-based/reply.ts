@@ -24,6 +24,8 @@ export interface GeneratedReply {
     text: string | null;
     systemPrompt: string;
     error?: string;
+    /** true when no AI provider/model is set up at all (not a one-off failure) */
+    notConfigured?: boolean;
 }
 
 
@@ -52,7 +54,7 @@ export const generateReply = async (input: GenerateReplyInput): Promise<Generate
     const ai = await getAiFor("ai_reply");
     if (!ai) {
         log.error("No AI model set — cannot generate AI reply");
-        return { text: null, systemPrompt, error: "Connect an AI provider and pick a model on the AI page to turn on AI replies" };
+        return { text: null, systemPrompt, error: "Connect an AI provider and pick a model on the AI page to turn on AI replies", notConfigured: true };
     }
     const model = ai.model;
 
