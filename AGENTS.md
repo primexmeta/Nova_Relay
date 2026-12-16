@@ -105,6 +105,13 @@ nginx config, systemd unit) and prints the manual steps. Then tell the user to o
 owner account **immediately** (the first visitor creates it), and that the MCP URL is `https://<domain>/mcp`.
 Updating later: `git pull && npm run deploy -- --domain <domain>`.
 
+## Uninstall (only when the user asks)
+
+`npm run uninstall` removes the service, the https site, `node_modules`, the build and the user's data (database,
+WhatsApp login, `.env.local`). It cannot be undone, so: run `npm run uninstall -- --dry-run` first, show the user the
+list, and run the real command only after they confirm. Use `-- --keep-data` unless they said to delete their data too.
+It refuses to run without a terminal unless given `-- --yes`; pass `--yes` only after that confirmation.
+
 ## Working on the code
 
 | Task | Command |
@@ -131,7 +138,7 @@ components/          React components; ui/ holds the shared primitives (shadcn s
 lib/                 shared code: db/ (schema.ts, SQLite/Postgres), auth/, ai/, automations/, mcp/, openapi/
 server/              Express app (app.ts), routes/, mcp/, oauth/, automations/, config/ (env, Chrome, WhatsApp
                      session), data/ (queries), helpers/ (scheduler, campaign and outbox senders), inbox/, channels/
-scripts/             setup.mjs, doctor.mjs, deploy.mjs (server with domain and https)
+scripts/             setup.mjs, doctor.mjs, deploy.mjs (server with domain and https), uninstall.mjs
 tests/               cross-module tests; unit tests sit next to the code as *.test.ts
 public/logo.svg      the Nova Relay mark (also app/icon.svg, app/favicon.ico, app/apple-icon.png)
 ```

@@ -90,6 +90,7 @@ more, and prints the fix for each problem.
 | `npm run setup` | One-time setup: install, Chrome, build, doctor. Add `-- --skip-build` for development. |
 | `npm run doctor` | Checks the machine and prints fixes. `-- --json` for scripts and agents. Exit code 1 on a problem. |
 | `npm run deploy -- --domain <domain>` | On a Linux server: https, a systemd service and checks ([Running on a server](#running-on-a-server)). `-- --check` tests a running server. |
+| `npm run uninstall` | Removes the app from this machine: the service, the https site, `node_modules`, the build and (unless `-- --keep-data`) your data. Asks first; `-- --dry-run` only shows what it would remove ([Uninstalling](#uninstalling)). |
 | `npm run dev` | Development server with reload, on http://localhost:3000. |
 | `npm run build` / `npm start` | Production build, then the production server. |
 | `npm test` | Unit and end-to-end tests (Vitest). They never touch your data. |
@@ -223,6 +224,30 @@ npm run setup
 Then restart the app. On a server set up with `npm run deploy`, run `git pull && npm run deploy -- --domain
 relay.example.com` instead: it rebuilds, restarts the service and checks it. New tables and columns are added on start; your data and WhatsApp login are kept. Back up
 `DATA_DIR` first.
+
+## Uninstalling
+
+Stop the app (Ctrl+C in its terminal), then from the repository:
+
+```bash
+npm run uninstall -- --dry-run
+```
+
+```bash
+npm run uninstall
+```
+
+The first command only lists what would go; the second asks you to type `delete`, then:
+
+- stops and removes the `nova-relay` systemd service or pm2 process, and the Caddy or nginx site (with its
+  certificate) that `npm run deploy` set up;
+- deletes `node_modules`, `.next` and `deploy/generated`;
+- deletes your data: `DATA_DIR` (database, uploads, keys), `.wwebjs_auth` (the WhatsApp login), `.wwebjs_cache` and
+  `.env.local`. Add `-- --keep-data` to keep them for a reinstall. A `DATA_DIR` outside the repository is never deleted.
+
+Add `-- --remove-chrome` to also delete the downloaded Chrome (`~/.cache/puppeteer`, which other puppeteer projects may
+share). Node.js, Caddy, nginx, certbot and firewall rules stay installed. Then delete the folder (`cd .. && rm -rf
+<folder>`) and, on your phone, remove the linked device under **Settings > Linked devices**.
 
 ## Troubleshooting
 
