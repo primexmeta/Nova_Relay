@@ -4,7 +4,7 @@ import type { Response } from "express";
 import * as fs from "fs";
 import * as path from "path";
 import { log } from "./logger";
-import { resolveChromePath } from "./chrome";
+import { chromePaths, resolveChromePath } from "./chrome";
 import { processWhatsAppAutomation, processWhatsAppPollVote, processWhatsAppGroupMessage, processWhatsAppGroupMembership, processWhatsAppReaction } from "../../helpers";
 import { downloadWithTimeout, ensureConversation, isSystemMessage, recordWebAck, recordWebMessage, refreshContact, setMessageDeleted, setMessageEdited, setMessageReaction, conversationByChatId, patchConversation as patchInboxConversation } from "../../inbox";
 import { insertInboxMessage, updateSendingLogByMessageId, getConnection, updateConnection } from "../../data";
@@ -214,7 +214,7 @@ const recordStatus = async (
     }
 };
 
-export const initializeWhatsAppClient = (): Client => {
+export const initializeWhatsAppClient = (executablePath: string | undefined = resolveChromePath()): Client => {
     if (session.client) return session.client;
 
     const client = new Client({
@@ -224,7 +224,7 @@ export const initializeWhatsAppClient = (): Client => {
         }),
         puppeteer: {
             headless: true,
-            executablePath: resolveChromePath(),
+            executablePath,
             args: [
                 "--no-sandbox",
                 "--disable-setuid-sandbox",
@@ -546,21 +546,39 @@ export const startWhatsAppClient = async (): Promise<void> => {
         log.whatsapp("Initializing WhatsApp client...");
         broadcastStatus("initializing", "Initializing WhatsApp client...");
         await recordStatus("initializing");
-        const client = initializeWhatsAppClient();
-        try {
-            await client.initialize();
-        } catch (error) {
-            // A start that failed (no Chrome, no network) must not leave a half-made client behind: while
-            // session.client is set, every later Connect returns early and the status stays "initializing".
-            if (session.client === client) {
-                session.client = null;
-                session.isReady = false;
-                session.currentQR = null;
+        // Try each Chrome in turn: a copy that will not even launch (macOS killing a downloaded Chrome,
+        // a broken download) should not stop WhatsApp when another Chrome on this machine works.
+        const paths = chromePaths();
+        const tries: (string | undefined)[] = paths.length ? paths : [undefined];
+        for (let i = 0; i < tries.length; i++) {
+            const chrome = tries[i];
+            const client = initializeWhatsAppClient(chrome);
+            try {
+                await client.initialize();
+                if (i > 0) log.success(`WhatsApp started with ${chrome}`);
+                return;
+            } catch (error) {
+                // A start that failed (no Chrome, no network) must not leave a half-made client behind: while
+                // session.client is set, every later Connect returns early and the status stays "initializing".
+                if (session.client === client) {
+                    session.client = null;
+                    session.isReady = false;
+                    session.currentQR = null;
+                }
+                await client.destroy().catch(() => undefined);
+                const message = error instanceof Error ? error.message : String(error);
+                const launchFailed = /Failed to launch the browser process/i.test(message);
+                if (launchFailed) log.error(`Chrome would not start: ${chrome ?? "(puppeteer default)"}`);
+                if (launchFailed && i + 1 < tries.length) {
+                    log.warning(`Trying the next Chrome: ${tries[i + 1]}`);
+                    continue;
+                }
+                const hint = launchFailed
+                    ? " Run `npm run doctor`; it names a Chrome that starts. On a Mac, installing Google Chrome usually fixes this."
+                    : "";
+                broadcastStatus("disconnected", `WhatsApp could not start: ${message}${hint}`);
+                throw error;
             }
-            await client.destroy().catch(() => undefined);
-            const message = error instanceof Error ? error.message : String(error);
-            broadcastStatus("disconnected", `WhatsApp could not start: ${message}`);
-            throw error;
         }
     } finally {
         session.starting = false;

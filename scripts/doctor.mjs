@@ -84,32 +84,45 @@ const chromeCandidates = () => {
     }
     return ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/microsoft-edge", "/snap/bin/chromium"];
 };
-const findChrome = () => {
+const findChromes = () => {
     const fromEnv = process.env.CHROME_PATH?.trim();
-    if (fromEnv) return { path: fromEnv, source: "CHROME_PATH" };
+    if (fromEnv) return [{ path: fromEnv, source: "CHROME_PATH" }];
+    const found = [];
     try {
         const fromWweb = createRequire(require.resolve("whatsapp-web.js"));
         const p = fromWweb("puppeteer").executablePath();
-        if (p && fs.existsSync(p)) return { path: p, source: "downloaded by puppeteer" };
+        if (p && fs.existsSync(p)) found.push({ path: p, source: "downloaded by puppeteer" });
     } catch {
         // puppeteer or its download is missing
     }
-    const installed = chromeCandidates().find((p) => fs.existsSync(p));
-    return installed ? { path: installed, source: "installed on this machine" } : null;
+    for (const p of chromeCandidates()) if (fs.existsSync(p)) found.push({ path: p, source: "installed on this machine" });
+    return found;
 };
-const chrome = findChrome();
-if (!chrome) {
+// A real headless start, like WhatsApp's: `--version` alone can pass while macOS kills the browser on launch.
+const tryChrome = (p) => {
+    const run = spawnSync(p, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--dump-dom", "about:blank"], { encoding: "utf8", timeout: 30000 });
+    const out = `${run.stderr ?? ""}${run.stdout ?? ""}`.trim();
+    const why = run.error ? run.error.message : run.signal ? `killed by ${run.signal}` : `exit ${run.status}`;
+    return { ok: run.status === 0 && /<html/i.test(run.stdout ?? ""), out, why };
+};
+const chromes = findChromes();
+if (!chromes.length) {
     add("fail", "Chrome for WhatsApp", "no Chrome found", "npx puppeteer browsers install chrome   (or set CHROME_PATH in .env.local)");
-} else if (!fs.existsSync(chrome.path)) {
-    add("fail", "Chrome for WhatsApp", `CHROME_PATH points to ${chrome.path}, which does not exist`, "Fix CHROME_PATH in .env.local, or remove it to use the downloaded Chrome");
+} else if (!fs.existsSync(chromes[0].path)) {
+    add("fail", "Chrome for WhatsApp", `CHROME_PATH points to ${chromes[0].path}, which does not exist`, "Fix CHROME_PATH in .env.local, or remove it to use the downloaded Chrome");
 } else {
-    // Starting it once catches the missing shared libraries a minimal Linux server often has.
-    const run = spawnSync(chrome.path, ["--headless=new", "--no-sandbox", "--disable-gpu", "--version"], { encoding: "utf8", timeout: 20000 });
-    const out = `${run.stdout ?? ""}${run.stderr ?? ""}`.trim();
-    if (run.status === 0) add("ok", "Chrome for WhatsApp", `${out.split("\n")[0] || "runs"} (${chrome.source})`);
-    else if (/error while loading shared libraries|cannot open shared object/i.test(out)) {
-        add("fail", "Chrome for WhatsApp", `Chrome is missing system libraries: ${out.split("\n")[0]}`, "npx puppeteer browsers install chrome --install-deps   (Debian/Ubuntu, needs sudo; see README > Troubleshooting)");
-    } else add("warn", "Chrome for WhatsApp", `found at ${chrome.path} but \`--version\` did not answer (${out.split("\n")[0] || `exit ${run.status}`})`, "Start the app and open Connect; the server log names the Chrome error if WhatsApp cannot start");
+    const first = tryChrome(chromes[0].path);
+    if (first.ok) add("ok", "Chrome for WhatsApp", `starts (${chromes[0].source}: ${chromes[0].path})`);
+    else if (/error while loading shared libraries|cannot open shared object/i.test(first.out)) {
+        add("fail", "Chrome for WhatsApp", `Chrome is missing system libraries: ${first.out.split("\n")[0]}`, "npx puppeteer browsers install chrome --install-deps   (Debian/Ubuntu, needs sudo; see README > Troubleshooting)");
+    } else {
+        // The app tries the next Chrome by itself; say which one will be used.
+        const next = chromes.slice(1).find((c) => tryChrome(c.path).ok);
+        const detail = `${chromes[0].path} would not start (${first.why}${first.out ? `: ${first.out.split("\n")[0]}` : ""})`;
+        if (next) add("warn", "Chrome for WhatsApp", `${detail}; the app will use ${next.path} instead`, `To skip the first one, set CHROME_PATH="${next.path}" in .env.local`);
+        else if (process.platform === "darwin") add("fail", "Chrome for WhatsApp", detail, "Install Google Chrome from google.com/chrome, then run the doctor again (or: rm -rf ~/.cache/puppeteer && npx puppeteer browsers install chrome)");
+        else add("fail", "Chrome for WhatsApp", detail, "rm -rf ~/.cache/puppeteer && npx puppeteer browsers install chrome   (or set CHROME_PATH in .env.local)");
+    }
 }
 
 // 6. Production build
