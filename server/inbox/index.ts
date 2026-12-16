@@ -4,6 +4,7 @@
 import type { Message, MessageMedia } from "whatsapp-web.js";
 import { getIsClientReady, getWhatsAppClient, log } from "../config";
 import { isGroupChat } from "../channels/types";
+import { messageText } from "../../lib/inbox/message-text";
 import { groupSenderName } from "./contacts";
 import { mediaKindOfMime, uploadBase64 } from "./media";
 import { insertMessage, setMessageMedia, updateMessageStatus, type MessageType, type Quote } from "./store";
@@ -67,7 +68,7 @@ export const quoteOf = async (msg: Message): Promise<Quote | null> => {
     try {
         const q = await Promise.race([msg.getQuotedMessage(), new Promise<null>((r) => setTimeout(() => r(null), 5_000))]);
         if (!q) return null;
-        return { waId: q.id?._serialized ?? null, body: q.body || PLACEHOLDER[String(q.type)] || null, type: webTypeOf(String(q.type)), fromMe: !!q.fromMe };
+        return { waId: q.id?._serialized ?? null, body: messageText(q) || PLACEHOLDER[String(q.type)] || null, type: webTypeOf(String(q.type)), fromMe: !!q.fromMe };
     } catch {
         return null;
     }
@@ -91,7 +92,7 @@ export const recordWebMessage = async (
     // one-to-one chats and groups; not status updates, broadcast lists or channels
     if (!chatId || chatId.endsWith("@broadcast") || chatId.endsWith("@newsletter")) return;
     const group = isGroupChat(chatId);
-    const body = msg.body || PLACEHOLDER[String(msg.type)] || null;
+    const body = messageText(msg) || PLACEHOLDER[String(msg.type)] || null;
     // Business messages (interactive, template, list, button replies...) carry ordinary text: show them as text.
     const mapped = webTypeOf(String(msg.type));
     const type = mapped === "other" && body ? "text" : mapped;

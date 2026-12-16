@@ -3,6 +3,7 @@
 
 import { db, log } from "../config";
 import { digitsOf, type Channel } from "../channels/types";
+import { looksLikeBase64 } from "../../lib/inbox/message-text";
 
 export type Direction = "in" | "out";
 export type MessageType = "text" | "image" | "video" | "audio" | "document" | "sticker" | "location" | "other";
@@ -379,3 +380,24 @@ export const conversationByChatId = async (chatId: string): Promise<Conversation
     const { data } = await db.from("wa_conversations").select(CONV_COLS).eq("chat_id", chatId).maybeSingle();
     return (data as ConversationRow | null) ?? null;
 };
+
+// Older versions saved the base64 thumbnail WhatsApp puts in the body of an uncaptioned photo
+// as the message text, so chat previews showed "/9j/4AAQ...". Clear those once on start.
+const THUMB_PREFIXES = ["/9j/", "iVBOR", "UklGR"];
+export async function clearThumbnailBodies(): Promise<number> {
+    let cleared = 0;
+    for (const prefix of THUMB_PREFIXES) {
+        const { data: rows } = await db.from("wa_messages").select("id, body").neq("type", "text").like("body", `${prefix}%`);
+        const ids = ((rows ?? []) as { id: string; body: string | null }[]).filter((r) => r.body && looksLikeBase64(r.body)).map((r) => r.id);
+        if (ids.length) {
+            await db.from("wa_messages").update({ body: null }).in("id", ids);
+            cleared += ids.length;
+        }
+        const { data: convs } = await db.from("wa_conversations").select("id, last_message_text").like("last_message_text", `${prefix}%`);
+        const convIds = ((convs ?? []) as { id: string; last_message_text: string | null }[])
+            .filter((c) => c.last_message_text && looksLikeBase64(c.last_message_text)).map((c) => c.id);
+        if (convIds.length) await db.from("wa_conversations").update({ last_message_text: "📷 Photo" }).in("id", convIds);
+    }
+    if (cleared) log.info(`Inbox: removed image data from ${cleared} message preview(s)`);
+    return cleared;
+}

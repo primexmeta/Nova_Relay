@@ -1,6 +1,7 @@
 import { verifyDatabase, startWhatsAppSession, log, getIsClientReady, getWhatsAppClient } from "./config";
 import { dataDir } from "../lib/db/paths";
 import { startContactRefresh } from "./inbox";
+import { clearThumbnailBodies } from "./inbox/store";
 import { initRandomScheduler } from "./helpers";
 import { startAutomationTicker } from "./automations/ticker";
 
@@ -20,6 +21,7 @@ export const startServices = async (): Promise<boolean> => {
         return false;
     }
     log.success("Database ready");
+    await clearThumbnailBodies().catch(() => undefined);
 
     // Initialize the WhatsApp session (one headless Chrome)
     log.whatsapp("Initializing WhatsApp session...");

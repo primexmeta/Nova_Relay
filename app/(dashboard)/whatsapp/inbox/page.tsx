@@ -14,7 +14,7 @@ export default async function WhatsAppInboxPage() {
     ])
 
     return (
-        <div className="w-full">
+        <div className="flex min-h-0 w-full flex-1 flex-col">
             <InboxClient
                 initialConversations={(data ?? []) as Conversation[]}
                 webReady={!!status.whatsapp_ready}

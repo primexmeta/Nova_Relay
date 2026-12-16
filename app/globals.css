@@ -1998,3 +1998,8 @@ html[data-sidebar=collapsed] .app-aside {
 .dark .wa-inbox :is(input, textarea) {
   background-color: #2A3942;
 }
+
+/* The inbox fills the whole content area, edge to edge, like WhatsApp Web. */
+.app-main:has(.wa-inbox) { height: 100dvh; min-height: 0; }
+.app-main:has(.wa-inbox) > main { padding: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.app-main:has(.wa-inbox) > main > div { max-width: none; flex: 1; min-height: 0; display: flex; flex-direction: column; }

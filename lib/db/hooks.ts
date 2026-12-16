@@ -12,6 +12,7 @@ import type { Driver, Row } from "./driver"
 import { rowFromDb, toDb } from "./convert"
 import { emitChange } from "./events"
 import { columnTypes } from "./schema"
+import { looksLikeBase64 } from "../inbox/message-text"
 
 const PREVIEW: Record<string, string> = {
     image: "📷 Photo",
@@ -79,7 +80,8 @@ const messageInserted = async (m: Row, d: Driver) => {
     if (!conv) return
     const createdAt = String(m.created_at)
     if (conv.last_message_at && createdAt < String(conv.last_message_at)) return // an older message arriving late
-    const text = m.deleted_at ? "This message was deleted" : (m.body ? String(m.body) : null) || (PREVIEW[String(m.type)] ?? "Message")
+    const body = m.body && !(String(m.type) !== "text" && looksLikeBase64(String(m.body))) ? String(m.body) : null
+    const text = m.deleted_at ? "This message was deleted" : body || (PREVIEW[String(m.type)] ?? "Message")
     const incoming = m.direction === "in"
     await d.run(
         `UPDATE wa_conversations SET last_message_text = ?, last_message_at = ?, last_message_direction = ?, last_message_status = ?,

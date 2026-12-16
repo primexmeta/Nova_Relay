@@ -1,6 +1,7 @@
 import { getWhatsAppClient, log } from "../../config";
 import { upsertWhatsAppChatMessage } from "../../data";
 import { formatPhoneNumber } from "./templateUtils";
+import { messageText } from "../../../lib/inbox/message-text";
 
 export interface ChatHistoryMessage {
     id: string;
@@ -64,7 +65,7 @@ export const syncAndGetChatHistory = async (
         await upsertWhatsAppChatMessage({
             wa_message_id: waMessageId,
             contact_number: chatId,
-            message_body: msg.body || null,
+            message_body: messageText(msg),
             from_me: msg.fromMe,
             timestamp: new Date(msg.timestamp * 1000).toISOString(),
             raw_data: {
@@ -81,7 +82,7 @@ export const syncAndGetChatHistory = async (
         history.push({
             id: waMessageId,
             fromMe: msg.fromMe,
-            body: msg.body || null,
+            body: messageText(msg),
             timestamp: msg.timestamp,
             type: msg.type,
         });

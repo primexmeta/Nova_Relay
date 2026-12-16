@@ -8,6 +8,7 @@ import { chromePaths, resolveChromePath } from "./chrome";
 import { processWhatsAppAutomation, processWhatsAppPollVote, processWhatsAppGroupMessage, processWhatsAppGroupMembership, processWhatsAppReaction } from "../../helpers";
 import { downloadWithTimeout, ensureConversation, isSystemMessage, recordWebAck, recordWebMessage, refreshContact, setMessageDeleted, setMessageEdited, setMessageReaction, conversationByChatId, patchConversation as patchInboxConversation } from "../../inbox";
 import { insertInboxMessage, updateSendingLogByMessageId, getConnection, updateConnection } from "../../data";
+import { messageText } from "../../../lib/inbox/message-text";
 
 /**
  * Force reload the WhatsApp Web page to recover from detached frame errors
@@ -390,7 +391,8 @@ export const initializeWhatsAppClient = (executablePath: string | undefined = re
             if (isSystemMessage(String(msg.type))) return;
 
             const from = msg.from; // e.g. "919876543210@c.us"
-            const body = msg.body || null;
+            // a photo without a caption has no words (whatsapp-web.js puts its thumbnail in body)
+            const body = messageText(msg);
 
             // Detect messages replayed from before this server session started.
             const isOldMessage = msg.timestamp < session.readyAt;
