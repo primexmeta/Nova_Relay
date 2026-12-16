@@ -151,6 +151,7 @@ export const ROUTES: RouteDoc[] = [
   { method: "POST", path: "/v1/inbox/person", tag: "Inbox", summary: "A group member's chat or live profile", scope: "read", body: [S("id")] },
   { method: "POST", path: "/v1/inbox/profile", tag: "Inbox", summary: "Groups you share with a contact", scope: "read", body: [S("conversation_id")] },
   { method: "POST", path: "/v1/inbox/sync", tag: "Inbox", summary: "Import the phone's chats into the inbox (nothing is sent)", scope: "write" },
+  { method: "POST", path: "/v1/inbox/history", tag: "Inbox", summary: "Load a chat's older messages from the phone (nothing is sent)", scope: "write", body: [S("conversation_id"), i("limit", "How many of the newest messages to have in total, 20 to 1000 (default 100)")] },
 
   // Contacts and audiences
   { method: "GET", path: "/v1/contacts", tag: "Contacts", summary: "Contacts page list", scope: "read", query: [s("search"), s("audience_id"), limit, offset] },

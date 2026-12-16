@@ -285,6 +285,19 @@ export const initializeWhatsAppClient = (executablePath: string | undefined = re
                 broadcastStatus("ready", "WhatsApp client is ready and connected");
                 await recordStatus("ready", null, { phone_number: loggedInNumber, last_ready_at: new Date().toISOString() });
 
+                // Copy the phone's chats into the inbox (names, last messages, unread counts), as "Sync chats from
+                // phone" does. A moment later: right after a QR scan the phone is still handing its chats over.
+                setTimeout(() => {
+                    if (session.client !== client || !session.isReady) return;
+                    void import("../../data/src/inbox/conversationActions")
+                        .then(({ importChats }) => importChats(client))
+                        .then((r) => {
+                            if (r.error === undefined) log.info(`[Inbox] chats imported from the phone: ${r.data.synced} of ${r.data.total}`);
+                            else log.warning(`[Inbox] could not import chats from the phone: ${r.message}`);
+                        })
+                        .catch((e) => log.warning(`[Inbox] could not import chats from the phone: ${e instanceof Error ? e.message : e}`));
+                }, 15_000);
+
 
                 // Optional "I'm online" note to your own number (STARTUP_GREETING=1); off by default so restarts stay quiet
                 if (process.env.STARTUP_GREETING === "1") try {

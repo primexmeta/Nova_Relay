@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useShallow } from "zustand/react/shallow"
 import {
-    deleteInboxMessage, editInboxMessage, forwardInboxMessage, inboxMessageInfo, markInboxRead, reactToInboxMessage, refreshInboxContact, sendInboxMedia, sendInboxCompose, inboxSenders,
+    deleteInboxMessage, editInboxMessage, forwardInboxMessage, inboxMessageInfo, loadInboxHistory, markInboxRead, reactToInboxMessage, refreshInboxContact, sendInboxMedia, sendInboxCompose, inboxSenders,
     sendInboxMessage, sendInboxTyping, setInboxBlocked, starInboxMessage,
 } from "@/app/inbox-actions"
 import {
@@ -95,6 +95,41 @@ export function ChatWindow({ db }: { db: DbClient }) {
         return rows
     }, [db, prependMessages, setLoading])
 
+    /** How far back each WhatsApp Web chat was asked for on the phone, and whether the phone has more. */
+    const phoneHistory = useRef(new Map<string, { asked: number; more: boolean }>())
+
+    /** Older messages from the phone (WhatsApp Web shows only the newest until asked), then the page above the oldest
+     *  held. Returns true when it added any. */
+    const olderFromPhone = useCallback(async (conversationId: string) => {
+        const conv = useInbox.getState().conversations[conversationId]
+        const held = useInbox.getState().messages[conversationId] ?? []
+        const known = phoneHistory.current.get(conversationId) ?? { asked: 0, more: true }
+        if (conv?.channel !== "web" || !known.more) return false
+        const limit = Math.max(known.asked, held.length) + 100
+        phoneHistory.current.set(conversationId, { asked: limit, more: false }) // no second request while this one runs
+        setLoading(conversationId, true)
+        const r = await loadInboxHistory(conversationId, limit)
+        setLoading(conversationId, false)
+        if (!r.ok) {
+            phoneHistory.current.set(conversationId, known) // not connected, or the phone did not answer: try again later
+            return false
+        }
+        phoneHistory.current.set(conversationId, { asked: limit, more: r.more })
+        if (!r.fetched) return false
+        const oldest = (useInbox.getState().messages[conversationId] ?? [])[0]
+        const rows = await loadPage(conversationId, oldest?.created_at)
+        return rows.length > 0
+    }, [loadPage, setLoading])
+
+    /** Scrolled to the top: the next page from the inbox, or, when it has no more, from the phone. */
+    const loadOlder = useCallback(async (conversationId: string) => {
+        const st = useInbox.getState()
+        if (st.loading[conversationId]) return
+        const first = (st.messages[conversationId] ?? [])[0]
+        if (st.hasMore[conversationId] && first) await loadPage(conversationId, first.created_at)
+        else await olderFromPhone(conversationId)
+    }, [loadPage, olderFromPhone])
+
     /** Fetch the newest page again and merge it: messages that arrived (or changed) while this chat was not open. */
     const catchUp = useCallback(async (conversationId: string) => {
         const { data } = await db.from("wa_messages").select(MESSAGE_COLS).eq("conversation_id", conversationId)
@@ -109,7 +144,8 @@ export function ChatWindow({ db }: { db: DbClient }) {
         if (!selectedId) return
         // eslint-disable-next-line react-hooks/set-state-in-effect -- clears per-chat UI state when another chat is opened
         setReplyTo(null); setEditing(null); setSearchOpen(false); setHighlight(""); setPicked(null)
-        if (hasMore === undefined) loadPage(selectedId)
+        // first open: the inbox's newest page, and the phone's older messages when the inbox holds only a few
+        if (hasMore === undefined) void loadPage(selectedId).then((rows) => { if (rows.length < MESSAGE_PAGE) void olderFromPhone(selectedId) })
         else void catchUp(selectedId)
         if (conversation && conversation.unread_count > 0) {
             clearUnread(selectedId)
@@ -244,7 +280,7 @@ export function ChatWindow({ db }: { db: DbClient }) {
                         followOutput={(bottom) => (bottom ? "smooth" : false)}
                         atBottomStateChange={setAtBottom}
                         atBottomThreshold={120}
-                        startReached={() => { if (hasMore && !loading && messages[0]) loadPage(selectedId, messages[0].created_at) }}
+                        startReached={() => { if (!loading) void loadOlder(selectedId) }}
                         computeItemKey={(_, m) => m.id}
                         components={{ Header: () => (loading ? <div className="flex justify-center py-2"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div> : <div className="h-2" />), Footer: () => <div className="h-3" /> }}
                         itemContent={(index, m) => {

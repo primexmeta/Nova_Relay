@@ -152,3 +152,40 @@ export const importChats = async (client: Client): Promise<ServiceResult<{ synce
         return errResult("internal", error instanceof Error ? error.message : String(error));
     }
 };
+
+/**
+ * Load a chat's older messages from the phone into the inbox (WhatsApp Web keeps only the newest ones until asked).
+ * `limit` is how many of the newest messages to have in total; the phone is asked for earlier ones until it has
+ * that many or the chat starts. Nothing is sent, and the chat's unread count is left as it was. Files follow in
+ * the background.
+ */
+export const loadChatHistory = async (
+    client: Client,
+    conversationId: string,
+    limit = 100,
+): Promise<ServiceResult<{ fetched: number; more: boolean }>> => {
+    const conv = await getConversation(String(conversationId ?? "").trim());
+    if (!conv) return errResult("not_found", "Conversation not found");
+    if (conv.channel !== "web") return errResult("invalid_input", "History can be loaded for WhatsApp Web chats only");
+    const want = Math.min(Math.max(Math.floor(Number(limit) || 100), 20), 1000);
+    try {
+        const chat = await client.getChatById(conv.chat_id);
+        const messages = await chat.fetchMessages({ limit: want });
+        const needMedia: Message[] = [];
+        // newest first: older rows then arrive "late" and leave the chat's last message and unread count alone
+        for (const m of [...messages].sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))) {
+            await recordWebMessage(m, null, conv.phone ?? null, { skipDownload: true }).catch(() => undefined);
+            if (m.hasMedia) needMedia.push(m);
+        }
+        // the newest message may have counted as unread when the chat was empty here; keep WhatsApp's own count
+        await patchConversation(conv.id, { unread_count: conv.unread_count }).catch(() => undefined);
+        void (async () => {
+            for (let i = 0; i < needMedia.length; i += 3) {
+                await Promise.all(needMedia.slice(i, i + 3).map((m) => attachWebMedia(m).catch(() => false)));
+            }
+        })();
+        return okResult({ fetched: messages.length, more: messages.length >= want });
+    } catch (error) {
+        return errResult("internal", error instanceof Error ? error.message : String(error));
+    }
+};

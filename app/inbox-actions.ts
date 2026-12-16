@@ -93,6 +93,12 @@ export async function syncInboxChats() {
     return wrap(() => callWorker<{ synced: number }>("/inbox/sync", {}))
 }
 
+/** WhatsApp Web only: loads up to `limit` of the chat's newest messages from the phone (older ones it had not shown). */
+export async function loadInboxHistory(conversationId: string, limit: number) {
+    await requireOwner()
+    return wrap(() => callWorker<{ fetched: number; more: boolean }>("/inbox/history", { conversation_id: conversationId, limit }))
+}
+
 /** React to a message (empty emoji removes your reaction). */
 export async function reactToInboxMessage(messageId: string, emoji: string) {
     await requireOwner()

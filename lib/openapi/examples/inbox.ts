@@ -497,4 +497,13 @@ export const EXAMPLES: ExampleMap = {
       NOT_CONNECTED,
     ],
   },
+
+  "POST /v1/inbox/history": {
+    request: j({ conversation_id: CONV_ID, limit: 200 }),
+    responses: [
+      { status: 200, when: "Older messages loaded. `more` is false once the chat's first message is in. Files follow in the background.", body: j({ fetched: 100, more: true }) },
+      CONV_404,
+      NOT_CONNECTED,
+    ],
+  },
 }

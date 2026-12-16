@@ -7,7 +7,7 @@ import { channelUnavailableMessage, senderForChannel } from "../../channels";
 import { getConversation, getMessage, insertMessage, markConversationRead, mediaKindOfMime, patchConversation, prepareVoiceNote, refreshContact, lookupSenders, lookupPerson, removeMessage, setMessageDeleted, setMessageStarred, clearConversationMessages, deleteConversation, setMessageEdited, setMessageReaction, uploadMedia } from "../../inbox";
 import type { ConversationPatch, Quote } from "../../inbox";
 import type { MessageType } from "../../inbox";
-import { startConversation, updateConversation, importChats } from "../../data/src/inbox/conversationActions";
+import { startConversation, updateConversation, importChats, loadChatHistory } from "../../data/src/inbox/conversationActions";
 import { INTERNAL_MESSAGE, sendResult } from "../../config/src/apiResult";
 import { hasScope, sendError } from "../../config/src/scopes";
 
@@ -647,6 +647,21 @@ router.post("/sync", requireAuth("write"), async (_req: Request, res: Response) 
         return;
     }
     res.json(result.data);
+});
+
+/**
+ * POST /inbox/history  Body: { conversation_id, limit? }  (WhatsApp Web only)
+ * Loads the chat's older messages from the phone into the inbox: up to `limit` (20 to 1000, default 100) of the newest.
+ * Nothing is sent. Answers { fetched, more }.
+ */
+router.post("/history", requireAuth("write"), async (req: Request, res: Response) => {
+    const client = getIsClientReady() ? getWhatsAppClient() : null;
+    if (!client) {
+        sendError(res, 503, "not_ready", "WhatsApp is not connected");
+        return;
+    }
+    const result = await loadChatHistory(client, str(req.body?.conversation_id) ?? "", Number(req.body?.limit ?? 100));
+    sendResult(res, result);
 });
 
 export default router;
