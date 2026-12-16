@@ -271,10 +271,14 @@ MCP is one URL, `<your address>/mcp`, with OAuth sign-in:
 
 1. Add the URL to your AI app (Claude Code, Cursor, Claude Desktop, claude.ai). The **MCP** page has a one-click
    setup for each.
-2. An Allow page opens. Sign in as the owner and tick the tools the app may use: they are grouped (chats, messages,
-   groups, contacts, templates, campaigns, automations, logs, settings, connection) and marked read, create, edit or
-   delete.
+2. An Allow page opens. Sign in as the owner and choose what the app may do: **Read only**, **Read and write** (no
+   deletes), **Everything**, or pick by group (chats, messages, groups, contacts, templates, campaigns, automations,
+   logs, settings, connection) and by kind (read, create, edit, delete). A review step shows the result.
 3. Press Allow. On the MCP page you can change an app's tools, revoke it, and set daily limits for changes and deletes.
+
+<p align="center">
+  <img src="docs/screenshots/mcp-allow.png" alt="The Allow page an AI app opens" width="720">
+</p>
 
 On a server, set `APP_PUBLIC_URL` to the https address; AI apps must use exactly that host. For an AI app on the same
 machine, `npm run --silent mcp:stdio` starts a stdio server as the owner with every tool and no sign-in.

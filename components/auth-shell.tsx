@@ -10,7 +10,7 @@ export function AuthShell({ tagline, title, subtitle, children, footer, wide = f
                     "radial-gradient(60% 50% at 0% 0%, rgb(37 211 102 / 0.14), transparent 70%), radial-gradient(55% 50% at 100% 100%, rgb(67 149 249 / 0.16), transparent 70%), var(--secondary)",
             }}
         >
-            <div className={wide ? "w-full max-w-2xl" : "w-full max-w-md"}>
+            <div className={wide ? "w-full max-w-3xl" : "w-full max-w-md"}>
                 <div className="flex flex-col items-center mb-8">
                     <div className="flex items-center gap-3 mb-4">
                         <div className="relative h-12 w-12">
@@ -23,7 +23,7 @@ export function AuthShell({ tagline, title, subtitle, children, footer, wide = f
                     <p className="text-sm text-muted-foreground text-center">{tagline}</p>
                 </div>
 
-                <div className="bg-card rounded-2xl border border-border shadow-[0_18px_40px_-28px_rgb(13_13_18/0.35)] overflow-hidden">
+                <div className="bg-card rounded-2xl border border-border shadow-[0_18px_40px_-28px_rgb(13_13_18/0.35)] overflow-clip">
                     <div className={wide ? "p-5 sm:p-8 space-y-6" : "p-8 space-y-6"}>
                         <div className="text-center space-y-1">
                             <h2 className="text-xl font-bold text-foreground">{title}</h2>

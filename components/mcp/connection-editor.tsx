@@ -1,8 +1,8 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Check, Loader2, Minus, Plus } from "lucide-react"
-import { ToolSelector } from "@/components/mcp/tool-selector"
+import { Loader2, Minus, Plus, ShieldCheck } from "lucide-react"
+import { GROUP_ICON, ToolSelector } from "@/components/mcp/tool-selector"
 import { Button } from "@/components/ui/button"
 import { CATALOGUE, GROUP_INFO, GROUPS, LEVEL_INFO, LEVELS, readTools, toolInfo } from "@/lib/mcp/catalogue"
 
@@ -81,26 +81,51 @@ export function ConnectionEditor({
       <h3 id="ce-review" className="text-sm font-semibold text-foreground">
         {isUpdate ? "What changes" : "What you are allowing"}
       </h3>
-      <ul className="grid gap-2">
+      <div className="flex flex-wrap gap-2 text-xs">
+        {LEVELS.map((l) => {
+          const n = CATALOGUE.filter((t) => t.level === l && picked.has(t.name)).length
+          return (
+            <span
+              key={l}
+              className={`rounded-full border px-2.5 py-1 tabular-nums ${
+                n === 0
+                  ? "border-dashed text-muted-foreground"
+                  : l === "delete"
+                    ? "border-amber-400 bg-amber-50 font-medium text-amber-800 dark:border-amber-500/60 dark:bg-amber-500/15 dark:text-amber-200"
+                    : "border-primary/50 bg-primary/10 font-medium text-primary"
+              }`}
+            >
+              {n} {LEVEL_INFO[l].label.toLowerCase()}
+            </span>
+          )
+        })}
+        <span className="ml-auto self-center text-muted-foreground tabular-nums">{tools.length} tools in total</span>
+      </div>
+      <ul className={`grid gap-2 ${layout === "wizard" ? "sm:grid-cols-2" : ""}`}>
         {GROUPS.map((group) => {
           const inGroup = CATALOGUE.filter((t) => t.group === group && picked.has(t.name))
           if (inGroup.length === 0) return null
           const total = CATALOGUE.filter((t) => t.group === group).length
           const parts = LEVELS.map((l) => ({ l, n: inGroup.filter((t) => t.level === l).length })).filter((p) => p.n > 0)
+          const Icon = GROUP_ICON[group]
           return (
-            <li key={group} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border p-3 text-sm">
-              <Check className="h-4 w-4 text-primary" aria-hidden />
-              <span className="font-medium text-foreground">{GROUP_INFO[group].label}</span>
-              <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                {inGroup.length} of {total}
+            <li key={group} className="flex items-center gap-3 rounded-xl border bg-card p-3 text-sm">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Icon className="size-4" aria-hidden />
               </span>
-              <span className="w-full pl-6 text-xs text-muted-foreground">
-                {parts.map((p, i) => (
-                  <span key={p.l} className={p.l === "delete" ? "font-medium text-amber-700" : undefined}>
-                    {i > 0 ? ", " : ""}
-                    {p.n} {LEVEL_INFO[p.l].label.toLowerCase()}
-                  </span>
-                ))}
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium text-foreground">{GROUP_INFO[group].label}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {parts.map((p, i) => (
+                    <span key={p.l} className={p.l === "delete" ? "font-medium text-amber-700 dark:text-amber-300" : undefined}>
+                      {i > 0 ? ", " : ""}
+                      {p.n} {LEVEL_INFO[p.l].label.toLowerCase()}
+                    </span>
+                  ))}
+                </span>
+              </span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {inGroup.length}/{total}
               </span>
             </li>
           )
@@ -110,11 +135,11 @@ export function ConnectionEditor({
       {isUpdate && (added.length > 0 || removed.length > 0) ? (
         <div className="grid gap-2 sm:grid-cols-2">
           {added.length > 0 ? (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
-              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
                 <Plus className="h-3.5 w-3.5" aria-hidden /> Adds {added.length}
               </p>
-              <ul className="grid gap-0.5 text-xs text-emerald-900">
+              <ul className="grid gap-0.5 text-xs text-emerald-900 dark:text-emerald-100">
                 {added.map((n) => (
                   <li key={n}>{toolInfo(n)?.title ?? n}</li>
                 ))}
@@ -138,7 +163,8 @@ export function ConnectionEditor({
         <p className="text-xs text-muted-foreground">Same tools as now.</p>
       ) : null}
 
-      <p className="text-xs text-muted-foreground">
+      <p className="flex items-start gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+        <ShieldCheck className="mt-px size-4 shrink-0 text-primary" aria-hidden />
         {appName} can use only these tools. Every change it makes is logged and counts against the daily limits on the MCP page. You can change
         or revoke this there any time.
       </p>
@@ -150,7 +176,7 @@ export function ConnectionEditor({
       <h3 id="ce-tools" className="text-sm font-semibold text-foreground">
         What can {appName} do?
       </h3>
-      <ToolSelector value={tools} onChange={setTools} idPrefix={layout === "wizard" ? "consent" : "edit"} />
+      <ToolSelector value={tools} onChange={setTools} idPrefix={layout === "wizard" ? "consent" : "edit"} wide={layout === "wizard"} />
     </section>
   )
 
@@ -187,7 +213,11 @@ export function ConnectionEditor({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+      <div
+        className={`flex flex-wrap items-center gap-2 border-t pt-4 ${
+          layout === "wizard" ? "sticky bottom-0 z-10 -mx-5 -mb-5 bg-card/95 px-5 pb-5 backdrop-blur sm:-mx-8 sm:-mb-8 sm:px-8 sm:pb-6" : ""
+        }`}
+      >
         {layout === "wizard" && step > 1 ? (
           <Button type="button" variant="ghost" disabled={pending !== null} onClick={() => setStep(1)}>
             Back
@@ -199,10 +229,15 @@ export function ConnectionEditor({
           </Button>
         ) : null}
         <span className="flex-1" />
-        {why ? <span className="text-xs text-muted-foreground">{why}</span> : null}
+        {why ? (
+          <span className="text-xs text-muted-foreground">{why}</span>
+        ) : layout === "wizard" ? (
+          <span className="text-xs text-muted-foreground tabular-nums">{tools.length} tools selected</span>
+        ) : null}
         {layout === "wizard" && step === 1 ? (
-          <Button type="button" disabled={Boolean(problem)} onClick={() => setStep(2)}>
-            Continue
+          <Button type="button" disabled={Boolean(problem)} onClick={() => { setStep(2); window.scrollTo({ top: 0, behavior: "smooth" }) }}>
+            Review
+
           </Button>
         ) : (
           <Button type="button" disabled={submitDisabled} onClick={submit}>
