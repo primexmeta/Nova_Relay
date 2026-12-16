@@ -72,6 +72,11 @@ export function ChatWindow({ db }: { db: DbClient }) {
     const [highlight, setHighlight] = useState("")
     const [flashId, setFlashId] = useState<string | null>(null)
     const [atBottom, setAtBottom] = useState(true)
+    // true from opening a chat until the person scrolls: keeps the view on the newest message while pictures and older
+    // pages load and change the list's height
+    const pinned = useRef(true)
+    const scroller = useRef<HTMLElement | null>(null)
+    const toBottom = useCallback(() => { virtuoso.current?.scrollToIndex({ index: "LAST", align: "end" }) }, [])
     const [dragging, setDragging] = useState(false)
     const [droppedFile, setDroppedFile] = useState<File | null>(null)
 
@@ -143,7 +148,8 @@ export function ChatWindow({ db }: { db: DbClient }) {
     useEffect(() => {
         if (!selectedId) return
         // eslint-disable-next-line react-hooks/set-state-in-effect -- clears per-chat UI state when another chat is opened
-        setReplyTo(null); setEditing(null); setSearchOpen(false); setHighlight(""); setPicked(null)
+        setReplyTo(null); setEditing(null); setSearchOpen(false); setHighlight(""); setPicked(null); setAtBottom(true)
+        pinned.current = true
         // first open: the inbox's newest page, and the phone's older messages when the inbox holds only a few
         if (hasMore === undefined) void loadPage(selectedId).then((rows) => { if (rows.length < MESSAGE_PAGE) void olderFromPhone(selectedId) })
         else void catchUp(selectedId)
@@ -191,6 +197,7 @@ export function ChatWindow({ db }: { db: DbClient }) {
     /** Scrolls to a message, loading older pages until it is in the list. */
     const jumpTo = useCallback(async (find: (m: Message) => boolean, olderThan?: string) => {
         if (!selectedId) return
+        pinned.current = false
         let list = useInbox.getState().messages[selectedId] ?? []
         for (let page = 0; page < 25 && !list.some(find); page++) {
             if (!useInbox.getState().hasMore[selectedId] || !list[0]) break
@@ -268,17 +275,32 @@ export function ChatWindow({ db }: { db: DbClient }) {
             )}
 
             <div className="wa-chat-bg relative min-h-0 flex-1" style={chatThemeStyle(chatTheme)}>
-                {messages.length === 0 && !loading ? (
-                    <div className="flex h-full items-center justify-center p-6 text-center text-xs text-muted-foreground">No messages yet. Say hello 👋</div>
+                {messages.length === 0 ? (
+                    loading
+                        ? <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+                        : <div className="flex h-full items-center justify-center p-6 text-center text-xs text-muted-foreground">No messages yet. Say hello 👋</div>
                 ) : (
                     <Virtuoso
+                        // one list per chat, mounted once its first page is there, so it always opens on the newest message
+                        key={selectedId}
                         ref={virtuoso}
                         className="h-full"
                         data={messages}
                         firstItemIndex={firstItemIndex}
-                        initialTopMostItemIndex={Math.max(0, messages.length - 1)}
-                        followOutput={(bottom) => (bottom ? "smooth" : false)}
-                        atBottomStateChange={setAtBottom}
+                        initialTopMostItemIndex={{ index: "LAST", align: "end" }}
+                        followOutput={(bottom) => (bottom || pinned.current ? "auto" : false)}
+                        totalListHeightChanged={() => { if (pinned.current) toBottom() }}
+                        scrollerRef={(el) => {
+                            const prev = scroller.current
+                            if (prev === el) return
+                            const unpin = () => { pinned.current = false }
+                            if (prev) { prev.removeEventListener("wheel", unpin); prev.removeEventListener("touchmove", unpin); prev.removeEventListener("keydown", unpin) }
+                            scroller.current = el instanceof HTMLElement ? el : null
+                            scroller.current?.addEventListener("wheel", unpin, { passive: true })
+                            scroller.current?.addEventListener("touchmove", unpin, { passive: true })
+                            scroller.current?.addEventListener("keydown", unpin)
+                        }}
+                        atBottomStateChange={(b) => { setAtBottom(b); if (b) pinned.current = true }}
                         atBottomThreshold={120}
                         startReached={() => { if (!loading) void loadOlder(selectedId) }}
                         computeItemKey={(_, m) => m.id}
@@ -314,7 +336,7 @@ export function ChatWindow({ db }: { db: DbClient }) {
                 )}
                 {!atBottom && messages.length > 0 && (
                     <button type="button" aria-label="Scroll to the latest message"
-                        onClick={() => virtuoso.current?.scrollToIndex({ index: "LAST", behavior: "smooth" })}
+                        onClick={() => { pinned.current = true; virtuoso.current?.scrollToIndex({ index: "LAST", align: "end", behavior: "smooth" }) }}
                         className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-card text-muted-foreground shadow-md hover:text-foreground">
                         <ArrowDown className="h-5 w-5" />
                     </button>
@@ -339,7 +361,7 @@ export function ChatWindow({ db }: { db: DbClient }) {
                     replyTo={replyTo} onCancelReply={() => setReplyTo(null)}
                     editing={editing} onCancelEdit={() => setEditing(null)}
                     droppedFile={droppedFile} onDroppedFileTaken={() => setDroppedFile(null)}
-                    onSent={() => virtuoso.current?.scrollToIndex({ index: "LAST", behavior: "smooth" })} />
+                    onSent={() => { pinned.current = true; toBottom() }} />
             )}
 
             <DeleteDialog m={deleting} onClose={() => setDeleting(null)} />
