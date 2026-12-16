@@ -14,6 +14,7 @@ import type { WorkerStatus } from "@/lib/automations/prompt-based"
 import { EditorTopBar } from "./editor-top-bar"
 import { Field, Section, ToggleRow } from "./editor-ui"
 import { GroupPicker } from "./group-picker"
+import { confirmAction } from "@/components/confirm-dialog"
 
 const DAYS: Array<{ v: Weekday; label: string }> = [
     { v: "mon", label: "Monday" }, { v: "tue", label: "Tuesday" }, { v: "wed", label: "Wednesday" }, { v: "thu", label: "Thursday" },
@@ -193,8 +194,8 @@ function LeaderboardPanel() {
     })
     useEffect(load, [])
 
-    function reset(g: GroupLeaderboard) {
-        if (!confirm(`Reset all invite counts for "${g.group_name}"? This can't be undone.`)) return
+    async function reset(g: GroupLeaderboard) {
+        if (!(await confirmAction({ title: `Reset all invite counts for "${g.group_name}"?`, description: "This can't be undone.", confirmLabel: "Reset counts", danger: true }))) return
         startTransition(async () => {
             const res = await resetInviteGroup(g.group_id)
             if ("error" in res) toast.error(res.error)

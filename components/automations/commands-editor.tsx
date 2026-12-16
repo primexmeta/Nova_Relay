@@ -20,6 +20,7 @@ import { Field, Section, ToggleRow } from "./editor-ui"
 import { TagInput } from "./tag-input"
 import { CommandFlowBuilder } from "./command-flow-builder"
 import { CommandChatPreview } from "./command-chat-preview"
+import { confirmAction } from "@/components/confirm-dialog"
 
 type Props = { initialConfig: CommandsConfig; initialEnabled: boolean; initialChannel: AutomationChannel; status: WorkerStatus }
 
@@ -98,8 +99,8 @@ export function CommandsEditor({ initialConfig, initialEnabled, initialChannel, 
                                 onToggleOpen={() => setOpenId(o => (o === cmd.id ? null : cmd.id))}
                                 onChange={patch => updateCmd(cmd.id, patch)}
                                 onDuplicate={() => add({ ...structuredClone(cmd), id: newCommand().id, name: `${cmd.name}2` })}
-                                onRemove={() => {
-                                    if (!confirm(`Delete ${config.prefix}${cmd.name || "this command"}?`)) return
+                                onRemove={async () => {
+                                    if (!(await confirmAction({ title: cmd.name ? `Delete ${config.prefix}${cmd.name}?` : "Delete this command?", description: "Save to apply.", danger: true }))) return
                                     setConfig(c => ({ ...c, commands: c.commands.filter(x => x.id !== cmd.id) }))
                                 }}
                             />

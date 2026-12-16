@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, ArrowUp, ArrowDown, Trash2, Plus, CornerDown
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { MAX_DEPTH, MAX_LABEL_LENGTH, MAX_QUESTIONS_PER_MENU, newNodeId, type FaqNode } from "@/lib/automations/faq"
+import { confirmAction } from "@/components/confirm-dialog"
 
 type ListProps = {
     nodes: FaqNode[]
@@ -17,9 +18,9 @@ const LEVEL_COLORS = ["border-teal-300", "border-sky-300", "border-emerald-300",
 /** Editable question tree. Each question's children are sent as the next menu after its answer. */
 export function FaqQuestionTree({ nodes, depth, onChange }: ListProps) {
     const update = (i: number, node: FaqNode) => onChange(nodes.map((n, j) => (j === i ? node : n)))
-    const remove = (i: number) => {
+    const remove = async (i: number) => {
         const n = nodes[i]
-        if ((n.children.length || n.answer.trim()) && !confirm(`Delete "${n.question || "this question"}"${n.children.length ? " and its follow-up questions" : ""}?`)) return
+        if ((n.children.length || n.answer.trim()) && !(await confirmAction({ title: `Delete "${n.question || "this question"}"${n.children.length ? " and its follow-up questions" : ""}?`, danger: true }))) return
         onChange(nodes.filter((_, j) => j !== i))
     }
     const move = (i: number, dir: -1 | 1) => {

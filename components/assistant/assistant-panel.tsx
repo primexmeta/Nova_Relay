@@ -321,11 +321,12 @@ const valueOf = (v: unknown): string => (v && typeof v === "object" ? outline(v)
 function ActionCard({ action, decision, disabled, onDecide }: { action: Pending; decision?: boolean; disabled: boolean; onDecide: (yes: boolean) => void }) {
     const text = (action.input.message ?? action.input.message_body ?? action.input.body) as string | undefined
     const rest = Object.entries(action.input).filter(([k]) => !(typeof text === "string" && ["message", "message_body", "body"].includes(k)))
+    const danger = action.level === "delete"
     return (
-        <div className={`overflow-hidden rounded-xl border ${decision === undefined ? "border-[#4395F9]/40 shadow-sm" : "border-border opacity-75"}`}>
-            <div className="flex items-center gap-2 border-b border-border bg-[#4395F9]/5 px-3 py-2">
-                <span className="rounded bg-[#4395F9]/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#1D5FD6] dark:text-[#8bbcff]">
-                    {action.level === "create" ? "Create / send" : "Change"}
+        <div className={`overflow-hidden rounded-xl border ${decision === undefined ? (danger ? "border-destructive/50 shadow-sm" : "border-[#4395F9]/40 shadow-sm") : "border-border opacity-75"}`}>
+            <div className={`flex items-center gap-2 border-b border-border px-3 py-2 ${danger ? "bg-destructive/5" : "bg-[#4395F9]/5"}`}>
+                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${danger ? "bg-destructive/15 text-destructive" : "bg-[#4395F9]/15 text-[#1D5FD6] dark:text-[#8bbcff]"}`}>
+                    {danger ? "Delete" : action.level === "create" ? "Create / send" : "Change"}
                 </span>
                 <span className="text-[13px] font-semibold">{action.title}</span>
             </div>
@@ -350,7 +351,7 @@ function ActionCard({ action, decision, disabled, onDecide }: { action: Pending;
                         <button type="button" disabled={disabled} onClick={() => onDecide(false)}
                             className="rounded-md border border-border px-3 py-1.5 text-[13px] font-medium hover:bg-secondary disabled:opacity-50">Decline</button>
                         <button type="button" disabled={disabled} onClick={() => onDecide(true)}
-                            className="rounded-md bg-[#128C7E] px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[#075E54] disabled:opacity-50">Approve</button>
+                            className={`rounded-md px-3 py-1.5 text-[13px] font-medium text-white disabled:opacity-50 ${danger ? "bg-destructive hover:bg-destructive/90" : "bg-[#128C7E] hover:bg-[#075E54]"}`}>{danger ? "Delete" : "Approve"}</button>
                     </>
                 ) : (
                     <span className={`flex items-center gap-1 text-[12px] font-medium ${decision ? "text-[#128C7E]" : "text-muted-foreground"}`}>

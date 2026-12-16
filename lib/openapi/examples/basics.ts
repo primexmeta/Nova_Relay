@@ -61,7 +61,7 @@ export const EXAMPLES: ExampleMap = {
   "POST /v1/auth": {
     request: `{
   "phone_number": "919800000001",
-  "phone_secret": "pk_live_7f3a9c2e5b8d1f4a6c0e"
+  "phone_secret": "your-phone-secret-from-the-API-page"
 }`,
     responses: [
       {
@@ -69,7 +69,7 @@ export const EXAMPLES: ExampleMap = {
         when: "The number and secret match. Send the token as Authorization: Bearer <token> for 30 minutes.",
         body: `{
   "success": true,
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwaG9uZU51bWJlciI6IjkxOTgwMDAwMDAwMSJ9.4fQx2m8Lr0kV1nT6bZpW3yHc9sJdEaGu5oNi7XqKlMw",
+  "token": "<a JWT, valid for 30 minutes>",
   "expires_in": "30m",
   "token_type": "Bearer"
 }`,

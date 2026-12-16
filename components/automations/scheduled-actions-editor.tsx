@@ -19,6 +19,7 @@ import { GroupPicker } from "./group-picker"
 import { TagInput } from "./tag-input"
 import { RecentReplies } from "./recent-replies"
 import { SchedulePicker, repeatLabel } from "./schedule-picker"
+import { confirmAction } from "@/components/confirm-dialog"
 
 const TIMEZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/London", "America/New_York", "America/Los_Angeles", "Australia/Sydney", "UTC"]
 
@@ -125,8 +126,8 @@ export function ScheduledActionsEditor({ initialConfig, initialEnabled, status, 
                             onToggleOpen={() => setOpenId(o => (o === item.id ? null : item.id))}
                             onChange={patch => updateItem(item.id, patch)}
                             onDuplicate={() => addItem(item)}
-                            onRemove={() => {
-                                if (!confirm(`Delete "${item.name || "this scheduled message"}"?`)) return
+                            onRemove={async () => {
+                                if (!(await confirmAction({ title: `Delete "${item.name || "this scheduled message"}"?`, description: "Save to apply.", danger: true }))) return
                                 setConfig(c => ({ ...c, items: c.items.filter(it => it.id !== item.id) }))
                             }}
                         />
@@ -180,8 +181,8 @@ function ScheduledItemCard({ item, config, preview, open, onToggleOpen, onChange
     const s = item.schedule
     const recipients = preview?.recipients ?? item.numbers.length + item.groups.length
 
-    function sendNow() {
-        if (!confirm(`Send "${item.name || "this message"}" now to ${recipients} recipient(s)? This really sends on WhatsApp.`)) return
+    async function sendNow() {
+        if (!(await confirmAction({ title: `Send "${item.name || "this message"}" now?`, description: `It goes to ${recipients} recipient(s). This really sends on WhatsApp.`, confirmLabel: "Send now" }))) return
         startSending(async () => {
             const res = await sendScheduledNow(config, item.id)
             if ("error" in res) toast.error(res.error)

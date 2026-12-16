@@ -197,6 +197,9 @@ export const CATALOGUE: readonly CatalogueTool[] = [
   { name: "analytics_get_api_send_limit", title: "API send limit", group: "logs", level: "read", summary: "REST API and automation messages sent in the current window against the limit (whatsapp_api_settings), and whether it is hit." },
   { name: "analytics_get_campaign_send_limit", title: "Campaign send limit", group: "logs", level: "read", summary: "Campaign messages sent in the current window against the limit (whatsapp_settings), and whether it is hit." },
   { name: "analytics_list_auto_replies", title: "Automation replies", group: "logs", level: "read", summary: "Automatic replies sent (AI, FAQ, commands, flows, moderation...), newest first." },
+  { name: "wa_get_branding", title: "Get branding", group: "settings", level: "read", summary: "Business name, support email, logo and colours from the Settings page." },
+  { name: "analytics_list_sent_messages", title: "Sent messages log", group: "logs", level: "read", summary: "Every message the number sent, from any source, newest first." },
+  { name: "analytics_list_queue", title: "Queued sends", group: "logs", level: "read", summary: "Messages queued by the API, MCP or the assistant, with status and send time." },
   { name: "analytics_list_sending_log", title: "Campaign sending log", group: "logs", level: "read", summary: "One row per campaign message (pending, sent, delivered, read, failed), newest first, with the campaign name and contact." },
   { name: "analytics_list_ai_interactions", title: "AI call log", group: "logs", level: "read", summary: "Every AI request the app made, newest first: feature, model, status, tokens, cost, latency, input and answer." },
   { name: "analytics_get_ai_costs", title: "AI cost summary", group: "logs", level: "read", summary: "AI cost in USD and tokens: today, last 7 and 30 days, all time; by feature; top 15 contacts; each of the last 14 days." },
@@ -268,7 +271,7 @@ export function normalizeTools(input: unknown): string[] {
   return TOOL_NAMES.filter((n) => wanted.has(n));
 }
 
-/** "33 of 171 tools · read, create", or "No tools". */
+/** "33 of 174 tools · read, create", or "No tools". */
 export function summariseTools(tools: readonly string[]): string {
   const picked = normalizeTools(tools);
   if (picked.length === 0) return "No tools";

@@ -61,3 +61,11 @@ next-env.d.ts
 
 # made by npm run deploy for this server (domain, paths, user)
 /deploy/generated/
+
+# never publish these, wherever DATA_DIR points: secrets, databases, logs
+secrets.json
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log

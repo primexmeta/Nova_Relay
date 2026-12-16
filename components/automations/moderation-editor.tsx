@@ -13,6 +13,7 @@ import { EditorTopBar } from "./editor-top-bar"
 import { Field, Section, ToggleRow } from "./editor-ui"
 import { GroupPicker } from "./group-picker"
 import { RecentReplies } from "./recent-replies"
+import { confirmAction } from "@/components/confirm-dialog"
 
 const ACTIONS: Array<{ v: ModerationAction; title: string; hint: string }> = [
     { v: "delete_and_warn", title: "Delete + warn", hint: "Remove the message and post a warning" },
@@ -203,7 +204,7 @@ function WordList({ words, onChange }: { words: string[]; onChange: (w: string[]
                         {hidden ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}{hidden ? "Show" : "Hide"}
                     </button>
                     {words.length > 0 && (
-                        <button type="button" onClick={() => confirm("Remove all blocked words?") && onChange([])} className="text-[11px] text-muted-foreground hover:text-rose-600 px-2 py-1 rounded-md hover:bg-muted">
+                        <button type="button" onClick={async () => { if (await confirmAction({ title: "Remove all blocked words?", confirmLabel: "Remove all", danger: true })) onChange([]) }} className="text-[11px] text-muted-foreground hover:text-rose-600 px-2 py-1 rounded-md hover:bg-muted">
                             Clear all
                         </button>
                     )}

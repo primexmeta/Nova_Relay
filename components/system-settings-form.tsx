@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { confirmAction } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -99,6 +100,7 @@ export function SystemSettingsForm({
   const handleFileDelete = async (type: "logo" | "favicon") => {
     const fileUrl = type === "logo" ? logoUrl : faviconUrl;
     if (!fileUrl) return;
+    if (!(await confirmAction({ title: `Remove the ${type}?`, description: "The file is deleted; you can upload a new one any time.", confirmLabel: "Remove", danger: true }))) return;
 
     setIsUploading(true);
     try {

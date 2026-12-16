@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import React, { useState } from "react";
 import {
     Table,
@@ -11,6 +11,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { LogDetailDialog } from "@/components/log-detail-dialog";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- log rows come in several loose shapes, one table shows them all
 export type LogRow = Record<string, any>;
@@ -82,20 +83,18 @@ export function LogTable({
     pageParam = "page",
     emptyMessage = "No records found.",
 }: LogTableProps) {
-    const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
+    // the row open in the detail pop-up
+    const [openIndex, setOpenIndex] = useState<number | null>(null);
+    // another page of rows closes the pop-up
+    const [shownRows, setShownRows] = useState(rows);
+    if (shownRows !== rows) {
+        setShownRows(rows);
+        setOpenIndex(null);
+    }
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
     const pageUrl = (p: number) => `${basePath}${basePath.includes("?") ? "&" : "?"}${pageParam}=${p}`;
 
-    const toggleRow = (index: number) => {
-        const newExpandedRows = new Set(expandedRows);
-        if (newExpandedRows.has(index)) {
-            newExpandedRows.delete(index);
-        } else {
-            newExpandedRows.add(index);
-        }
-        setExpandedRows(newExpandedRows);
-    };
 
     const renderCell = (column: LogColumn, value: LogRow[string], row: LogRow): React.ReactNode => {
         // If a custom render function is provided, use it
@@ -223,12 +222,14 @@ export function LogTable({
                             </TableRow>
                         ) : (
                             rows.map((row, i) => {
-                                const isExpanded = expandedRows.has(i);
                                 return (
                                     <React.Fragment key={row.id ?? i}>
                                         <TableRow
                                             className="cursor-pointer group"
-                                            onClick={() => toggleRow(i)}
+                                            tabIndex={0}
+                                            aria-label="Open details"
+                                            onClick={() => setOpenIndex(i)}
+                                            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenIndex(i); } }}
                                         >
                                             {columns.map((col) => (
                                                 <TableCell key={col.key} className="px-4 py-2.5">
@@ -236,59 +237,9 @@ export function LogTable({
                                                 </TableCell>
                                             ))}
                                             <TableCell className="px-4 py-2.5 text-center">
-                                                {isExpanded ? (
-                                                    <ChevronUp className="mx-auto h-4 w-4 text-muted-foreground group-hover:text-foreground" />
-                                                ) : (
-                                                    <ChevronDown className="mx-auto h-4 w-4 text-muted-foreground group-hover:text-foreground" />
-                                                )}
+                                                <ChevronRight className="mx-auto h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
                                             </TableCell>
                                         </TableRow>
-                                        {isExpanded && (
-                                            <TableRow className="bg-muted/10 hover:bg-muted/10">
-                                                <TableCell colSpan={columns.length + 1} className="px-8 py-6">
-                                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in fade-in slide-in-from-top-1 duration-200">
-                                                        {Object.entries(row)
-                                                            .filter(([_, value]) => typeof value !== "function")
-                                                            .map(([key, value]) => {
-                                                                const col = columns.find((c) => c.key === key);
-                                                                const label = col
-                                                                    ? col.label
-                                                                    : key.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
-
-                                                                let displayValue: React.ReactNode;
-                                                                if (value === null || value === undefined) {
-                                                                    displayValue = <span className="text-muted-foreground/50">—</span>;
-                                                                } else if (typeof value === "object") {
-                                                                    displayValue = (
-                                                                        <pre className="text-xs bg-muted/50 p-2 rounded max-h-40 overflow-auto whitespace-pre-wrap">
-                                                                            {JSON.stringify(value, null, 2)}
-                                                                        </pre>
-                                                                    );
-                                                                } else if (
-                                                                    key.endsWith("_at") ||
-                                                                    key === "created_at" ||
-                                                                    key === "timestamp"
-                                                                ) {
-                                                                    displayValue = formatTs(String(value));
-                                                                } else {
-                                                                    displayValue = String(value);
-                                                                }
-
-                                                                return (
-                                                                    <div key={key} className="space-y-1">
-                                                                        <dt className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                                                                            {label}
-                                                                        </dt>
-                                                                        <dd className="text-sm font-medium break-all whitespace-normal">
-                                                                            {displayValue}
-                                                                        </dd>
-                                                                    </div>
-                                                                );
-                                                            })}
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        )}
                                     </React.Fragment>
                                 );
                             })
@@ -296,6 +247,15 @@ export function LogTable({
                     </TableBody>
                 </Table>
             </div>
+
+            <LogDetailDialog
+                rows={rows}
+                index={openIndex}
+                onIndexChange={setOpenIndex}
+                renderBadges={(row) => columns
+                    .filter((c) => c.type === "status" || c.type === "source")
+                    .map((c) => <React.Fragment key={c.key}>{renderCell(c, row[c.key], row)}</React.Fragment>)}
+            />
 
             {/* Server-side pagination */}
             <div className="flex items-center justify-between px-1">

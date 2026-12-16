@@ -19,22 +19,28 @@ vi.mock("../../lib/ai/config", () => ({
     getAiFor: async () => (aiOn ? { provider: fake, model: "test-model", connection: { id: "c1", name: "Test", type: "anthropic" } } : null),
 }))
 
-const { ASSISTANT_TOOLS, askAssistant, decideActions } = await import("../../server/assistant/agent")
+const { ASSISTANT_EXCLUDED, askAssistant, decideActions } = await import("../../server/assistant/agent")
 const { getDb } = await import("../../lib/db")
 
 beforeEach(() => { script.length = 0; seen.length = 0; aiOn = true })
 
 describe("AI assistant", () => {
-    test("offers no tool that deletes, and every tool it names exists", async () => {
-        for (const t of ASSISTANT_TOOLS) {
-            expect(levelOf(t), t).toBeDefined()
-            expect(levelOf(t), t).not.toBe("delete")
-        }
+    test("offers every MCP tool but logging the number out, each one known to the catalogue", async () => {
         script.push({ text: "Hi" })
         await askAssistant(undefined, "hello")
         const names = seen[0]!.tools.map((t) => t.name)
         expect(names).toContain("get_overview")
-        expect(names.length).toBe(ASSISTANT_TOOLS.length + 1)
+        for (const n of names.filter((n) => n !== "get_overview")) expect(levelOf(n), n).toBeDefined()
+        for (const n of ASSISTANT_EXCLUDED) expect(names).not.toContain(n)
+        // the jobs the owner asks for most: send, campaigns, automations, flows, deleting with approval
+        for (const n of ["wa_send_text", "crm_schedule_campaign", "automation_save_config", "automation_save_flow", "crm_delete_template", "wa_create_group"]) expect(names).toContain(n)
+        expect(names.length).toBeGreaterThan(150)
+    })
+
+    test("a delete waits for the owner like any change", async () => {
+        script.push({ calls: [{ id: "d1", name: "crm_delete_template", input: { id: "00000000-0000-0000-0000-000000000000" } }], stopReason: "tool_use" })
+        const r = await askAssistant(undefined, "Delete that template")
+        expect(r.pending.map((p) => [p.name, p.level])).toEqual([["crm_delete_template", "delete"]])
     })
 
     test("reads run at once and the answer follows", async () => {

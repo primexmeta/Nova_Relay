@@ -19,7 +19,8 @@ import whatsappConnectionRoutes from "./src/whatsappConnectionRoutes";
 import inboxReadRoutes from "./src/inboxReadRoutes";
 import logRoutes from "./src/logRoutes";
 import settingsRoutes from "./src/settingsRoutes";
-import platformRoutes from "./src/platformRoutes";
+import platformRoutes from "./src/platformRoutes";
+import toolRoutes from "./src/toolRoutes";
 
 const router = Router();
 
@@ -67,6 +68,9 @@ router.use("/whatsapp", whatsappConnectionRoutes);
 // Inbox reads (conversations, messages, search), logs and stats, settings
 router.use("/inbox", inboxReadRoutes);
 router.use("/logs", logRoutes);
-router.use("/settings", settingsRoutes);
+router.use("/settings", settingsRoutes);
+
+// Any MCP tool by name (GET /tools lists them)
+router.use("/tools", toolRoutes);
 
 export default router;

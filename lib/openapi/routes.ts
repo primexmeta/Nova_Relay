@@ -59,7 +59,8 @@ export const TAGS: { name: string; description: string }[] = [
   { name: "Automation lists", description: "What the automations collect: leads, bookings, tickets, feedback, tags." },
   { name: "Webhook contacts", description: "Numbers whose messages are forwarded to your webhook, and the inbound webhook." },
   { name: "Logs", description: "Send logs, automation replies, AI calls and cost, and calls made by connected AI apps." },
-  { name: "Connection", description: "The WhatsApp session, the QR link step and settings." },
+  { name: "Connection", description: "The WhatsApp session, the QR link step and settings." },
+  { name: "Tools", description: "Every MCP tool over REST: group admin, WhatsApp labels, customer notes, contact details and the rest. Same arguments and answers as MCP." },
 ]
 
 export const ROUTES: RouteDoc[] = [
@@ -262,6 +263,10 @@ export const ROUTES: RouteDoc[] = [
   },
 
   // Logs
+  { method: "GET", path: "/v1/logs/sent", tag: "Logs", summary: "Every message the number sent, from any source (phone, dashboard, campaigns, API, automations)", scope: "read", query: [...page] },
+  { method: "GET", path: "/v1/tools", tag: "Tools", summary: "List every MCP tool you can run over REST, with its level and the scope it needs", scope: "read", query: [s("group", "Only one group, e.g. groups, contacts, automations")] },
+  { method: "POST", path: "/v1/tools/:name", tag: "Tools", summary: "Run one MCP tool by name; the JSON body is its arguments", scope: "read", notes: "The scope depends on the tool: read tools need read, create and edit tools need write, delete tools need admin. OAuth apps use /mcp instead. Logging the number out is not here (POST /v1/whatsapp/disconnect).", body: [], example: '{ "data": { } }' },
+  { method: "GET", path: "/v1/logs/queue", tag: "Logs", summary: "Messages queued by the API, MCP or the assistant, with status and send time", scope: "read", query: [...page] },
   { method: "GET", path: "/v1/logs/sending", tag: "Logs", summary: "Campaign send log", scope: "read", query: [...page, s("campaign_id"), s("status")] },
   { method: "GET", path: "/v1/logs/auto-replies", tag: "Logs", summary: "Automation replies", scope: "read", query: [...page, s("type", "Reply type"), s("contact")] },
   { method: "GET", path: "/v1/logs/ai", tag: "Logs", summary: "AI interaction log", scope: "read", query: [...page, s("feature"), s("status", "success or error"), s("contact"), b("full", "Include the prompts")] },

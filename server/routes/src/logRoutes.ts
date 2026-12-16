@@ -2,7 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { requireAuth } from "../../config/src/jwt";
 import { sendError } from "../../config/src/scopes";
 import { sendResult } from "../../config/src/apiResult";
-import { listSendingLog, listAutoReplies, listAiInteractions, getAiCosts, getSendLimits, listMcpCalls } from "../../data/src/logs/logs";
+import { listSendingLog, listAutoReplies, listAiInteractions, getAiCosts, getSendLimits, listMcpCalls, listSentMessages, listQueuedSends } from "../../data/src/logs/logs";
 import { qBool, qInt, qStr } from "./queryParams";
 
 // Logs and stats (read only), under /v1/logs. Paged with ?page= (from 1) and ?page_size= (1-200).
@@ -19,6 +19,20 @@ const paging = (req: Request, res: Response): { page?: number; page_size?: numbe
     }
     return { page, page_size };
 };
+
+/** GET /logs/sent  every message the number sent (phone, dashboard, campaigns, API, automations), newest first */
+router.get("/sent", ...requireAuth("read"), async (req: Request, res: Response) => {
+    const p = paging(req, res);
+    if (!p) return;
+    sendResult(res, await listSentMessages(p));
+});
+
+/** GET /logs/queue  messages the API, MCP and the assistant queued, with their status and send time */
+router.get("/queue", ...requireAuth("read"), async (req: Request, res: Response) => {
+    const p = paging(req, res);
+    if (!p) return;
+    sendResult(res, await listQueuedSends(p));
+});
 
 /** GET /logs/sending  ?campaign_id= &status= */
 router.get("/sending", ...requireAuth("read"), async (req: Request, res: Response) => {

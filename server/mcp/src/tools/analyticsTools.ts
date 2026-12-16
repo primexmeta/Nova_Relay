@@ -9,8 +9,10 @@ import {
     listAiInteractions,
     getAiCosts,
     listMcpCalls,
+    listSentMessages,
+    listQueuedSends,
 } from "../../../data/src/logs/logs";
-import { getAiSettings, getLogGroups } from "../../../data/src/settings/settings";
+import { getAiSettings, getLogGroups, getSystemBranding } from "../../../data/src/settings/settings";
 
 /**
  * Analytics MCP tools: send limits, automation replies, campaign sending log, AI calls and cost, AI status and the
@@ -56,6 +58,30 @@ export const registerAnalyticsTools = (server: McpServer): void => {
             ...paging,
         },
         handler: autoReplies,
+    });
+
+    defineTool(server, {
+        name: "wa_get_branding",
+        title: "Get branding",
+        description: "The business name, support email, logo, favicon and colours set on the Settings page (no webhook secrets).",
+        inputSchema: {},
+        handler: () => getSystemBranding(),
+    });
+
+    defineTool(server, {
+        name: "analytics_list_sent_messages",
+        title: "Sent messages log",
+        description: "Every message this WhatsApp number sent, newest first, from any source (phone, dashboard inbox, campaigns, the API queue, automations): who to, the text, status and source (campaign, inbox or other).",
+        inputSchema: { ...paging },
+        handler: (args) => listSentMessages(args),
+    });
+
+    defineTool(server, {
+        name: "analytics_list_queue",
+        title: "Queued sends",
+        description: "Messages queued by the API, MCP or the AI assistant and not yet sent (or failed): recipient, text, status and when they go out (execution_time).",
+        inputSchema: { ...paging },
+        handler: (args) => listQueuedSends(args),
     });
 
     defineTool(server, {

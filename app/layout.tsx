@@ -5,6 +5,7 @@ import { GeistSans } from 'geist/font/sans'
 import { GeistMono } from 'geist/font/mono'
 import './globals.css'
 import { Toaster } from '@/components/ui/sonner'
+import { ConfirmHost } from '@/components/confirm-dialog'
 import { ThemeProvider } from '@/components/theme-provider'
 import { getBranding } from '@/lib/system-settings'
 import { APPEARANCE_SCRIPT } from '@/lib/ui/appearance'
@@ -45,6 +46,7 @@ export default function RootLayout({
         <ThemeProvider>
           {children}
           <Toaster richColors />
+          <ConfirmHost />
         </ThemeProvider>
       </body>
     </html>

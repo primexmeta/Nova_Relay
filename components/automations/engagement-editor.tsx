@@ -20,6 +20,7 @@ import { Field, Section, ToggleRow } from "./editor-ui"
 import { GroupPicker } from "./group-picker"
 import { SchedulePicker, repeatLabel } from "./schedule-picker"
 import { TagInput } from "./tag-input"
+import { confirmAction } from "@/components/confirm-dialog"
 
 const TIMEZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/London", "America/New_York", "America/Los_Angeles", "Australia/Sydney", "UTC"]
 const TYPE_ICON = { daily_challenge: Flame, quiz: Brain, poll: BarChart3 }
@@ -121,8 +122,8 @@ export function EngagementEditor({ initialConfig, initialEnabled, initialChannel
                     onToggleOpen={() => setOpenId(o => (o === a.id ? null : a.id))}
                     onChange={next => update(a.id, next)}
                     onDuplicate={() => add(a.type, a)}
-                    onRemove={() => {
-                        if (!confirm(`Delete "${a.name || ACTIVITY_LABEL[a.type]}"?`)) return
+                    onRemove={async () => {
+                        if (!(await confirmAction({ title: `Delete "${a.name || ACTIVITY_LABEL[a.type]}"?`, description: "Save to apply.", danger: true }))) return
                         setConfig(c => ({ ...c, items: c.items.filter(x => x.id !== a.id) }))
                     }}
                     onPosted={() => setRefresh(n => n + 1)}
@@ -159,9 +160,9 @@ function ActivityCard({ a, config, channel, preview, open, onToggleOpen, onChang
     const [posting, startPosting] = useTransition()
     const Icon = TYPE_ICON[a.type]
 
-    function postNow() {
+    async function postNow() {
         const where = `in ${a.groups.length} group(s)`
-        if (!confirm(`Post "${a.name || ACTIVITY_LABEL[a.type]}" now ${where}? This really posts on WhatsApp.`)) return
+        if (!(await confirmAction({ title: `Post "${a.name || ACTIVITY_LABEL[a.type]}" now ${where}?`, description: "This really posts on WhatsApp.", confirmLabel: "Post now" }))) return
         startPosting(async () => {
             const res = await postActivityNow(config, a.id, channel)
             if ("error" in res) toast.error(res.error)

@@ -14,6 +14,7 @@ import type { WorkerStatus } from "@/lib/automations/prompt-based"
 import { EditorTopBar } from "./editor-top-bar"
 import { Field, Section, ToggleRow } from "./editor-ui"
 import { GroupPicker } from "./group-picker"
+import { confirmAction } from "@/components/confirm-dialog"
 
 const TIMEZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/London", "America/New_York", "America/Los_Angeles", "Australia/Sydney", "UTC"]
 
@@ -120,8 +121,8 @@ export function GiveawayEditor({ initialConfig, initialEnabled, status }: Props)
                         onToggleOpen={() => setOpenId(o => (o === g.id ? null : g.id))}
                         onChange={patch => update(g.id, patch)}
                         onDuplicate={() => add(g)}
-                        onRemove={() => {
-                            if (!confirm(`Delete "${g.name || g.prize || "this giveaway"}"? Its entries are kept but no longer shown.`)) return
+                        onRemove={async () => {
+                            if (!(await confirmAction({ title: `Delete "${g.name || g.prize || "this giveaway"}"?`, description: "Its entries are kept but no longer shown. Save to apply.", danger: true }))) return
                             setConfig(c => ({ ...c, items: c.items.filter(x => x.id !== g.id) }))
                         }}
                         onChanged={() => setRefresh(n => n + 1)}
@@ -153,11 +154,11 @@ function GiveawayCard({ g, config, preview, dirty, open, onToggleOpen, onChange,
     const st = STATUS[preview?.status ?? "draft"]
     const setMsg = (patch: Partial<Giveaway["messages"]>) => onChange({ messages: { ...g.messages, ...patch } })
 
-    function act(kind: "end" | "reroll") {
-        const q = kind === "end"
-            ? `End "${g.prize}" now and announce the winner(s) in the group? This can't be undone.`
-            : "Pick one more winner (e.g. a winner didn't respond) and announce it?"
-        if (!confirm(q)) return
+    async function act(kind: "end" | "reroll") {
+        const ok = await confirmAction(kind === "end"
+            ? { title: `End "${g.prize}" now?`, description: "The winner(s) are drawn and announced in the group. This can't be undone.", confirmLabel: "End and announce", danger: true }
+            : { title: "Pick one more winner?", description: "Use this when a winner didn't respond. The new winner is announced in the group.", confirmLabel: "Pick and announce" })
+        if (!ok) return
         startBusy(async () => {
             const res = kind === "end" ? await endGiveawayNow(config, g.id) : await rerollGiveaway(config, g.id)
             if ("error" in res) toast.error(res.error)

@@ -328,6 +328,135 @@ export const EXAMPLES: ExampleMap = {
 
   // ─── Logs ──────────────────────────────────────────────────────────────────
 
+  "GET /v1/logs/sent": {
+    query: "page=1&page_size=50",
+    responses: [
+      {
+        status: 200,
+        when: "One page of everything the number sent (phone, dashboard, campaigns, API, automations), newest first.",
+        body: `{
+  "rows": [
+    {
+      "id": "b81c2e4a-7d39-4f5e-a6c1-2e9f0d3b5a71",
+      "conversation_id": "5e2a8c1f-3b7d-4e9a-b0c4-6d1f2a3e5b79",
+      "chat_id": "919800000001@c.us",
+      "type": "text",
+      "body": "Your order is ready for pickup.",
+      "media_name": null,
+      "status": "read",
+      "error": null,
+      "wa_message_id": "true_919800000001@c.us_3EB0A1B2C3D4E5F6",
+      "client_ref": null,
+      "created_at": "2026-03-09T08:15:02.410Z",
+      "contact": { "name": "Riya Sharma", "phone_number": "+919800000001" },
+      "campaign": null,
+      "source": "other",
+      "preview": "Your order is ready for pickup."
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "page_size": 50
+}`,
+      },
+      pagingError,
+      pageSizeError,
+    ],
+  },
+
+  "GET /v1/logs/queue": {
+    query: "page=1&page_size=50",
+    responses: [
+      {
+        status: 200,
+        when: "One page of messages the API, MCP or the assistant queued, newest first.",
+        body: `{
+  "rows": [
+    {
+      "id": "c4f1a7e2-9b35-4d68-8e0a-1f2b3c4d5e6f",
+      "to_number": "919800000002",
+      "message_body": "Hi Arjun, your table for 4 is booked for 8 pm.",
+      "media_url": null,
+      "status": "pending",
+      "execution_time": "2026-03-09T14:30:00.000Z",
+      "created_at": "2026-03-09T09:02:11.087Z",
+      "updated_at": "2026-03-09T09:02:11.087Z",
+      "contact": { "name": "+919800000002", "phone_number": "" }
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "page_size": 50
+}`,
+      },
+      pagingError,
+      pageSizeError,
+    ],
+  },
+
+  "GET /v1/tools": {
+    query: "group=groups",
+    responses: [
+      {
+        status: 200,
+        when: "The tools you can run over POST /v1/tools/{name}.",
+        body: `{
+  "tools": [
+    {
+      "name": "wa_create_group",
+      "title": "Create group",
+      "group": "groups",
+      "level": "create",
+      "scope": "write",
+      "summary": "Create a WhatsApp group with a title and the first members."
+    }
+  ],
+  "total": 1
+}`,
+      },
+    ],
+  },
+
+  "POST /v1/tools/:name": {
+    params: { name: "wa_get_chat_labels" },
+    request: `{
+  "chatId": "919800000001@c.us"
+}`,
+    responses: [
+      {
+        status: 200,
+        when: "The tool ran. data is the tool's answer, the same JSON MCP returns.",
+        body: `{
+  "data": [{ "id": "3", "name": "New customer", "hexColor": "#25D366" }]
+}`,
+      },
+      {
+        status: 400,
+        when: "The arguments do not match the tool's input, or the tool failed (WhatsApp not connected, chat not found).",
+        body: `{
+  "error": "tool_error",
+  "message": "WhatsApp is not connected"
+}`,
+      },
+      {
+        status: 403,
+        when: "The tool needs a scope this key does not have (create and edit need write, delete needs admin), or the caller is an OAuth app.",
+        body: `{
+  "error": "forbidden",
+  "message": "Delete template needs the admin scope"
+}`,
+      },
+      {
+        status: 404,
+        when: "No tool has that name.",
+        body: `{
+  "error": "not_found",
+  "message": "No tool wa_nope. GET /v1/tools lists them."
+}`,
+      },
+    ],
+  },
+
   "GET /v1/logs/sending": {
     query: "page=1&page_size=50&campaign_id=c2d4e6f8-1a3b-4c5d-8e7f-90a1b2c3d4e5&status=failed",
     responses: [

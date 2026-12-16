@@ -46,7 +46,8 @@ Link your WhatsApp number by QR code, then run everything from one dashboard:
   the same tools as MCP, and the page behind it updates as soon as you approve a change. The dock button keeps the
   chat beside the page instead of over it.
   Before it sends, creates or changes anything it shows you exactly what it will do, with **Approve** and **Decline**;
-  it never deletes. It uses the main model from the **AI** page.
+  a delete shows as a red card. It has every MCP tool except logging the number out. It uses the main model from the
+  **AI** page (Claude gets all the tools; OpenAI-style servers take 128, so the group-admin tools come last).
 - **REST API** under `/v1` with built-in docs, and **MCP** at `/mcp` so Claude, Cursor and other AI apps can use it.
 - **Light and dark themes** and a sidebar that collapses to icons.
 - **Optional two-step sign-in (2FA)** with any authenticator app, plus recovery codes.
@@ -280,6 +281,16 @@ Settings** tab), next to full docs for every endpoint. The OpenAPI 3.1 spec is a
 
 ```bash
 curl -H "x-api-key: <your key>" http://localhost:3000/v1/openapi.json
+```
+
+Anything MCP can do, the API can do too. `GET /v1/tools` lists every MCP tool, and `POST /v1/tools/<name>` runs one,
+with the tool's arguments as the JSON body (the same arguments and answers as MCP). That covers what has no route of
+its own, such as group admin, WhatsApp labels and customer notes. Read tools need the `read` scope, create and edit
+tools `write`, delete tools `admin`. Logging the number out stays on its own route.
+
+```bash
+curl -X POST -H "x-api-key: <your key>" -H "content-type: application/json" \
+  -d '{"chatId":"919800000001@c.us"}' http://localhost:3000/v1/tools/wa_get_chat_labels
 ```
 
 ## MCP

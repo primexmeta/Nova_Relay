@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 import { useState, useEffect } from "react";
 import {
   Dialog,
@@ -54,12 +56,12 @@ export function AddWhatsAppContactDialog({
     e.preventDefault();
     
     if (!formData.phone_number) {
-      alert("Phone number is required");
+      toast.error("Phone number is required");
       return;
     }
 
     if (!formData.audience_id) {
-      alert("Please select an audience");
+      toast.error("Please select an audience");
       return;
     }
 
@@ -76,11 +78,11 @@ export function AddWhatsAppContactDialog({
         setFormData({ phone_number: "", name: "", audience_id: "" });
         router.refresh();
       } else {
-        alert(result.error || "Failed to add contact");
+        toast.error(result.error || "Failed to add contact");
       }
     } catch (error) {
       console.error("Error adding WhatsApp contact:", error);
-      alert("Failed to add contact");
+      toast.error("Failed to add contact");
     } finally {
       setLoading(false);
     }

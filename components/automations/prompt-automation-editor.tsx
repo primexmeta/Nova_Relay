@@ -16,6 +16,7 @@ import { Field, Section, ToggleRow } from "./editor-ui"
 import { PromptChatPreview } from "./prompt-chat-preview"
 import { EditorTopBar } from "./editor-top-bar"
 import { RecentReplies } from "./recent-replies"
+import { confirmAction } from "@/components/confirm-dialog"
 
 const TONES = [
     { value: "friendly", label: "Friendly", hint: "Warm, casual" },
@@ -67,8 +68,8 @@ export function PromptAutomationEditor({ initialConfig, initialEnabled, initialC
         })
     }
 
-    function applyTemplate(t: (typeof PROMPT_TEMPLATES)[number]) {
-        if (config.system_prompt.trim() && !confirm("Replace your current prompt and knowledge base with this template?")) return
+    async function applyTemplate(t: (typeof PROMPT_TEMPLATES)[number]) {
+        if (config.system_prompt.trim() && !(await confirmAction({ title: "Use this template?", description: "It replaces your current prompt and knowledge base. Nothing is saved until you press Save.", confirmLabel: "Replace" }))) return
         setConfig(c => ({ ...c, business_type: c.business_type || t.business_type, system_prompt: t.system_prompt, knowledge_base: t.knowledge_base }))
     }
 
