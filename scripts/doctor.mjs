@@ -166,9 +166,16 @@ try {
 }
 
 // 10. Memory
-const freeGb = os.freemem() / 1024 ** 3;
-if (freeGb < 0.7) add("warn", "Memory", `${freeGb.toFixed(1)} GB free; WhatsApp's Chrome needs about 1 GB`);
-else add("ok", "Memory", `${freeGb.toFixed(1)} GB free`);
+// macOS keeps spare memory as cache and reports little of it as free, so judge a Mac by its total memory.
+if (process.platform === "darwin") {
+    const totalGb = os.totalmem() / 1024 ** 3;
+    if (totalGb < 4) add("warn", "Memory", `${totalGb.toFixed(1)} GB in total; WhatsApp's Chrome needs about 1 GB`);
+    else add("ok", "Memory", `${totalGb.toFixed(0)} GB in total`);
+} else {
+    const freeGb = os.freemem() / 1024 ** 3;
+    if (freeGb < 0.7) add("warn", "Memory", `${freeGb.toFixed(1)} GB free; WhatsApp's Chrome needs about 1 GB`);
+    else add("ok", "Memory", `${freeGb.toFixed(1)} GB free`);
+}
 
 const failed = results.filter((r) => r.status === "fail");
 const warned = results.filter((r) => r.status === "warn");
@@ -186,7 +193,7 @@ if (asJson) {
     console.log(
         failed.length
             ? `\n\x1b[31m${failed.length} problem(s) to fix before Nova Relay can run.\x1b[0m\n`
-            : `\n\x1b[32mReady.\x1b[0m ${running ? `Open ${summary.url}` : "Start it with `npm run dev`, or `npm run build && npm start`"}${warned.length ? ` (${warned.length} warning(s) above are optional)` : ""}\n`,
+            : `\n\x1b[32mReady.\x1b[0m ${running ? `Open ${summary.url}` : (fs.existsSync(path.join(root, ".next", "BUILD_ID")) ? "Start it with `npm start` (or `npm run dev` while changing the code)" : "Start it with `npm run dev`, or `npm run build && npm start`")}${warned.length ? ` (${warned.length} warning(s) above are optional)` : ""}\n`,
     );
 }
 process.exit(failed.length ? 1 : 0);
