@@ -134,7 +134,7 @@ export default async function OverviewPage() {
           <span className="text-xs text-muted-foreground">of {fmt(o.chats.total)} chats{o.chats.groups ? ` · ${fmt(o.chats.groups)} group${o.chats.groups === 1 ? "" : "s"}` : ""}</span>
         </Stat>
         <Stat icon={MessageCircleReply} label="Waiting for you" value={fmt(o.waiting.count)} href="/whatsapp/inbox">
-          <span className="text-xs text-muted-foreground">{o.chats.unread ? `${fmt(o.chats.unread)} unread messages` : "chats where they wrote last"}</span>
+          <span className="text-xs text-muted-foreground">{`they wrote last, past 30 days${o.chats.unread ? ` · ${fmt(o.chats.unread)} unread` : ""}`}</span>
         </Stat>
         <Stat icon={Contact} label="Contacts" value={fmt(o.contacts.total)} href="/whatsapp/contact">
           <span className="text-xs text-muted-foreground">

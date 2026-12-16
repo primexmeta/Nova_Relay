@@ -1,9 +1,9 @@
 // The numbers behind the Overview page (/whatsapp). Server only: every query runs here, sums happen in SQL where the
 // tables can be large (messages), and the page gets one plain object.
 
-import { getDb, getDriver } from "@/lib/db"
-import { listCampaignsWithStats, type CampaignStats } from "@/server/data/src/campaigns/campaigns"
-import { AUTOMATION_CATALOG } from "@/lib/automations/catalog"
+import { getDb, getDriver } from "./db"
+import { listCampaignsWithStats, type CampaignStats } from "../server/data/src/campaigns/campaigns"
+import { AUTOMATION_CATALOG } from "./automations/catalog"
 
 /** Messages are counted in half-hour buckets, so the browser can group them by day and hour in its own time zone
  * (whole and half-hour offsets, e.g. India's +5:30, both land on bucket edges). */
@@ -31,6 +31,8 @@ export type Overview = {
 }
 
 const num = (v: unknown) => Number(v ?? 0) || 0
+/** a phone column as bare digits, so +91 98765-43210 and 919876543210 count as one person */
+const digits = (col: string) => `REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(${col}, ''), '+', ''), ' ', ''), '-', ''), '@c.us', '')`
 const daysAgo = (d: number) => new Date(Date.now() - d * 86400_000).toISOString()
 
 const count = async (table: string, where: (q: ReturnType<ReturnType<typeof getDb>["from"]>) => unknown = (q) => q): Promise<number> => {
@@ -55,17 +57,24 @@ export const getOverview = async (): Promise<Overview> => {
             [since30, since30, since60],
         ),
         d.all(`SELECT COUNT(*) AS total, SUM(CASE WHEN is_group THEN 1 ELSE 0 END) AS groups, SUM(COALESCE(unread_count, 0)) AS unread FROM wa_conversations WHERE NOT is_self`),
-        // everyone in Contacts or in an audience, once per number; "new" = first added this week
+        // everyone you chat with one to one, saved in Contacts or in an audience, once per number. "New" = first seen this
+        // week: for a chat, its first message (chats imported from the phone keep their real dates), else when it was added
         d.all(
             `SELECT COUNT(*) AS total, SUM(CASE WHEN first_at >= ? THEN 1 ELSE 0 END) AS fresh FROM (
-               SELECT phone_number, MIN(created_at) AS first_at FROM (
-                 SELECT phone_number, created_at FROM whatsapp_contacts UNION ALL SELECT phone_number, created_at FROM whatsapp_audience_contacts
-               ) u GROUP BY phone_number) t`,
+               SELECT p, MIN(at) AS first_at FROM (
+                 SELECT ${digits("phone_number")} AS p, created_at AS at FROM whatsapp_contacts
+                 UNION ALL SELECT ${digits("phone_number")} AS p, created_at AS at FROM whatsapp_audience_contacts
+                 UNION ALL SELECT ${digits("c.phone")} AS p,
+                   COALESCE((SELECT MIN(m.created_at) FROM wa_messages m WHERE m.conversation_id = c.id), c.created_at) AS at
+                   FROM wa_conversations c WHERE NOT c.is_group AND NOT c.is_self AND c.phone IS NOT NULL AND c.phone <> ''
+               ) u WHERE p <> '' GROUP BY p) t`,
             [daysAgo(7)],
         ),
         getDb().from("wa_conversations")
             .select("id, name, custom_name, push_name, phone, last_message_text, last_message_at, unread_count", { count: "exact" })
             .eq("last_message_direction", "in").eq("is_group", false).eq("archived", false).eq("is_self", false)
+            // only recent ones: a chat that went quiet months ago (old phone history) is not waiting any more
+            .gte("last_message_at", since30)
             .order("last_message_at", { ascending: false }).limit(6),
         listCampaignsWithStats(),
     ])
