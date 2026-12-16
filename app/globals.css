@@ -2008,3 +2008,7 @@ html[data-sidebar=collapsed] .app-aside {
 /* "Part of Nova" link above Collapse in the sidebar */
 .sidebar-nova-link { text-decoration: none; }
 .sidebar-nova-link:hover { color: #4395F9; }
+
+/* Overview charts: received (blue) and sent (green), checked for colour-blind separation in both themes */
+:root { --viz-in: #257de0; --viz-out: #00a884; }
+.dark { --viz-in: #4395F9; --viz-out: #1fb978; }
