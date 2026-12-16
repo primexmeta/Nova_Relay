@@ -92,6 +92,7 @@ export const handleSupportTicket = async (
     if (intent.is_detailed_enough !== true) {
         await setAutomationState(SUPPORT_TICKETS_KEY, draftKey(chatId), { awaiting: true, at: Date.now() });
         await sender.sendText(chatId, config.ask_details_message);
+        await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: chatId, reply_type: "command", trigger_text: body.slice(0, 500), reply_text: config.ask_details_message });
     } else {
         const filed = await fileTicket(sender, chatId, contactName, config, text(intent.issue_summary) ?? body.trim(), text(intent.order_reference));
         if (!filed) return "not_handled";

@@ -159,6 +159,9 @@ export const importChats = async (client: Client): Promise<ServiceResult<{ synce
  * that many or the chat starts. Nothing is sent, and the chat's unread count is left as it was. Files follow in
  * the background.
  */
+/** The most messages one chat's history is fetched from the phone. */
+const HISTORY_CAP = 3000;
+
 export const loadChatHistory = async (
     client: Client,
     conversationId: string,
@@ -167,7 +170,7 @@ export const loadChatHistory = async (
     const conv = await getConversation(String(conversationId ?? "").trim());
     if (!conv) return errResult("not_found", "Conversation not found");
     if (conv.channel !== "web") return errResult("invalid_input", "History can be loaded for WhatsApp Web chats only");
-    const want = Math.min(Math.max(Math.floor(Number(limit) || 100), 20), 1000);
+    const want = Math.min(Math.max(Math.floor(Number(limit) || 100), 20), HISTORY_CAP);
     try {
         const chat = await client.getChatById(conv.chat_id);
         const messages = await chat.fetchMessages({ limit: want });
@@ -184,7 +187,8 @@ export const loadChatHistory = async (
                 await Promise.all(needMedia.slice(i, i + 3).map((m) => attachWebMedia(m).catch(() => false)));
             }
         })();
-        return okResult({ fetched: messages.length, more: messages.length >= want });
+        // at the cap the phone is not asked again: the same newest HISTORY_CAP messages would come back
+        return okResult({ fetched: messages.length, more: messages.length >= want && want < HISTORY_CAP });
     } catch (error) {
         return errResult("internal", error instanceof Error ? error.message : String(error));
     }

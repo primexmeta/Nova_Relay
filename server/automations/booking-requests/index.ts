@@ -80,9 +80,11 @@ const advance = async (sender: ChatSender, chatId: string, contactName: string |
     if (!d.preferred_date) {
         await setAutomationState(BOOKING_REQUESTS_KEY, draftKey(chatId), { ...fields, missing: "date", at: Date.now() } satisfies Draft);
         await sender.sendText(chatId, config.ask_date_message);
+        await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: chatId, reply_type: "command", trigger_text: null, reply_text: config.ask_date_message });
     } else if (!d.preferred_time) {
         await setAutomationState(BOOKING_REQUESTS_KEY, draftKey(chatId), { ...fields, missing: "time", at: Date.now() } satisfies Draft);
         await sender.sendText(chatId, config.ask_time_message);
+        await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: chatId, reply_type: "command", trigger_text: null, reply_text: config.ask_time_message });
     } else {
         await finalize(sender, chatId, contactName, config, fields);
     }

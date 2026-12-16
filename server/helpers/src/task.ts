@@ -4,11 +4,12 @@ import {
     getStats,
     getWhatsappSettings,
     updateCampaignToCompleted,
+    updateWhatsappCampaignStatus,
     updateSendingLogStatus,
     updateGroupSendingLogStatus,
     getWhatsappLogs
 } from "../../data";
-import { getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
+import { getIsClientReady, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { replaceTemplateVariables, formatPhoneNumber } from "./templateUtils";
 import { updateDelayRange } from "./schedulerState";
 
@@ -46,14 +47,18 @@ export const task = async (): Promise<void> => {
         return;
     }
 
-    const whatsappClient = getWhatsAppClient();
+    // the client object exists before the number is linked: wait until it is ready, so contacts are not marked
+    // failed while WhatsApp is still starting or logged out
+    const whatsappClient = getIsClientReady() ? getWhatsAppClient() : null;
     if (!whatsappClient) {
-        log.error("WhatsApp client is not initialized");
+        log.debug("WhatsApp is not ready; campaign sending waits");
         return;
     }
 
     if (!oldestCampaign.template) {
-        log.error("Template details are missing");
+        // the template was deleted: pause the campaign so the campaigns behind it can go on
+        log.error(`Template of campaign ${oldestCampaign.campaign.id} is missing; pausing it`);
+        await updateWhatsappCampaignStatus(oldestCampaign.campaign.id, "paused");
         return;
     }
 
@@ -66,6 +71,7 @@ export const task = async (): Promise<void> => {
         // Handle group message sending
         if (!oldestCampaign.group) {
             log.error("Group details are missing");
+            if (oldestCampaign.groupSendingLog) await updateGroupSendingLogStatus(oldestCampaign.groupSendingLog.id, "failed");
             return;
         }
 
@@ -145,6 +151,8 @@ export const task = async (): Promise<void> => {
         // Handle contact message sending (original logic)
         if (!oldestCampaign.contact) {
             log.error("Contact details are missing");
+            // the contact was deleted: fail its row so the campaign moves on
+            if (oldestCampaign.sendingLog) await updateSendingLogStatus(oldestCampaign.sendingLog.id, "failed", { error: "The contact no longer exists" });
             return;
         }
 
@@ -182,7 +190,7 @@ export const task = async (): Promise<void> => {
             log.success(`Message sent to ${contact.name}`);
 
             // Update sending log status to "sent"
-            const updateResult = await updateSendingLogStatus(sendingLog.id, "sent");
+            const updateResult = await updateSendingLogStatus(sendingLog.id, "sent", { messageId: sentMessage?.id?._serialized });
 
             if (updateResult.success) {
                 log.database(`Sending log ${sendingLog.id} marked as sent`);
@@ -197,7 +205,7 @@ export const task = async (): Promise<void> => {
             log.error(`Error sending message: ${error instanceof Error ? error.message : String(error)}`);
             
             // Update sending log status to "failed"
-            const updateResult = await updateSendingLogStatus(sendingLog.id, "failed");
+            const updateResult = await updateSendingLogStatus(sendingLog.id, "failed", { error: error instanceof Error ? error.message : String(error) });
             
             if (updateResult.success) {
                 log.database(`Sending log ${sendingLog.id} marked as failed`);

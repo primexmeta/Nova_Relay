@@ -55,6 +55,7 @@ export function SystemSettingsForm({
   const [phoneNumber, setPhoneNumber] = useState(
     whatsappSettings.phone_number || "",
   );
+  const [savedPhone, setSavedPhone] = useState((whatsappSettings.phone_number || "").trim());
 
   // Form state
   const [logoUrl, setLogoUrl] = useState(initialSettings.logo_url || "");
@@ -137,9 +138,18 @@ export function SystemSettingsForm({
       const result = await saveAction(formData);
       if (result.error) {
         toast.error(result.error);
-      } else {
-        toast.success(result.success || "Settings saved successfully!");
+        return;
       }
+      // the API phone number is stored apart from the other settings: save it too when it changed
+      if (phoneNumber.trim() && phoneNumber.trim() !== savedPhone) {
+        const phone = await savePhoneNumber(phoneNumber);
+        if (phone.error) {
+          toast.error(phone.error);
+          return;
+        }
+        setSavedPhone(phoneNumber.trim());
+      }
+      toast.success(result.success || "Settings saved successfully!");
     });
   };
 
@@ -178,6 +188,7 @@ export function SystemSettingsForm({
 
   const handleRegenerateSecret = async () => {
     if (!phoneNumber || phoneNumber.trim() === "") {
+      toast.error("Enter and save the API phone number first");
       return;
     }
 
@@ -187,9 +198,12 @@ export function SystemSettingsForm({
       if (!result.error && result.secret) {
         // Store secret in state for copying, but don't reveal it in UI
         setPhoneSecret(result.secret);
+        toast.success("New secret made. Copy it now: the old one no longer works.");
+      } else {
+        toast.error(result.error || "Could not make a new secret");
       }
     } catch {
-      // Silent fail
+      toast.error("Could not make a new secret");
     } finally {
       setIsRegenerating(false);
     }
@@ -210,6 +224,7 @@ export function SystemSettingsForm({
       if (result.error) {
         toast.error(result.error);
       } else {
+        setSavedPhone(phoneNumber.trim());
         toast.success(result.success || "Phone number saved successfully!");
       }
     } catch {
@@ -263,7 +278,7 @@ export function SystemSettingsForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="phone_number">Phone Number *</Label>
+          <Label htmlFor="phone_number">API phone number</Label>
           <div className="flex gap-2">
             <Input
               id="phone_number"
@@ -272,7 +287,6 @@ export function SystemSettingsForm({
               placeholder="+1234567890"
               value={phoneNumber}
               onChange={(e) => handlePhoneNumberChange(e.target.value)}
-              required
               className="flex-1"
             />
             <Button

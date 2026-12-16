@@ -33,7 +33,7 @@ export const enrollInDrip = async (chatId: string, contactName: string | null, f
 };
 
 export const getDueDripEnrollments = async (now: string): Promise<WaDripEnrollment[]> => {
-    const { data, error } = await db.from("wa_drip_enrollments").select("*").eq("status", "active").lte("next_send_at", now).limit(50);
+    const { data, error } = await db.from("wa_drip_enrollments").select("*").eq("status", "active").lte("next_send_at", now).order("next_send_at").limit(50);
     if (error) {
         log.error(`Failed to fetch due drip enrollments: ${error.message}`);
         return [];

@@ -51,7 +51,7 @@ const cardColors = [
 ]
 
 export function AudiencesClient({ audiences: initialAudiences }: { audiences: Audience[] }) {
-    const [audiences] = useState(initialAudiences)
+    const audiences = initialAudiences
     const [searchQuery, setSearchQuery] = useState("")
     const [isDialogOpen, setIsDialogOpen] = useState(false)
     const [isGroup, setIsGroup] = useState(false)

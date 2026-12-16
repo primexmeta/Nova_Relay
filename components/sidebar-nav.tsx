@@ -27,7 +27,7 @@ import {
   PanelLeftOpen,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { logout } from "@/lib/auth.actions";
+import { SignOutDialog } from "@/components/sign-out-dialog";
 import { applySidebarCollapsed, readSidebarCollapsed } from "@/lib/ui/appearance";
 
 /** The signed-in owner, as the dashboard chrome shows it. */
@@ -93,9 +93,6 @@ export function SidebarNav({
   };
 
 
-  const handleLogout = async () => {
-    await logout();
-  };
 
   const isActive = useCallback(
     (href: string) => {
@@ -198,25 +195,27 @@ export function SidebarNav({
             <span className="sidebar-collapse-label">Collapse</span>
           </button>
         )}
-        <div className="sidebar-user-card" title={iconsOnly ? (user?.email ?? undefined) : undefined}>
-          <div className="sidebar-user-avatar">
-            <span>{user?.full_name ? user.full_name.charAt(0) : "U"}</span>
-          </div>
-          <div className="sidebar-user-info">
-            <p className="sidebar-user-name">
-              {user?.full_name || "Unknown User"}
-            </p>
-            <p className="sidebar-user-email">
-              {user?.email || "unknown@example.com"}
-            </p>
-          </div>
-          <button
-            onClick={handleLogout}
-            className="sidebar-logout-btn"
-            aria-label="Log out"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-          </button>
+        <div className="sidebar-user-card">
+          {/* name and photo open Profile */}
+          <Link href="/profile" className="sidebar-user-link" title={iconsOnly ? `Profile: ${user?.email ?? ""}` : "Open your profile"}
+            aria-current={pathname === "/profile" ? "page" : undefined}>
+            <div className="sidebar-user-avatar">
+              <span>{(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}</span>
+            </div>
+            <div className="sidebar-user-info">
+              <p className="sidebar-user-name">
+                {user?.full_name || user?.email?.split("@")[0] || "Owner"}
+              </p>
+              <p className="sidebar-user-email">
+                {user?.email || ""}
+              </p>
+            </div>
+          </Link>
+          <SignOutDialog>
+            <button type="button" className="sidebar-logout-btn" aria-label="Sign out" title="Sign out">
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          </SignOutDialog>
         </div>
       </div>
     </nav>

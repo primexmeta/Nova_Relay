@@ -83,7 +83,7 @@ export const tickLeadFollowUp = async (now: Date): Promise<void> => {
             const message = fillTemplate(config.followup.message, lead);
             await sender.sendText(lead.chat_id, message);
             await markLeadFollowupSent(lead.id);
-            await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: lead.chat_id, reply_type: "scheduled", trigger_text: null, reply_text: message });
+            await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: lead.chat_id, reply_type: "lead_followup", trigger_text: null, reply_text: message });
             log.info(`[LeadCapture] follow-up sent to ${lead.chat_id}`);
         } catch (e) {
             log.error(`[LeadCapture] follow-up to ${lead.chat_id} failed: ${e instanceof Error ? e.message : e}`);

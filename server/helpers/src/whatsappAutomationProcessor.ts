@@ -407,7 +407,8 @@ export const processWhatsAppAutomation = async (
                             await sendAutoReply(sender, from, body, inboxMessageId, nextStep.message, "conditional_flow", flow.id, nextStepId);
                             addDebugStep(env.debugModeOn, trace, "Send Conditional Reply", "SENT ✅");
 
-                            if (!nextStep.options || nextStep.options.length === 0) {
+                            // a step waits for the next message when it has branches or an "if nothing matches" step
+                            if ((!nextStep.options || nextStep.options.length === 0) && !nextStep.fallback_step) {
                                 addDebugStep(env.debugModeOn, trace, "Flow Session Update", "No more options — ending session");
                                 await endFlowSession("whatsapp", from);
                             } else {
@@ -438,7 +439,7 @@ export const processWhatsAppAutomation = async (
                     log.info(`[AutoFlow] Triggered flow "${flow.name}" for ${from}`);
                     await sendAutoReply(sender, from, body, inboxMessageId, firstStep.message, "conditional_flow", flow.id, firstStep.id);
                     addDebugStep(env.debugModeOn, trace, "Send Flow First Step", "SENT ✅", { message: firstStep.message.slice(0, 100) });
-                    if (firstStep.options && firstStep.options.length > 0) {
+                    if ((firstStep.options && firstStep.options.length > 0) || firstStep.fallback_step) {
                         await upsertFlowSession("whatsapp", from, flow.id, firstStep.id);
                         addDebugStep(env.debugModeOn, trace, "Flow Session", "Created session for step", { step_id: firstStep.id });
                     }

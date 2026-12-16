@@ -40,6 +40,12 @@ export interface AudienceGroupRow {
 /** E.164-ish: optional +, 8-15 digits, no leading 0. */
 export const PHONE_REGEX = /^\+?[1-9]\d{7,14}$/;
 
+/** "+1 (415) 555-0100" -> "14155550100"; null when what is left is not a phone number with country code. */
+export const normalizePhone = (raw: string): string | null => {
+    const digits = String(raw ?? "").replace(/[\s().\-+]/g, "");
+    return PHONE_REGEX.test(digits) ? digits : null;
+};
+
 const db = () => getDb();
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -141,10 +147,13 @@ export const createAudienceContact = async (input: {
     company_name?: string | null;
     audience_id?: string | null;
 }): Promise<ServiceResult<AudienceContactRow>> => {
+    // spaces, dashes and brackets are fine to type, but WhatsApp needs the bare digits
+    const phone = normalizePhone(input.phone_number);
+    if (!phone) return errResult("invalid_input", "Enter the phone number with its country code, e.g. +14155550100.");
     const { data, error } = await db()
         .from("whatsapp_audience_contacts")
         .insert({
-            phone_number: input.phone_number,
+            phone_number: phone,
             name: input.name || null,
             company_name: input.company_name || null,
             audience_id: input.audience_id || null,
@@ -163,9 +172,16 @@ export const createAudienceContact = async (input: {
 export const importAudienceContacts = async (
     audienceId: string,
     contacts: Array<{ phone_number: string; name?: string; company_name?: string; source?: string }>
-): Promise<ServiceResult<{ contacts: AudienceContactRow[]; duplicates_removed: number }>> => {
+): Promise<ServiceResult<{ contacts: AudienceContactRow[]; duplicates_removed: number; invalid_removed: number }>> => {
+    // numbers are stored as bare digits; rows whose number is not a phone number are left out and counted
     const unique = new Map<string, (typeof contacts)[number]>();
-    for (const c of contacts) if (!unique.has(c.phone_number)) unique.set(c.phone_number, c);
+    let invalid = 0;
+    for (const c of contacts) {
+        const phone = normalizePhone(c.phone_number);
+        if (!phone) { invalid++; continue; }
+        if (!unique.has(phone)) unique.set(phone, { ...c, phone_number: phone });
+    }
+    if (!unique.size) return errResult("invalid_input", "No valid phone numbers to import. Numbers need their country code, e.g. +14155550100.");
     const rows = [...unique.values()].map((c) => ({
         phone_number: c.phone_number,
         name: c.name || null,
@@ -176,7 +192,7 @@ export const importAudienceContacts = async (
     // unique per audience: a number in another audience is added here too, not moved
     const { data, error } = await db().from("whatsapp_audience_contacts").upsert(rows, { onConflict: "audience_id,phone_number" }).select();
     if (error) return errResult("internal", error.message);
-    return okResult({ contacts: (data ?? []) as AudienceContactRow[], duplicates_removed: contacts.length - rows.length });
+    return okResult({ contacts: (data ?? []) as AudienceContactRow[], duplicates_removed: contacts.length - invalid - rows.length, invalid_removed: invalid });
 };
 
 export interface AddContactInput {

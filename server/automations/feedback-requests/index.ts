@@ -66,7 +66,7 @@ export const tickFeedbackRequests = async (now: Date): Promise<void> => {
                 await db.from("wa_feedback_requests").delete().eq("id", claimId);
                 throw e;
             }
-            await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: ticket.chat_id, reply_type: "scheduled", trigger_text: null, reply_text: message });
+            await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: ticket.chat_id, reply_type: "feedback", trigger_text: null, reply_text: message });
             log.info(`[FeedbackRequests] asked for feedback on ticket ${ticket.ref}`);
         } catch (e) {
             log.error(`[FeedbackRequests] ticket ${ticket.ref}: ${e instanceof Error ? e.message : e}`);

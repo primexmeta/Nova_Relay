@@ -19,6 +19,8 @@ type CheckStatus = {
   new: number
   newContactIds: string[]
   allContactIds: string[]
+  is_group?: boolean
+  groups?: number
 } | null
 
 export function WhatsAppCampaignComposer({
@@ -60,40 +62,43 @@ export function WhatsAppCampaignComposer({
     performCheck()
   }, [audienceId, templateId])
 
-  const handleSchedule = async (option: 'new_only' | 'all') => {
+  const handleSchedule = async (option: 'new_only' | 'all' | 'groups') => {
     if (!checkStatus) return
 
-    let contactIdsToSchedule: string[] = []
+    // a group audience sends to its groups: the server reads them, no contact ids
+    let contactIdsToSchedule: string[] | undefined
     if (option === 'new_only') {
       contactIdsToSchedule = checkStatus.newContactIds
-    } else {
+    } else if (option === 'all') {
       contactIdsToSchedule = checkStatus.allContactIds
     }
 
-    if (contactIdsToSchedule.length === 0) {
+    if (contactIdsToSchedule && contactIdsToSchedule.length === 0) {
       toast.warning("There are no contacts to schedule for this option.")
       return
     }
 
     startTransition(async () => {
-      const promise = scheduleWhatsAppCampaign({
-        audienceId,
-        templateId,
-        delayMin,
-        delayMax,
-        contactIdsToSchedule,
-        campaignName: campaignName || undefined
-      })
-      toast.promise(promise, {
-        loading: "Scheduling WhatsApp campaign...",
-        success: (data) => {
-          if (data.success && onSuccess) {
-            setTimeout(() => onSuccess(), 500)
-          }
-          return data.success || "Campaign scheduled!"
-        },
-        error: (data) => data.error || "An error occurred.",
-      })
+      const id = toast.loading("Scheduling WhatsApp campaign...")
+      try {
+        // the action answers { error } instead of throwing, so check it before saying it worked
+        const result = await scheduleWhatsAppCampaign({
+          audienceId,
+          templateId,
+          delayMin,
+          delayMax,
+          contactIdsToSchedule,
+          campaignName: campaignName || undefined
+        })
+        if (result.error) {
+          toast.error(result.error, { id })
+          return
+        }
+        toast.success(result.success || "Campaign scheduled!", { id })
+        if (onSuccess) setTimeout(() => onSuccess(), 500)
+      } catch {
+        toast.error("Could not schedule the campaign. Try again.", { id })
+      }
     })
   }
 
@@ -174,6 +179,17 @@ export function WhatsAppCampaignComposer({
               <Loader2 className="h-4 w-4 animate-spin" />
               Checking audience...
             </div>
+          ) : checkStatus?.is_group ? (
+            <>
+              <div className="flex items-center gap-2 text-sm">
+                <Users className="h-4 w-4 text-muted-foreground" />
+                <span><strong>{checkStatus.groups ?? 0}</strong> {checkStatus.groups === 1 ? "group" : "groups"} in this audience</span>
+              </div>
+              <Button onClick={() => handleSchedule('groups')} disabled={isPending || !checkStatus.groups} className="gap-2">
+                {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                Send to {checkStatus.groups ?? 0} {checkStatus.groups === 1 ? "Group" : "Groups"}
+              </Button>
+            </>
           ) : checkStatus && (
             <>
               <div className="flex items-center gap-6 text-sm">

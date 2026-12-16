@@ -69,6 +69,7 @@ export const listConversations = async (
     }
     const { data, error, count } = await q
         .order("last_message_at", { ascending: false, nullsFirst: false })
+        .order("id") // a stable order for chats with the same (or no) last message time, so pages don't repeat or skip
         .range(offset, offset + limit - 1);
     if (error) return errResult("internal", error.message);
     return okResult({ conversations: (data ?? []) as Row[], total: count ?? 0, limit, offset });
@@ -115,19 +116,30 @@ export const listConversationMessages = async (
     if (conv.error !== undefined) return conv;
     const convId = String(conv.data.id);
 
-    let q = getDb().from("wa_messages").select(MSG_COLS).eq("conversation_id", convId);
+    const base = () => getDb().from("wa_messages").select(MSG_COLS).eq("conversation_id", convId);
+    let q = base();
     const forward = Boolean(opts.after);
     const cursor = opts.before ?? opts.after;
+    // messages imported from the phone often share one created_at (whole seconds): ordered by (created_at, id), the
+    // rows with the cursor's own time on the far side of the cursor message belong to the page too
+    let sameTime: Row[] = [];
     if (cursor) {
         const at = await cursorTime(cursor, convId);
         if (at === "bad") return errResult("invalid_input", "before/after must be a message id or an ISO time");
         if (at === null) return errResult("not_found", `No message ${cursor} in this conversation`);
         q = forward ? q.gt("created_at", at) : q.lt("created_at", at);
+        if (!ISO.test(cursor)) {
+            const tie = base().eq("created_at", at);
+            const { data: ties, error: tieError } = await (forward ? tie.gt("id", cursor) : tie.lt("id", cursor))
+                .order("id", { ascending: forward }).limit(limit + 1);
+            if (tieError) return errResult("internal", tieError.message);
+            sameTime = (ties ?? []) as Row[];
+        }
     }
     // one extra row tells whether there is more
-    const { data, error } = await q.order("created_at", { ascending: forward }).limit(limit + 1);
+    const { data, error } = await q.order("created_at", { ascending: forward }).order("id", { ascending: forward }).limit(limit + 1);
     if (error) return errResult("internal", error.message);
-    const rows = (data ?? []) as Row[];
+    const rows = [...sameTime, ...((data ?? []) as Row[])].slice(0, limit + 1);
     const more = rows.length > limit;
     const page = rows.slice(0, limit);
     const messages = forward ? page : page.reverse();

@@ -6,7 +6,7 @@ export interface AutoReplyLog {
     id: string;
     platform: "whatsapp";
     contact_identifier: string;
-    reply_type: "ai" | "conditional_flow" | "fallback" | "opt_out_ack" | "handover" | "faq" | "scheduled" | "moderation" | "automod" | "command" | "translation" | "re_engagement" | "digest" | "group_welcome" | "giveaway" | "engagement" | "invite_tracker";
+    reply_type: "ai" | "conditional_flow" | "fallback" | "opt_out_ack" | "handover" | "faq" | "scheduled" | "moderation" | "automod" | "command" | "translation" | "re_engagement" | "digest" | "group_welcome" | "giveaway" | "engagement" | "invite_tracker" | "business_hours" | "drip" | "feedback" | "lead_followup";
     trigger_text: string | null;
     reply_text: string | null;
     flow_id: string | null;

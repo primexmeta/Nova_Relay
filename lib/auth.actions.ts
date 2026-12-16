@@ -31,5 +31,5 @@ export const getUser = async () => loadUser()
 
 export const logout = async () => {
     await signOutOwner()
-    redirect("/login")
+    redirect("/login?signed_out=1")
 }

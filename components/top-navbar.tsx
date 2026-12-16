@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useState, useRef, useEffect } from "react"
 import { useSidebar } from "./sidebar-provider"
 import type { ShellUser } from "./sidebar-nav"
-import { logout } from "@/lib/auth.actions"
+import { SignOutDialog } from "./sign-out-dialog"
 import { ThemeToggle } from "./theme-toggle"
 import { AssistantLauncher } from "./assistant/assistant-panel"
 
@@ -47,6 +47,7 @@ const sectionTitles: Record<string, string> = {
 export function TopNavbar({ user }: { user?: ShellUser }) {
   const pathname = usePathname()
   const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const [confirmSignOut, setConfirmSignOut] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const { toggle: toggleSidebar } = useSidebar()
 
@@ -62,9 +63,6 @@ export function TopNavbar({ user }: { user?: ShellUser }) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const handleLogout = async () => {
-    await logout()
-  }
 
   // Generate breadcrumbs from pathname
   const getBreadcrumbs = () => {
@@ -128,8 +126,8 @@ export function TopNavbar({ user }: { user?: ShellUser }) {
 
         <ThemeToggle />
 
-        {/* Profile Dropdown */}
-        <div className="relative" ref={dropdownRef}>
+        {/* Profile menu: on phones and tablets only; on wider screens the sidebar shows the profile and sign-out */}
+        <div className="relative lg:hidden" ref={dropdownRef}>
           <button
             onClick={() => setIsProfileOpen(!isProfileOpen)}
             className="h-8 w-8 rounded-full bg-gradient-to-br from-[#128C7E] to-[#1D5FD6] flex items-center justify-center hover:ring-2 hover:ring-primary/20 transition-all duration-150"
@@ -152,7 +150,7 @@ export function TopNavbar({ user }: { user?: ShellUser }) {
                   onClick={() => setIsProfileOpen(false)}
                 >
                   <User className="h-4 w-4 text-muted-foreground" />
-                  Profile Settings
+                  Profile
                 </Link>
                 <Link
                   href="/system-settings"
@@ -165,17 +163,19 @@ export function TopNavbar({ user }: { user?: ShellUser }) {
               </div>
               <div className="border-t border-border py-1">
                 <button
-                  onClick={handleLogout}
+                  type="button"
+                  onClick={() => { setIsProfileOpen(false); setConfirmSignOut(true) }}
                   className="flex items-center gap-3 px-4 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors w-full"
                 >
                   <LogOut className="h-4 w-4" />
-                  Sign Out
+                  Sign out
                 </button>
               </div>
             </div>
           )}
         </div>
       </div>
+      <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} />
     </header>
   )
 }

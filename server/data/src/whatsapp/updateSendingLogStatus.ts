@@ -15,14 +15,18 @@ export interface UpdateSendingLogStatusResponse {
 export const updateSendingLogStatus = async (
     id: string,
     status: string,
+    details: { messageId?: string | null; error?: string | null } = {},
 ): Promise<UpdateSendingLogStatusResponse> => {
     try {
+        // message_id links the row to WhatsApp's delivery and read receipts (message_ack); a failed row keeps the
+        // reason and gets no "sent at" time
+        const patch: Record<string, unknown> = { status }
+        if (status === "sent") patch.sent_at = new Date().toISOString()
+        if (details.messageId) patch.message_id = details.messageId
+        if (details.error) patch.error_message = details.error.slice(0, 500)
         const { error } = await db
             .from("whatsapp_sending_log")
-            .update({
-                status: status,
-                sent_at: new Date().toISOString(),
-            })
+            .update(patch)
             .eq("id", id);
 
         if (error) {

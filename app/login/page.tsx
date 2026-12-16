@@ -32,15 +32,22 @@ export default function LoginPage() {
   const [pending, setPending] = useState<Pending>(null)
   const [error, setError] = useState<string | null>(null)
   const [next, setNext] = useState("/")
+  const [signedOut, setSignedOut] = useState(false)
   // two-step sign-in: the ticket a right password gives, then a code from the app or a recovery code
   const [ticket, setTicket] = useState<string | null>(null)
   const [code, setCode] = useState("")
   const [useRecovery, setUseRecovery] = useState(false)
 
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("next") ?? ""
+    const params = new URLSearchParams(window.location.search)
+    const wanted = params.get("next") ?? ""
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads ?next from the URL after mount, so server and client render the same
     setNext(safeNext(wanted))
+    if (params.get("signed_out") === "1") {
+      setSignedOut(true)
+      // drop the flag so a reload does not show the note again
+      window.history.replaceState(null, "", window.location.pathname + (wanted ? `?next=${encodeURIComponent(wanted)}` : ""))
+    }
     ownerSetupNeeded().then(setSetup).catch(() => setSetup(false))
     isDevLoginEnabled().then(setDevLogin).catch(() => setDevLogin(false))
   }, [])
@@ -142,6 +149,11 @@ export default function LoginPage() {
       title={setup ? "Create the owner account" : "Sign in"}
       subtitle={setup ? "First run: choose the email and password you will sign in with. Only this account can use the app." : "Only the owner of this install can sign in."}
     >
+      {signedOut && !error && (
+        <div role="status" className="rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm text-foreground">
+          You&apos;re signed out. Sign in again to get back to your dashboard.
+        </div>
+      )}
       {error && (
         <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {error}

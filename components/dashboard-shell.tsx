@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { ArrowRight, Smartphone } from "lucide-react";
 import { SidebarNav, type ShellUser } from "@/components/sidebar-nav";
 import { TopNavbar } from "@/components/top-navbar";
+import { DataRefreshBoundary } from "@/components/data-refresh";
 
 type DashboardShellProps = {
   children: React.ReactNode;
@@ -37,7 +38,7 @@ export function DashboardShell({ children, user, whatsappNeverLinked = false }: 
         )}
 
         <main className="flex-1 p-3 sm:p-5">
-          <div className="max-w-[1400px] mx-auto w-full">{children}</div>
+          <div className="max-w-[1400px] mx-auto w-full"><DataRefreshBoundary>{children}</DataRefreshBoundary></div>
         </main>
       </div>
     </div>

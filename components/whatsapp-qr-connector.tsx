@@ -118,7 +118,10 @@ export function WhatsAppQRConnector({ initialRecord = null, variant = 'page', on
     if (!alive.current) return;
     if (!auth) {
       setStatus('error');
-      setDetail('Could not reach the WhatsApp service.');
+      setDetail('Could not reach the WhatsApp service. Trying again…');
+      // the server may still be starting: try again on its own
+      // eslint-disable-next-line react-hooks/immutability -- connect retries itself later, after it has been declared
+      retryRef.current = setTimeout(() => void connect(), 5000);
       return;
     }
     await startWhatsAppConnection().catch(() => undefined);
@@ -151,7 +154,6 @@ export function WhatsAppQRConnector({ initialRecord = null, variant = 'page', on
       setStreamUp(false);
       source.close();
       if (!alive.current) return;
-      // eslint-disable-next-line react-hooks/immutability -- connect retries itself later, after it has been declared
       retryRef.current = setTimeout(() => void connect(), 5000);
     };
   }, []);
@@ -258,6 +260,12 @@ export function WhatsAppQRConnector({ initialRecord = null, variant = 'page', on
             </span>
             {LABEL[status]}
           </span>
+          {problem && (
+            <button type="button" onClick={() => { if (retryRef.current) clearTimeout(retryRef.current); void connect(); }}
+              className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-[#075E54] shadow-sm hover:bg-white/90">
+              Try again
+            </button>
+          )}
         </div>
       </header>
 

@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import Link from "next/link"
-import { ArrowUp, Check, CircleSlash, Loader2, Plus, Sparkles, TriangleAlert, X } from "lucide-react"
+import { notifyDataChanged } from "@/components/data-refresh"
+import { ArrowUp, Check, CircleSlash, Loader2, PanelRight, PictureInPicture2, Plus, Sparkles, TriangleAlert, X } from "lucide-react"
 
 type Item = { kind: "text"; text: string } | { kind: "tool"; name: string; title: string; status: "done" | "error" | "declined" }
 type Pending = { id: string; name: string; title: string; level: "read" | "create" | "edit" | "delete"; input: Record<string, unknown> }
@@ -19,6 +20,8 @@ type Entry =
     | { role: "error"; code: string; text: string }
 
 const SAVE_KEY = "nova-assistant"
+const DOCK_KEY = "nova-assistant-docked"
+const OPEN_KEY = "nova-assistant-open"
 const SUGGESTIONS = [
     "How are things going this month?",
     "How did my last campaign do?",
@@ -40,12 +43,17 @@ export function AssistantLauncher() {
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- the panel is portalled to <body>, which exists only in the browser
         setMounted(true)
+        // a docked panel stays open across reloads in this tab
+        try { if (localStorage.getItem(DOCK_KEY) === "1" && sessionStorage.getItem(OPEN_KEY) === "1") setOpen(true) } catch { /* private mode */ }
         const key = (e: KeyboardEvent) => {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") { e.preventDefault(); setOpen((o) => !o) }
         }
         window.addEventListener("keydown", key)
         return () => window.removeEventListener("keydown", key)
     }, [])
+    useEffect(() => {
+        try { sessionStorage.setItem(OPEN_KEY, open ? "1" : "0") } catch { /* private mode */ }
+    }, [open])
     return (
         <>
             <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="nova-assistant"
@@ -69,6 +77,22 @@ function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void 
     const [status, setStatus] = useState<{ ready: boolean; model?: string; provider?: string } | null>(null)
     const scroller = useRef<HTMLDivElement>(null)
     const input = useRef<HTMLTextAreaElement>(null)
+    // docked: on wide screens the page makes room for the panel instead of sitting under it (kept in this browser)
+    const [docked, setDocked] = useState(false)
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is read once, in the browser
+        try { setDocked(localStorage.getItem(DOCK_KEY) === "1") } catch { /* private mode */ }
+    }, [])
+    const toggleDock = () => setDocked((d) => {
+        try { localStorage.setItem(DOCK_KEY, d ? "0" : "1") } catch { /* private mode */ }
+        return !d
+    })
+    useEffect(() => {
+        const html = document.documentElement
+        if (open && docked) html.dataset.assistant = "docked"
+        else delete html.dataset.assistant
+        return () => { delete html.dataset.assistant }
+    }, [open, docked])
 
     // the conversation survives page changes and reloads in this tab
     useEffect(() => {
@@ -125,9 +149,14 @@ function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void 
         setEntries((prev) => prev.map((e, i) => (i === index && e.role === "pending" ? { ...e, decided } : e)))
         if (entry.actions.some((a) => decided[a.id] === undefined)) return // more cards to answer
         setBusy(true)
-        try { take(await post("decide", { conversationId, approve: entry.actions.filter((a) => decided[a.id]).map((a) => a.id) })) }
+        const approve = entry.actions.filter((a) => decided[a.id]).map((a) => a.id)
+        try { take(await post("decide", { conversationId, approve })) }
         catch { take({ conversationId: "", items: [], pending: [], error: { code: "network", message: "Could not reach the server." } }) }
-        finally { setBusy(false) }
+        finally {
+            setBusy(false)
+            // an approved action changed something: show it on the page behind the panel without a reload
+            if (approve.length) notifyDataChanged()
+        }
     }
 
     const reset = () => {
@@ -144,7 +173,7 @@ function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void 
             <div onClick={onClose} aria-hidden
                 className={`fixed inset-0 z-[60] bg-black/20 transition-opacity lg:hidden ${open ? "opacity-100" : "pointer-events-none opacity-0"}`} />
             <aside id="nova-assistant" aria-label="AI assistant" aria-hidden={!open} inert={!open}
-                className={`fixed right-0 top-0 z-[61] flex h-dvh w-full flex-col border-l border-border bg-card shadow-2xl transition-transform duration-200 ease-out sm:w-[420px] ${open ? "translate-x-0" : "translate-x-full"}`}>
+                className={`fixed right-0 top-0 z-[61] flex h-dvh w-full flex-col border-l border-border bg-card transition-transform ${docked ? "shadow-2xl lg:shadow-none" : "shadow-2xl"} duration-200 ease-out sm:w-[420px] ${open ? "translate-x-0" : "translate-x-full"}`}>
                 <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
                     <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#4395F9] to-[#128C7E] text-white">
                         <Sparkles className="h-4 w-4" />
@@ -155,6 +184,11 @@ function AssistantPanel({ open, onClose }: { open: boolean; onClose: () => void 
                             {status?.ready ? `${status.provider} · ${status.model}` : "Asks before it sends or changes anything"}
                         </p>
                     </div>
+                    <button type="button" onClick={toggleDock} aria-pressed={docked}
+                        title={docked ? "Float over the page" : "Dock beside the page"} aria-label={docked ? "Float the assistant over the page" : "Dock the assistant beside the page"}
+                        className="hidden h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground lg:flex">
+                        {docked ? <PictureInPicture2 className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />}
+                    </button>
                     <button type="button" onClick={reset} title="New chat" aria-label="New chat"
                         className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground">
                         <Plus className="h-4 w-4" />
@@ -266,7 +300,22 @@ const LABELS: Record<string, string> = {
     audience_id: "Audience", template_id: "Template", campaign_id: "Campaign", scheduled_at: "When", status: "Status", enabled: "On",
 }
 const labelOf = (k: string) => LABELS[k] ?? k.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())
-const valueOf = (v: unknown): string => (v === null || v === undefined ? "–" : typeof v === "boolean" ? (v ? "Yes" : "No") : typeof v === "object" ? JSON.stringify(v, null, 1) : String(v))
+const scalar = (v: unknown): string => (v === null || v === undefined || v === "" ? "–" : typeof v === "boolean" ? (v ? "Yes" : "No") : String(v))
+/** Settings and flows read as an indented list ("Ask name: What's your name?"), not JSON. */
+const outline = (v: unknown, depth = 0): string => {
+    const pad = "  ".repeat(depth)
+    if (Array.isArray(v)) {
+        if (!v.length) return `${pad}(none)`
+        return v.map((x) => (x && typeof x === "object" ? `${pad}-\n${outline(x, depth + 1)}` : `${pad}- ${scalar(x)}`)).join("\n")
+    }
+    if (v && typeof v === "object") {
+        const entries = Object.entries(v as Record<string, unknown>)
+        if (!entries.length) return `${pad}(none)`
+        return entries.map(([k, x]) => (x && typeof x === "object" ? `${pad}${labelOf(k)}:\n${outline(x, depth + 1)}` : `${pad}${labelOf(k)}: ${scalar(x)}`)).join("\n")
+    }
+    return `${pad}${scalar(v)}`
+}
+const valueOf = (v: unknown): string => (v && typeof v === "object" ? outline(v) : scalar(v))
 
 /** What the assistant wants to do, in full, with Approve and Decline. */
 function ActionCard({ action, decision, disabled, onDecide }: { action: Pending; decision?: boolean; disabled: boolean; onDecide: (yes: boolean) => void }) {
@@ -286,7 +335,7 @@ function ActionCard({ action, decision, disabled, onDecide }: { action: Pending;
                         {rest.map(([k, v]) => (
                             <div key={k} className="contents">
                                 <dt className="text-muted-foreground">{labelOf(k)}</dt>
-                                <dd className="whitespace-pre-wrap break-words font-medium">{valueOf(v)}</dd>
+                                <dd className={`whitespace-pre-wrap break-words font-medium ${v && typeof v === "object" ? "max-h-64 overflow-y-auto rounded-md bg-secondary/60 px-2 py-1.5 text-[12px] font-normal leading-relaxed" : ""}`}>{valueOf(v)}</dd>
                             </div>
                         ))}
                     </dl>

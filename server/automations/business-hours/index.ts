@@ -44,7 +44,7 @@ export const handleBusinessHours = async (
     const message = config.away_message.replace(/\{\{hours\}\}/g, summarizeHours(config));
     await sender.sendText(chatId, message);
     await setAutomationState(BUSINESS_HOURS_KEY, sentKey(chatId), { at: Date.now() });
-    await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: chatId, reply_type: "fallback", trigger_text: null, reply_text: message });
+    await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: chatId, reply_type: "business_hours", trigger_text: null, reply_text: message });
     log.info(`[BusinessHours] ${chatId}: away message sent`);
     return "blocked";
 };

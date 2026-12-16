@@ -619,6 +619,19 @@ export const setAutomationCardEnabled = async (
         if (error) return errResult("internal", error.message);
         if (channel) await db.from("automations").upsert({ key, platform: "whatsapp", channel });
     } else {
+        if (enabled) {
+            // the same checks as saving with the editor: a card is not switched on half set up (a prompt-based card
+            // with no prompt, a drip campaign still holding the sample messages, a digest with no recipient)
+            const row = await readAutomationRow(key);
+            if (row.error !== undefined) return row;
+            let prepared: Prepared;
+            try {
+                prepared = prepare(key, row.data.config ?? {}, true, channel ?? row.data.channel);
+            } catch (e) {
+                return errResult("invalid_input", `Saved settings have the wrong shape: ${e instanceof Error ? e.message : String(e)}`);
+            }
+            if ("problem" in prepared) return errResult("invalid_input", prepared.problem);
+        }
         const { error } = await db
             .from("automations")
             .upsert({ key, platform: "whatsapp", enabled, ...(channel ? { channel } : {}) });

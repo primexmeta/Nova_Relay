@@ -76,10 +76,12 @@ export const tickDripCampaigns = async (now: Date): Promise<void> => {
             const nextStep = config.steps[enrollment.current_step + 1];
             const nextSendAt = nextStep ? new Date(now.getTime() + nextStep.delay_hours * 3_600_000).toISOString() : null;
             await advanceDripEnrollment(enrollment.id, enrollment.current_step + 1, nextSendAt);
-            await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: enrollment.chat_id, reply_type: "scheduled", trigger_text: null, reply_text: step.message });
+            await insertAutoReplyLog({ platform: "whatsapp", contact_identifier: enrollment.chat_id, reply_type: "drip", trigger_text: null, reply_text: step.message });
             log.info(`[DripCampaigns] ${enrollment.chat_id}: sent step ${enrollment.current_step + 1}/${config.steps.length}`);
         } catch (e) {
             log.error(`[DripCampaigns] ${enrollment.chat_id}: ${e instanceof Error ? e.message : e}`);
+            // try again in an hour, so a number that can't be reached does not hold up the others every minute
+            await advanceDripEnrollment(enrollment.id, enrollment.current_step, new Date(now.getTime() + 3_600_000).toISOString());
         }
     }
 };

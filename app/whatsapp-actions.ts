@@ -120,10 +120,12 @@ export async function importWhatsAppContacts(
 
     revalidatePath('/whatsapp/audiences')
 
-    const { contacts: data, duplicates_removed: duplicateCount } = result.data
-    const successMessage = duplicateCount > 0
-        ? `Imported ${data.length} WhatsApp contacts! (${duplicateCount} duplicate${duplicateCount > 1 ? 's' : ''} removed)`
-        : `Imported ${data.length} WhatsApp contacts!`
+    const { contacts: data, duplicates_removed: duplicateCount, invalid_removed: invalidCount } = result.data
+    const notes = [
+        duplicateCount > 0 ? `${duplicateCount} duplicate${duplicateCount > 1 ? 's' : ''} removed` : "",
+        invalidCount > 0 ? `${invalidCount} invalid number${invalidCount > 1 ? 's' : ''} skipped` : "",
+    ].filter(Boolean)
+    const successMessage = `Imported ${data.length} WhatsApp contacts!${notes.length ? ` (${notes.join(", ")})` : ""}`
 
     return { success: successMessage, data }
 }
@@ -277,11 +279,12 @@ export async function scheduleWhatsAppCampaign({
     templateId: string
     delayMin: number
     delayMax: number
-    contactIdsToSchedule: string[]
+    /** omitted for a group audience: its groups come from the database */
+    contactIdsToSchedule?: string[]
     campaignName?: string
 }) {
     await requireOwner()
-    if (!contactIdsToSchedule || contactIdsToSchedule.length === 0) {
+    if (contactIdsToSchedule && contactIdsToSchedule.length === 0) {
         return { error: "No contacts were selected to be scheduled." }
     }
     const result = await scheduleCampaign({
@@ -296,7 +299,8 @@ export async function scheduleWhatsAppCampaign({
 
     revalidatePath('/whatsapp/campaigns')
     const skipped = result.data.skipped ? ` (${result.data.skipped} skipped: opted out or unsubscribed)` : ''
-    return { success: `WhatsApp campaign scheduled for ${result.data.scheduled} contacts!${skipped}` }
+    const who = contactIdsToSchedule ? "contacts" : "groups"
+    return { success: `WhatsApp campaign scheduled for ${result.data.scheduled} ${who}!${skipped}` }
 }
 
 export async function checkWhatsAppAudienceForCampaign(audienceId: string, templateId: string) {

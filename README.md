@@ -41,7 +41,10 @@ Link your WhatsApp number by QR code, then run everything from one dashboard:
   any OpenAI-compatible server), with a model per feature.
 - **AI assistant**: **Ask AI** in the top bar (or Ctrl/Cmd + J) opens a chat on the right of every page. Ask about your
   campaigns, chats, contacts and automations, or tell it what to do ("send Maya a message that her order is ready",
-  "make an audience of everyone who asked about cakes"). It works on your own data through the same tools as MCP.
+  "make an audience of everyone who asked about cakes", "set up a sales bot that asks what website they need"): it can
+  also write automation settings and step-by-step flows, not only switch them on. It works on your own data through
+  the same tools as MCP, and the page behind it updates as soon as you approve a change. The dock button keeps the
+  chat beside the page instead of over it.
   Before it sends, creates or changes anything it shows you exactly what it will do, with **Approve** and **Decline**;
   it never deletes. It uses the main model from the **AI** page.
 - **REST API** under `/v1` with built-in docs, and **MCP** at `/mcp` so Claude, Cursor and other AI apps can use it.

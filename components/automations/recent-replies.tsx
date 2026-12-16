@@ -1,6 +1,6 @@
 import type { RecentReply } from "@/app/wa-automation-actions"
 
-const REPLY_LABEL: Record<string, string> = { ai: "AI reply", fallback: "Fallback", handover: "Handover", faq: "FAQ", scheduled: "Scheduled", moderation: "Removed", translation: "Translation", re_engagement: "Win-back" }
+const REPLY_LABEL: Record<string, string> = { ai: "AI reply", fallback: "Fallback", handover: "Handover", faq: "FAQ", scheduled: "Scheduled", moderation: "Removed", translation: "Translation", re_engagement: "Win-back", business_hours: "Away message", drip: "Drip step", feedback: "Feedback request", lead_followup: "Lead follow-up" }
 
 /** Real replies the worker sent on WhatsApp (from auto_reply_log). */
 export function RecentReplies({ replies, emptyText }: { replies: RecentReply[]; emptyText: string }) {

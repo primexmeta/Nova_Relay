@@ -6,7 +6,7 @@ import {
     getCooldownAndBreakSettings,
     getWhatsappLogs
 } from "../../data";
-import { getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
+import { getIsClientReady, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { formatPhoneNumber } from "./templateUtils";
 
 // Messages already scheduled or being sent. The ticker runs every minute and a send can take longer (media download,
@@ -68,9 +68,10 @@ export const task2 = async (): Promise<void> => {
 
     log.info(`Found ${messages.length} message(s) to process`);
 
-    const whatsappClient = getWhatsAppClient();
+    // wait until the number is linked and ready, so queued messages are not failed while WhatsApp starts
+    const whatsappClient = getIsClientReady() ? getWhatsAppClient() : null;
     if (!whatsappClient) {
-        log.error("WhatsApp client is not initialized");
+        log.debug("WhatsApp is not ready; queued messages wait");
         return;
     }
 

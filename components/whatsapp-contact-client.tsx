@@ -12,7 +12,7 @@ interface WhatsAppContactClientProps {
 
 export function WhatsAppContactClient({ initialContacts }: WhatsAppContactClientProps) {
   const router = useRouter();
-  const [contacts] = useState<WhatsAppContact[]>(initialContacts);
+  const contacts = initialContacts;
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const handleAddContact = () => {

@@ -34,7 +34,9 @@ export const isPublicApiKey = async (key: string): Promise<boolean> => {
 export const checkApiCredentials = async (phoneNumber: string, phoneSecret: string): Promise<boolean> => {
     const row = await readApiSettings();
     if (!row?.phone_secret || !sameSecret(row.phone_secret, phoneSecret)) return false;
-    return !row.phone_number || row.phone_number === phoneNumber;
+    // "+1 415-555-0100" and "14155550100" are the same number
+    const digits = (v: string) => String(v ?? "").replace(/\D/g, "");
+    return !row.phone_number || digits(row.phone_number) === digits(phoneNumber);
 };
 
 /** A short fingerprint of the current public key: put in /v1/auth tokens, so a new key ends the tokens of the old one. */
