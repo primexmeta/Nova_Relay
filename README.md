@@ -417,7 +417,7 @@ share). Node.js, Caddy, nginx, certbot and firewall rules stay installed. Then d
 | macOS: "Failed to launch the browser process" | macOS blocked the downloaded Chrome. Install Google Chrome from google.com/chrome: Nova Relay uses it automatically. |
 | "No Chrome found for WhatsApp" | `npx puppeteer browsers install chrome`, or set `CHROME_PATH`. |
 | Chrome fails on Linux (missing `.so` libraries) | `npx puppeteer browsers install chrome --install-deps` (Debian/Ubuntu, needs sudo). Or install: `libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2` (`libasound2t64` on Ubuntu 24.04). |
-| WhatsApp logged out | You removed the device on your phone. Open **Connect** and scan again. If it keeps failing, stop the app, delete `.wwebjs_auth/session-default` and start again. |
+| WhatsApp logged out (a red **WhatsApp is disconnected** strip on every page) | You removed the device on your phone, or WhatsApp logged it out. Open **Connect** and scan again. If it keeps failing, stop the app, delete `.wwebjs_auth/session-default` and start again. |
 | "Port 3000 is already in use" | Another program uses it. Stop it, or set `PORT=4000`. |
 | Can't open the app from another computer | It listens on `127.0.0.1` by default. Use a reverse proxy (above), or set `HOST=0.0.0.0` on a trusted network. |
 | Lost the phone with your authenticator app | On the sign-in page, choose **Use a recovery code**. No recovery codes left? Run `npm run reset-2fa` in the app's folder on the server, sign in with your password and turn 2FA on again in **Profile**. |

@@ -7,6 +7,7 @@ import { SidebarNav, type ShellUser } from "@/components/sidebar-nav";
 import { TopNavbar } from "@/components/top-navbar";
 import { DataRefreshBoundary } from "@/components/data-refresh";
 import { UpdateBanner } from "@/components/update-banner";
+import { WhatsAppStatusBanner } from "@/components/whatsapp-status-banner";
 import type { UpdateStatus } from "@/lib/update-check";
 
 type DashboardShellProps = {
@@ -20,7 +21,8 @@ type DashboardShellProps = {
 
 export function DashboardShell({ children, user, whatsappNeverLinked = false, update = null }: DashboardShellProps) {
   const pathname = usePathname();
-  const remind = whatsappNeverLinked && !pathname.startsWith("/whatsapp/connect");
+  const onConnect = pathname.startsWith("/whatsapp/connect");
+  const remind = whatsappNeverLinked && !onConnect;
   return (
     <div className="flex min-h-screen bg-secondary">
       <aside className="app-aside fixed left-0 top-0 z-40 h-screen hidden lg:block shadow-sm">
@@ -30,6 +32,8 @@ export function DashboardShell({ children, user, whatsappNeverLinked = false, up
       <div className="app-main flex-1 flex flex-col min-h-screen w-full">
         <TopNavbar user={user} />
         <UpdateBanner status={update} />
+        {/* a number was linked before: say at once when it drops off */}
+        {!whatsappNeverLinked && !onConnect && <WhatsAppStatusBanner />}
 
         {remind && (
           <Link
