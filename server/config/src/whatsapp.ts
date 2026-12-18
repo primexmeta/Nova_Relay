@@ -9,6 +9,7 @@ import { processWhatsAppAutomation, processWhatsAppPollVote, processWhatsAppGrou
 import { downloadWithTimeout, ensureConversation, isSystemMessage, recordWebAck, recordWebMessage, refreshContact, setMessageDeleted, setMessageEdited, setMessageReaction, conversationByChatId, patchConversation as patchInboxConversation } from "../../inbox";
 import { insertInboxMessage, updateSendingLogByMessageId, getConnection, updateConnection } from "../../data";
 import { messageText } from "../../../lib/inbox/message-text";
+import { wasAutomatedSend } from "./automatedSends";
 
 /**
  * Force reload the WhatsApp Web page to recover from detached frame errors
@@ -199,6 +200,35 @@ const phoneForChat = async (client: Client, chatId: string | undefined): Promise
         return pn;
     } catch {
         return null;
+    }
+};
+
+/**
+ * A person replied in a personal chat (typed on the phone, in the dashboard inbox, or sent through the API or MCP):
+ * pause every bot in that chat so they do not talk over the person. Bot and campaign sends are marked in
+ * automatedSends and do not count. Waits a moment first: the send call that marks a message by id may still be running.
+ */
+const pauseBotsIfPersonReplied = async (client: Client, msg: Message): Promise<void> => {
+    try {
+        const chatId = msg.to;
+        if (!chatId || chatId.endsWith("@g.us") || chatId.endsWith("@newsletter") || chatId === "status@broadcast") return;
+        if (isSystemMessage(String(msg.type))) return;
+        // messages caught up after a restart are old news, not a reply now
+        if (msg.timestamp && Date.now() / 1000 - msg.timestamp > 600) return;
+        await new Promise((r) => setTimeout(r, 3000));
+        if (wasAutomatedSend(msg.id?._serialized, messageText(msg) ?? "")) return;
+        const [{ loadPromptAutomation }, { pauseChatAi, phoneForChatId, phoneKey }] = await Promise.all([
+            import("../../automations/prompt-based"),
+            import("../../data/src/chatAi/chatAi"),
+        ]);
+        const hours = (await loadPromptAutomation()).config.human_reply_pause_hours;
+        if (!(hours > 0)) return;
+        const phone = phoneKey(await phoneForChat(client, chatId)) ?? (await phoneForChatId(chatId));
+        if (!phone) return;
+        const paused = await pauseChatAi(phone, hours, "You replied in this chat");
+        if (paused?.state === "paused") log.info(`[ChatAI] A person replied to ${phone}: bots paused for ${hours}h`);
+    } catch (e) {
+        log.error(`[ChatAI] pause after reply: ${e instanceof Error ? e.message : e}`);
     }
 };
 
@@ -457,6 +487,7 @@ export const initializeWhatsAppClient = (executablePath: string | undefined = re
     client.on("message_create", (msg: Message) => {
         if (!msg.fromMe) return;
         void (async () => recordWebMessage(msg, null, await phoneForChat(client, msg.to)))().catch((e) => log.error(`[Inbox] record outgoing: ${e instanceof Error ? e.message : e}`));
+        void pauseBotsIfPersonReplied(client, msg);
     });
 
     // Inbox: deleted for everyone, edited, reacted to

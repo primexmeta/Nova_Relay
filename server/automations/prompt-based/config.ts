@@ -26,6 +26,8 @@ export interface PromptAutomationConfig {
     active_hours: { enabled: boolean; timezone: string; days: string[]; start: string; end: string };
     excluded_numbers: string[];
     handover: { enabled: boolean; keywords: string[]; message: string; pause_hours: number };
+    /** when a person replies in a chat (dashboard, phone, API, MCP), every bot stays quiet there this long; 0 = never */
+    human_reply_pause_hours: number;
 }
 
 export const DEFAULT_PROMPT_CONFIG: PromptAutomationConfig = {
@@ -50,6 +52,7 @@ export const DEFAULT_PROMPT_CONFIG: PromptAutomationConfig = {
         message: "Sure! A team member will reply to you shortly. 🙏",
         pause_hours: 12,
     },
+    human_reply_pause_hours: 12,
 };
 
 const TONES: Tone[] = ["friendly", "professional", "salesy", "formal"];
@@ -97,5 +100,6 @@ export const normalizePromptConfig = (raw: unknown): PromptAutomationConfig => {
             message: str(handover.message, d.handover.message),
             pause_hours: num(handover.pause_hours, d.handover.pause_hours, 0, 720),
         },
+        human_reply_pause_hours: num(r.human_reply_pause_hours, d.human_reply_pause_hours, 0, 720),
     };
 };

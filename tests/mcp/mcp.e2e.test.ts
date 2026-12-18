@@ -94,7 +94,7 @@ describe("MCP endpoint (e2e over HTTP)", () => {
         const { tools } = await mcp.listTools();
         const names = tools.map((t) => t.name);
 
-        expect(tools.length).toBe(175);
+        expect(tools.length).toBe(177);
         // one representative tool per domain
         for (const expected of [
             "wa_list_contacts",

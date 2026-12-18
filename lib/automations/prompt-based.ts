@@ -22,6 +22,8 @@ export type PromptAutomationConfig = {
     active_hours: { enabled: boolean; timezone: string; days: string[]; start: string; end: string }
     excluded_numbers: string[]
     handover: { enabled: boolean; keywords: string[]; message: string; pause_hours: number }
+    /** after a person replies in a chat (dashboard, phone, API, MCP) every bot waits this long there; 0 = never */
+    human_reply_pause_hours: number
 }
 
 export const DEFAULT_PROMPT_CONFIG: PromptAutomationConfig = {
@@ -46,6 +48,7 @@ export const DEFAULT_PROMPT_CONFIG: PromptAutomationConfig = {
         message: "Sure! A team member will reply to you shortly. 🙏",
         pause_hours: 12,
     },
+    human_reply_pause_hours: 12,
 }
 
 /** Merge a stored (possibly partial / old) config over the defaults for the form. */

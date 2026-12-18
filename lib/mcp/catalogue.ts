@@ -127,6 +127,8 @@ export const CATALOGUE: readonly CatalogueTool[] = [
   { name: "crm_list_audiences", title: "List audiences", group: "contacts", level: "read", summary: "List audiences, newest first, with is_group and contact_count (phone contacts, or linked groups for a group audience)." },
   { name: "crm_get_audience", title: "Get an audience", group: "contacts", level: "read", summary: "One audience with a page of its contacts (newest first) and the total count." },
   { name: "crm_list_audience_groups", title: "List an audience's groups", group: "contacts", level: "read", summary: "WhatsApp groups linked to a group audience." },
+  { name: "wa_get_chat_ai", title: "Bot replies for a chat", group: "contacts", level: "read", summary: "Whether bots answer a person: on, off, or paused because someone replied." },
+  { name: "wa_set_chat_ai", title: "Turn bot replies on or off for a chat", group: "contacts", level: "edit", summary: "Turn AI, FAQ and flow replies off for one person, or back on (ends a pause)." },
   { name: "crm_list_contacts", title: "List saved contacts", group: "contacts", level: "read", summary: "Contacts on the Contacts page (saved numbers with the per-contact AI reply switch), newest first." },
   { name: "crm_check_opt_out", title: "Check opt-out", group: "contacts", level: "read", summary: "Is this number opted out (replied STOP, or unsubscribed in an audience)?" },
   { name: "crm_create_audience", title: "Create an audience", group: "contacts", level: "create", summary: "Create an audience." },

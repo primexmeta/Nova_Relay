@@ -1,5 +1,6 @@
 import { getDb } from "../../../../lib/db";
 import { okResult, errResult, type ServiceResult } from "../../../config/src/apiResult";
+import { setChatAi } from "../chatAi/chatAi";
 
 // The Contacts page (whatsapp_contacts): saved numbers with a per-contact switch for AI auto-replies.
 
@@ -67,6 +68,8 @@ export const updateSavedContact = async (
     if (error?.code === "23505") return errResult("conflict", "Another contact in this audience already has this phone number.");
     if (error) return errResult("internal", error.message);
     if (!data) return errResult("not_found", `No contact with id ${id}`);
+    // the switch is the person's bot-reply setting everywhere (Inbox, automations), not only this row
+    if (values.ai_auto_reply !== undefined) await setChatAi(String((data as SavedContactRow).phone_number), Boolean(values.ai_auto_reply));
     return okResult(data as SavedContactRow);
 };
 

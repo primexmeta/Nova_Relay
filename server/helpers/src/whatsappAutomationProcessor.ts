@@ -36,6 +36,7 @@ import { loadBusinessHoursAutomation, handleBusinessHours } from "../../automati
 import { loadAutoTranslationAutomation, translateIncoming } from "../../automations/auto-translation";
 import type { GroupMessageEvent } from "../../automations/group-event";
 import { loadPromptAutomation, gateFor, decide, isAiPaused, pauseAi, generateReply, containsKeyword } from "../../automations/prompt-based";
+import { chatAiBlock, phoneForChatId } from "../../data/src/chatAi/chatAi";
 
 // ---------------------------------------------------------------------------
 // Opt-out keywords
@@ -230,11 +231,19 @@ export const processWhatsAppAutomation = async (
         }
         addDebugStep(env.debugModeOn, trace, "Opted Out Guard", "PASS — contact is not opted out");
 
+        // ── Bot replies off or paused for this chat ───────────────────────────
+        // The owner turned them off for this person, or a person replied here recently (dashboard, phone, API, MCP):
+        // no bot answers. The passive taps below (lead capture, tags, drip enrolment, translation) still run.
+        const chatPhone = await phoneForChatId(from);
+        const quiet = chatPhone ? await chatAiBlock(chatPhone) : null;
+        const quietNow = async () => (chatPhone ? (await chatAiBlock(chatPhone)) !== null : false);
+        addDebugStep(env.debugModeOn, trace, "Chat AI", quiet ? `QUIET — bot replies are ${quiet} for this chat` : "PASS — bot replies are on");
+
         // ── Business hours ────────────────────────────────────────────────────
         // Outside hours this sends the away message and owns the chat -- no AI/FAQ/commands
         // reply on top of it. Checked before the passive taps below so a closed business
         // doesn't also burn an extraction call on messages it's about to short-circuit.
-        if (businessHoursEnabled) {
+        if (businessHoursEnabled && !quiet) {
             const hoursOutcome = await handleBusinessHours(sender, from, senderName, businessHoursAutomation);
             addDebugStep(env.debugModeOn, trace, "Business Hours", hoursOutcome);
             if (hoursOutcome === "blocked") {
@@ -249,7 +258,7 @@ export const processWhatsAppAutomation = async (
         // A pending rating question (sent by the ticker after a ticket resolves) owns the
         // chat for its one reply -- checked before the passive taps so a "4, thanks!" never
         // gets mis-read as a lead or a new support issue.
-        if (feedbackRequestsEnabled) {
+        if (feedbackRequestsEnabled && !quiet) {
             const feedbackOutcome = await handleFeedbackResponse(sender, from, body);
             addDebugStep(env.debugModeOn, trace, "Feedback Response", feedbackOutcome);
             if (feedbackOutcome === "handled") {
@@ -278,6 +287,13 @@ export const processWhatsAppAutomation = async (
         if (autoTranslationEnabled) {
             void translateIncoming(sender, from, body, false, autoTranslationAutomation);
             addDebugStep(env.debugModeOn, trace, "Auto Translation", "dispatched (async, non-blocking)");
+        }
+
+        if (quiet) {
+            log.info(`[AutoWA] Bot replies are ${quiet} for ${from}: not replying`);
+            trace.outcome = "skipped";
+            writeDebugReport(env.debugModeOn, trace);
+            return;
         }
 
         // ── Dedup guard ───────────────────────────────────────────────────────
@@ -481,6 +497,13 @@ export const processWhatsAppAutomation = async (
                 if (cfg.reply_delay_seconds > 0) {
                     addDebugStep(env.debugModeOn, trace, "AI Delay", `Waiting ${cfg.reply_delay_seconds}s before replying`);
                     await new Promise((r) => setTimeout(r, cfg.reply_delay_seconds * 1000));
+                    // a person may have answered (or turned the bot off) while it waited
+                    if (await quietNow()) {
+                        addDebugStep(env.debugModeOn, trace, "Chat AI", "QUIET — a person replied or turned bot replies off during the delay");
+                        trace.outcome = "skipped";
+                        writeDebugReport(env.debugModeOn, trace);
+                        return;
+                    }
                 }
                 // read the live chat (includes replies typed on the phone)
                 const [history, conversationSummary] = await Promise.all([
@@ -499,7 +522,10 @@ export const processWhatsAppAutomation = async (
                     contactIdentifier: from,
                 });
 
-                if (result.text) {
+                if (result.text && (await quietNow())) {
+                    addDebugStep(env.debugModeOn, trace, "Chat AI", "QUIET — a person replied while the AI was writing");
+                    trace.outcome = "skipped";
+                } else if (result.text) {
                     await sendAutoReply(sender, from, body, inboxMessageId, result.text, "ai");
                     log.success(`[AutoAI] Reply sent to ${from} (${sender.channel})`);
                     refreshConversationSummary(from, history).catch(() => {});
@@ -552,6 +578,8 @@ export const processWhatsAppPollVote = async (
             return;
         }
         if (!options[0] || (await isContactOptedOut("whatsapp", chatId))) return;
+        const phone = await phoneForChatId(chatId);
+        if (phone && (await chatAiBlock(phone))) return;
         await handleFaqVote(sender, pollMessageId, options[0]);
     } catch (error) {
         log.error(`[Polls] Vote error for ${chatId}: ${error instanceof Error ? error.message : String(error)}`);

@@ -498,6 +498,19 @@ export const TABLES: Table[] = [
         primaryKey: ["automation_key", "state_key"],
     },
     {
+        name: "ai_chat_settings",
+        comment: "Per chat (by phone number): bot replies turned off by the owner, or paused for a while because a person replied.",
+        columns: {
+            id,
+            // digits only, e.g. 919800000001
+            phone: { type: "text", notNull: true, unique: true },
+            ai_off: { type: "bool", notNull: true, default: false },
+            paused_until: { type: "ts" },
+            pause_reason: { type: "text" },
+            updated_at: nowNN,
+        },
+    },
+    {
         name: "automation_submissions",
         comment: "Something a contact handed in through an automation (giveaway entry, form answers...), shown on its card.",
         columns: {

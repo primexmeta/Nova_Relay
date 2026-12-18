@@ -429,3 +429,44 @@ describe("auto translation", () => {
         expect(r.error).toBe("invalid_input");
     });
 });
+
+describe("per-chat AI switch", () => {
+    test("a chat turned off gets no bot reply; turned back on, the AI answers again", async () => {
+        const { setChatAi } = await import("../../server/data/src/chatAi/chatAi");
+        ai.on = true;
+        await save("prompt_based", PROMPT);
+        const from = contact();
+        await setChatAi(from, false);
+        await dm(from, "Do you have laddoo?");
+        expect(sent).toEqual([]);
+        expect(ai.calls).toEqual([]);
+        await setChatAi(from, true);
+        await dm(from, "Do you have laddoo?");
+        expect(texts()).toEqual(["AI says hi"]);
+    });
+
+    test("a paused chat gets nothing from the AI, commands or business hours; other chats still do", async () => {
+        const { pauseChatAi } = await import("../../server/data/src/chatAi/chatAi");
+        ai.on = true;
+        await save("prompt_based", PROMPT);
+        await save("business_hours", { hours: CLOSED_ALL_WEEK, away_message: "We are closed.", cooldown_hours: 6 });
+        const paused = contact();
+        await pauseChatAi(paused, 2, "You replied in this chat");
+        await dm(paused, "hello");
+        expect(sent).toEqual([]);
+        const other = contact();
+        await dm(other, "hello");
+        expect(sent).toEqual([{ to: other, text: "We are closed." }]);
+    });
+
+    test("an opt-out still works in a chat that is off", async () => {
+        const { setChatAi } = await import("../../server/data/src/chatAi/chatAi");
+        ai.on = true;
+        await save("prompt_based", PROMPT);
+        const from = contact();
+        await setChatAi(from, false);
+        await dm(from, "STOP");
+        await dm(from, "hello");
+        expect(ai.calls).toEqual([]);
+    });
+});

@@ -30,6 +30,9 @@ Link your WhatsApp number by QR code, then run everything from one dashboard:
 
 - **Inbox**: answer chats live, with media, voice notes, replies, reactions and group chats, in a WhatsApp Web layout
   (light and dark, like WhatsApp). Your earlier chats are imported from the phone.
+- **Bot replies per chat**: turn AI and other bot replies off for one chat from the Inbox or Contacts. When you reply
+  yourself (Inbox, your phone, the API or MCP) the bots pause in that chat for 12 hours (set it on the AI card), so they
+  never talk over you
 - **Contacts and audiences**: import from a spreadsheet, group into audiences, export. A default **General** audience
   fills in by itself with everyone on your WhatsApp (saved contacts, chats and every other audience). On Contacts, tick
   people and press **Create audience** to make a new audience or a new WhatsApp group from them.

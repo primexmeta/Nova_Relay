@@ -4,7 +4,7 @@ import { requireOwner } from "@/lib/require-user"
 import { getDb } from "@/lib/db";
 import { setSavedContactAiReply, addSavedContact } from "@/server/data/src/contacts/contacts";
 import { listEveryone } from "@/server/data/src/contacts/everyone";
-import { ensureGeneralAudience } from "@/server/data/src/audiences/general";
+import { setChatAi } from "@/server/data/src/chatAi/chatAi";
 
 // Interfaces for WhatsAppContact
 export interface WhatsAppContact {
@@ -51,6 +51,7 @@ export async function getAllWhatsAppContacts() {
       name: p.name,
       created_at: p.created_at ?? undefined,
       ai_auto_reply: p.ai_auto_reply,
+      ai_paused_until: p.ai_paused_until,
       email: p.email,
       company_name: p.company_name,
       audiences: p.audiences.map((a) => a.name),
@@ -62,28 +63,18 @@ export async function getAllWhatsAppContacts() {
   }
 }
 
-// Toggle AI auto-reply for WhatsApp contact
+// AI Auto Reply on the Contacts page: bot replies for this person's chat (the same rule as the Inbox switch)
 export async function toogleOnAiReply(contactId: string, enabled: boolean) {
     await requireOwner()
-  // someone only in audiences ("p:<digits>"): save them as a contact (under General) with the switch set
-  if (contactId.startsWith("p:")) {
-    const phone = contactId.slice(2).replace(/\D/g, "");
-    const audienceId = await ensureGeneralAudience();
-    if (!phone || !audienceId) return null;
-    const { data: known } = await getDb().from("whatsapp_audience_contacts").select("name").eq("phone_number", phone).not("name", "is", null).limit(1).maybeSingle();
-    const added = await addSavedContact({ audience_id: audienceId, phone_number: phone, name: (known as { name?: string } | null)?.name ?? null, ai_auto_reply: Boolean(enabled) });
-    if (added.error !== undefined) {
-      console.error("Error saving contact for AI auto-reply:", added.message);
-      return null;
-    }
-    return added.data;
+  let phone: string | null = null;
+  if (contactId.startsWith("p:")) phone = contactId.slice(2);
+  else {
+    const { data } = await getDb().from("whatsapp_contacts").select("phone_number").eq("id", contactId).maybeSingle();
+    phone = (data as { phone_number?: string } | null)?.phone_number ?? null;
+    if (phone) await setSavedContactAiReply(contactId, enabled);
   }
-  const result = await setSavedContactAiReply(contactId, enabled);
-  if (result.error !== undefined) {
-    console.error("Error updating AI auto-reply setting:", result.message);
-    return null;
-  }
-  return result.data;
+  if (!phone) return null;
+  return setChatAi(phone, enabled);
 }
 
 // Add WhatsApp Contact

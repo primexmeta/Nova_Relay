@@ -8,7 +8,7 @@ import {
     updateGroupSendingLogStatus,
     getWhatsappLogs
 } from "../../data";
-import { getIsClientReady, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
+import { automatedSend, getIsClientReady, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
 import { replaceTemplateVariables, formatPhoneNumber } from "./templateUtils";
 import { updateDelayRange } from "./schedulerState";
 
@@ -175,14 +175,15 @@ export const task = async (): Promise<void> => {
             let sentMessage;
             if (template.media_url) {
                 const media = await mediaFromUrl(template.media_url);
-                sentMessage = await sendMessageWithRetry(whatsappClient, phoneNumber, media, {
+                // a campaign is not a person replying: marked so it does not pause the bot in this chat
+                sentMessage = await automatedSend(messageBody, () => sendMessageWithRetry(whatsappClient, phoneNumber, media, {
                     caption: messageBody || undefined,
                     sendSeen: false
-                });
+                }));
             } else {
-                sentMessage = await sendMessageWithRetry(whatsappClient, phoneNumber, messageBody, {
+                sentMessage = await automatedSend(messageBody, () => sendMessageWithRetry(whatsappClient, phoneNumber, messageBody, {
                     sendSeen: false
-                });
+                }));
             }
 
             log.success(`Message sent to ${contact.name}`);

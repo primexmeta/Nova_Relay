@@ -17,6 +17,7 @@ export {
     isBrokenPageError,
     recoverWhatsAppSession,
 } from "./src/whatsapp";
+export { automatedSend, noteAutomatedText, noteAutomatedId, wasAutomatedSend } from "./src/automatedSends";
 export { generateToken, verifyToken, resolveCaller, authenticateJWT, requireAuth, isOwnerApiKey, currentMcpApiKey, callerFromToken } from "./src/jwt";
 export { SCOPES, ALL_SCOPES, isScope, parseScopes, hasScope, requireScope, isPublicKeyRoute, PUBLIC_KEY_ROUTES, sendError } from "./src/scopes";
 export type { Scope, CallerKind, RequestCaller } from "./src/scopes";

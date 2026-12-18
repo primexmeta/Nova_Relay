@@ -15,6 +15,8 @@ import {
     unlinkAudienceGroup,
 } from "../../../data/src/audiences/audiences";
 import { listSavedContacts, addSavedContact, setSavedContactAiReply } from "../../../data/src/contacts/contacts";
+import { getChatAi, setChatAi } from "../../../data/src/chatAi/chatAi";
+import { errResult, okResult } from "../../../config/src/apiResult";
 import { checkOptOut, markOptedOut } from "../../../data/src/optOuts/optOuts";
 import { registerCampaignTools } from "./campaignTools";
 
@@ -157,6 +159,34 @@ export const registerCrmTools = (server: McpServer): void => {
         description: "Remove one WhatsApp group from a group audience. The group itself is not touched.",
         inputSchema: { audience_id: z.string(), group_id: z.string() },
         handler: ({ audience_id, group_id }) => unlinkAudienceGroup(audience_id, group_id),
+    });
+
+    // ── Bot replies per chat ────────────────────────────────────────────────────────────────────────────────────
+    defineTool(server, {
+        name: "wa_get_chat_ai",
+        title: "Bot replies for a chat",
+        description:
+            "Whether bots (AI replies, FAQ, flows and the other reply automations) answer this person: on, off (turned off for them) or paused (a person replied in the chat, so bots wait until paused_until).",
+        inputSchema: { phone: z.string().describe("Phone number with country code, or a chat id like 919800000001@c.us") },
+        handler: async ({ phone }) => {
+            const ai = await getChatAi(phone);
+            return ai ? okResult(ai) : errResult("invalid_input", "Give a phone number with country code (not a group).");
+        },
+    });
+
+    defineTool(server, {
+        name: "wa_set_chat_ai",
+        title: "Turn bot replies on or off for a chat",
+        description:
+            "Turn bot replies (AI, FAQ, flows) off for one person until turned back on, or on again (which also ends a pause). Note: any message a person sends in a chat (dashboard, phone, API, MCP) already pauses the bots there for the hours set on the AI card.",
+        inputSchema: {
+            phone: z.string().describe("Phone number with country code, or a chat id like 919800000001@c.us"),
+            on: z.boolean().describe("true: bots answer this person; false: they stay quiet in this chat"),
+        },
+        handler: async ({ phone, on }) => {
+            const ai = await setChatAi(phone, on);
+            return ai ? okResult(ai) : errResult("invalid_input", "Give a phone number with country code (not a group).");
+        },
     });
 
     // ── Contacts page (T111-T113) ───────────────────────────────────────────────────────────────────────────────

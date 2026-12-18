@@ -34,6 +34,8 @@ export interface WhatsAppContact extends BaseContact {
   /** the audiences this number is in (General first) */
   audiences?: string[];
   email?: string | null;
+  /** bots are paused for this person (someone replied) until then */
+  ai_paused_until?: string | null;
 }
 
 const PAGE = 200;
@@ -267,7 +269,7 @@ export function ContactTable({
                     </TableCell>
                     {onToggleAiReply && (
                       <TableCell className="px-4 py-2.5 text-center">
-                        <div className="flex items-center justify-center">
+                        <div className="flex flex-col items-center justify-center gap-0.5">
                           <Switch
                             checked={contact.ai_auto_reply || false}
                             onCheckedChange={() =>
@@ -275,6 +277,11 @@ export function ContactTable({
                             }
                             disabled={isLoading}
                           />
+                          {contact.ai_paused_until && contact.ai_auto_reply && (
+                            <span className="text-[10px] text-amber-700 dark:text-amber-300" title="Someone replied in this chat, so bots wait">
+                              paused until {formatTs(contact.ai_paused_until)}
+                            </span>
+                          )}
                         </div>
                       </TableCell>
                     )}

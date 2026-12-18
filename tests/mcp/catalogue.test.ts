@@ -29,17 +29,17 @@ afterAll(async () => {
     await server?.close();
 });
 
-test("tools/list is exactly the catalogue (175 tools)", () => {
+test("tools/list is exactly the catalogue (177 tools)", () => {
     const names = listed.map((t) => t.name);
-    expect(names.length).toBe(175);
-    expect(TOOL_NAMES.length).toBe(175);
+    expect(names.length).toBe(177);
+    expect(TOOL_NAMES.length).toBe(177);
     expect(new Set(names)).toEqual(new Set(TOOL_NAMES));
 });
 
 test("the hidden registered tools are exactly the aliases, and every alias points into the catalogue", () => {
     const hidden = registered.filter((n) => !TOOL_NAMES.includes(n));
     expect(new Set(hidden)).toEqual(new Set(Object.keys(TOOL_ALIASES)));
-    expect(registered.length).toBe(184);
+    expect(registered.length).toBe(186);
     for (const target of Object.values(TOOL_ALIASES)) expect(TOOL_NAMES).toContain(target);
 });
 
@@ -54,7 +54,7 @@ test("every entry has a known group and level, a title and a one-line summary; n
         expect(t.summary).not.toMatch(/\n/);
     }
     const counts = Object.fromEntries(LEVELS.map((l) => [l, CATALOGUE.filter((t) => t.level === l).length]));
-    expect(counts).toEqual({ read: 80, create: 27, edit: 55, delete: 13 });
+    expect(counts).toEqual({ read: 81, create: 27, edit: 56, delete: 13 });
 });
 
 test("annotations follow the level", () => {
@@ -69,7 +69,7 @@ test("helpers", () => {
     expect(normalizeTools(["wa_send_text", "nope", "wa_list_chats", "wa_send_text", "wa_list_inbox_messages", 3])).toEqual(["wa_list_chats", "wa_send_text"]);
     expect(normalizeTools("wa_send_text")).toEqual([]);
     expect(toolInfo("automation_upsert_flow")?.name).toBe("automation_save_flow");
-    expect(readTools().length).toBe(80);
+    expect(readTools().length).toBe(81);
     expect(summariseTools([])).toBe("No tools");
-    expect(summariseTools(["wa_list_chats", "wa_send_text"])).toBe("2 of 175 tools · read, create");
+    expect(summariseTools(["wa_list_chats", "wa_send_text"])).toBe("2 of 177 tools · read, create");
 });

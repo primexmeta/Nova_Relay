@@ -29,6 +29,7 @@ import {
 } from "@/lib/inbox/types"
 import { START_INDEX, selectLists, selectVisible, useInbox } from "./store"
 import { QueuedBubbles, useQueuedMessages } from "./queued-messages"
+import { ChatAiNote, ChatAiPill, useChatAi } from "./chat-ai-toggle"
 import { MessageBubble, type BubbleActions } from "./message-bubble"
 import { AttachMenu } from "./attach-menu"
 import type { ComposeInput } from "@/app/inbox-actions"
@@ -80,6 +81,8 @@ export function ChatWindow({ db }: { db: DbClient }) {
      *  index can land short while a picture or link preview is still growing), again on the next frames */
     // what the AI assistant, the API or MCP queued for this person: shown under the last message with a countdown
     const queued = useQueuedMessages(db, conversation && !conversation.is_group ? conversation.phone ?? conversation.chat_id : null)
+    // bot replies (AI, FAQ, flows) for this person: header pill and the note above the message box
+    const chatAi = useChatAi(conversation && !conversation.is_group ? conversation.phone ?? conversation.chat_id : null)
     const toBottom = useCallback(() => {
         const go = () => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; else virtuoso.current?.scrollToIndex({ index: "LAST", align: "end" }) }
         go(); requestAnimationFrame(() => { go(); requestAnimationFrame(go) })
@@ -272,7 +275,7 @@ export function ChatWindow({ db }: { db: DbClient }) {
             onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false) }}
             onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files?.[0]; if (f && !conversation.blocked) setDroppedFile(f) }}
         >
-            <ChatHeader onSelect={() => setPicked(new Set())} conversation={conversation} onBack={() => select(null)} onSearch={() => setSearchOpen((v) => !v)} />
+            <ChatHeader chatAi={chatAi} onSelect={() => setPicked(new Set())} conversation={conversation} onBack={() => select(null)} onSearch={() => setSearchOpen((v) => !v)} />
 
             {searchOpen && (
                 <ChatSearch db={db} conversationId={conversation.id}
@@ -369,11 +372,14 @@ export function ChatWindow({ db }: { db: DbClient }) {
                     <UnblockButton conversation={conversation} />
                 </div>
             ) : (
+                <>
+                <ChatAiNote chat={chatAi} />
                 <Composer key={conversation.id} conversation={conversation}
                     replyTo={replyTo} onCancelReply={() => setReplyTo(null)}
                     editing={editing} onCancelEdit={() => setEditing(null)}
                     droppedFile={droppedFile} onDroppedFileTaken={() => setDroppedFile(null)}
-                    onSent={() => { pinned.current = true; toBottom() }} />
+                    onSent={() => { pinned.current = true; toBottom(); setTimeout(() => void chatAi.reload(), 4500) }} />
+                </>
             )}
 
             <DeleteDialog m={deleting} onClose={() => setDeleting(null)} />
@@ -441,7 +447,7 @@ function ChatSearch({ db, conversationId, onQuery, onClose, onPick }: {
 
 // ─── header + contact actions ────────────────────────────────────────────────
 
-function ChatHeader({ conversation, onBack, onSearch, onSelect }: { conversation: Conversation; onBack: () => void; onSearch: () => void; onSelect: () => void }) {
+function ChatHeader({ conversation, onBack, onSearch, onSelect, chatAi }: { conversation: Conversation; onBack: () => void; onSearch: () => void; onSelect: () => void; chatAi: ReturnType<typeof useChatAi> }) {
     const lists = useInbox(useShallow(selectLists))
     const [themeOpen, setThemeOpen] = useState(false)
     const setInfoOpen = useInbox((s) => s.setInfoOpen)
@@ -475,6 +481,7 @@ function ChatHeader({ conversation, onBack, onSearch, onSelect }: { conversation
                 </span>
             </button>
 
+            {!conversation.is_group && <ChatAiPill chat={chatAi} />}
             <Button variant="ghost" size="icon" className="h-9 w-9" onClick={onSearch} aria-label="Search this chat" title="Search this chat">
                 <Search className="h-4 w-4" />
             </Button>

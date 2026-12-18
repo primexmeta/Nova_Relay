@@ -1,5 +1,5 @@
 import type { Client } from "whatsapp-web.js";
-import { log, sendMessageWithRetry } from "../../config";
+import { automatedSend, log, sendMessageWithRetry } from "../../config";
 import { insertAutoReplyLog } from "../../data";
 import { isOptedOut } from "../../data/src/optOuts/optOuts";
 import { getAutomation, getAutomationState, setAutomationState } from "../store";
@@ -50,7 +50,7 @@ export const sendItem = async (
             continue;
         }
         try {
-            await sendMessageWithRetry(client, chatId, text);
+            await automatedSend(text, () => sendMessageWithRetry(client, chatId, text));
             sent++;
             await insertAutoReplyLog({
                 platform: "whatsapp",

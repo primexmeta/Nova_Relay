@@ -189,6 +189,13 @@ export function PromptAutomationEditor({ initialConfig, initialEnabled, initialC
                                 <Textarea value={config.fallback_message} onChange={e => set("fallback_message", e.target.value)} rows={2} className="text-sm rounded-lg" />
                             )}
                         </Section>
+                        <Section icon={UserRound} tint="bg-emerald-500/10 text-emerald-600" title="When you reply yourself" subtitle="A reply from you (Inbox, your phone, the API or MCP) pauses AI, FAQ and flow replies in that chat, so they do not talk over you">
+                            <Field label="Pause bots in that chat for (hours, 0 = never pause)">
+                                <Input type="number" min={0} max={720} value={config.human_reply_pause_hours}
+                                    onChange={e => set("human_reply_pause_hours", Number(e.target.value))} className="h-9 text-sm w-32" />
+                            </Field>
+                            <p className="text-[11px] text-muted-foreground">Each chat in the Inbox has an AI on / paused / off switch in its header to resume early or turn bots off for that person. Campaign messages and the bots&apos; own replies do not pause anything.</p>
+                        </Section>
                         <Section icon={UserRound} tint="bg-emerald-500/10 text-emerald-600" title="Human handover" subtitle="Let customers ask for a real person — the AI pauses for that chat">
                             <ToggleRow label="Enable handover" checked={config.handover.enabled} onChange={v => setHandover({ enabled: v })} />
                             {config.handover.enabled && (

@@ -1,10 +1,11 @@
 import { MessageMedia, Poll, type Client } from "whatsapp-web.js";
-import { log, mediaFromUrl, sendMessageWithRetry } from "../config";
+import { automatedSend, log, mediaFromUrl, sendMessageWithRetry } from "../config";
 import type { ChatSender, SendOptions, SentMessage } from "./types";
 
 const idOf = (sent: unknown): string | undefined => (sent as { id?: { _serialized?: string } } | undefined)?.id?._serialized;
 
-/** The QR-linked number (whatsapp-web.js) as a ChatSender. */
+/** The QR-linked number (whatsapp-web.js) as a ChatSender. Automations send through it, so every send is marked as
+ * automated (a person's own reply pauses the bot for that chat; these must not). */
 export const webSender = (client: Client): ChatSender => ({
     channel: "web",
 
@@ -12,14 +13,14 @@ export const webSender = (client: Client): ChatSender => ({
         const options: Record<string, unknown> = {};
         if (opts?.quotedMessageId) options.quotedMessageId = opts.quotedMessageId;
         if (opts?.mentions?.length) options.mentions = opts.mentions;
-        const sent = await sendMessageWithRetry(client, chatId, text, Object.keys(options).length ? options : undefined);
+        const sent = await automatedSend(text, () => sendMessageWithRetry(client, chatId, text, Object.keys(options).length ? options : undefined));
         return { id: idOf(sent) };
     },
 
     async sendMediaUrl(chatId: string, url: string, caption?: string): Promise<SentMessage> {
         try {
             const media = await mediaFromUrl(url);
-            const sent = await sendMessageWithRetry(client, chatId, media, caption ? { caption } : undefined);
+            const sent = await automatedSend(caption ?? "", () => sendMessageWithRetry(client, chatId, media, caption ? { caption } : undefined));
             return { id: idOf(sent) };
         } catch (e) {
             log.error(`[web] media ${url}: ${e instanceof Error ? e.message : e}`);
@@ -30,7 +31,7 @@ export const webSender = (client: Client): ChatSender => ({
 
     async sendMenu(chatId: string, title: string, labels: string[], opts?: { multiple?: boolean }): Promise<SentMessage> {
         const poll = new Poll(title, labels, { allowMultipleAnswers: !!opts?.multiple, messageSecret: undefined });
-        const sent = await sendMessageWithRetry(client, chatId, poll);
+        const sent = await automatedSend(title, () => sendMessageWithRetry(client, chatId, poll));
         return { id: idOf(sent) };
     },
 
