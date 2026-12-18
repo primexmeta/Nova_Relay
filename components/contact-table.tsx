@@ -12,7 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Plus, MessageCircle, ListPlus } from "lucide-react";
+import { Plus, MessageCircle, ListPlus, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { formatTs } from "@/components/log-table";
 
 export interface BaseContact {
@@ -30,7 +31,12 @@ export interface WhatsAppContact extends BaseContact {
   subscription_status?: string;
   source?: string | null;
   ai_auto_reply?: boolean;
+  /** the audiences this number is in (General first) */
+  audiences?: string[];
+  email?: string | null;
 }
+
+const PAGE = 200;
 
 interface ContactTableProps {
   contacts: WhatsAppContact[];
@@ -58,9 +64,29 @@ export function ContactTable({
   const selected = selectedIds ?? ownSelected;
   const setSelected = onSelectedIdsChange ?? setOwnSelected;
   const selectable = Boolean(onCreateAudience);
-  const allTicked = contacts.length > 0 && contacts.every((c) => selected.has(c.id));
-  const someTicked = !allTicked && contacts.some((c) => selected.has(c.id));
-  const toggleAll = () => setSelected(allTicked ? new Set() : new Set(contacts.map((c) => c.id)));
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const term = search.trim().toLowerCase();
+  const digits = term.replace(/\D/g, "");
+  const shown = term
+    ? contacts.filter(
+        (c) =>
+          (c.name ?? "").toLowerCase().includes(term) ||
+          (c.email ?? "").toLowerCase().includes(term) ||
+          (digits.length > 0 && c.phone_number.includes(digits)) ||
+          (c.audiences ?? []).some((a) => a.toLowerCase().includes(term)),
+      )
+    : contacts;
+  const visible = shown.slice(0, limit);
+  const allTicked = shown.length > 0 && shown.every((c) => selected.has(c.id));
+  const someTicked = !allTicked && shown.some((c) => selected.has(c.id));
+  // select-all picks everyone the search shows, not only the rows drawn so far
+  const toggleAll = () => {
+    const next = new Set(selected);
+    if (allTicked) shown.forEach((c) => next.delete(c.id));
+    else shown.forEach((c) => next.add(c.id));
+    setSelected(next);
+  };
   const toggleOne = (id: string) => {
     const next = new Set(selected);
     if (next.has(id)) next.delete(id);
@@ -68,7 +94,8 @@ export function ContactTable({
     setSelected(next);
   };
   const pickedCount = contacts.filter((c) => selected.has(c.id)).length;
-  const columns = 3 + (onToggleAiReply ? 1 : 0) + (selectable ? 1 : 0);
+  const hasAudiences = contacts.some((c) => c.audiences !== undefined);
+  const columns = 3 + (hasAudiences ? 1 : 0) + (onToggleAiReply ? 1 : 0) + (selectable ? 1 : 0);
 
 
   const handleToggle = async (contactId: string, currentValue: boolean) => {
@@ -100,6 +127,7 @@ export function ContactTable({
               <h1 className="text-lg font-bold text-white">WhatsApp Contacts</h1>
               <p className="text-white/80 text-sm">
                 {contacts.length} contact{contacts.length !== 1 ? "s" : ""}
+                {hasAudiences && " · everyone in your contacts and audiences"}
               </p>
             </div>
           </div>
@@ -129,6 +157,27 @@ export function ContactTable({
         </div>
       </div>
 
+      {contacts.length > 0 && (
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setLimit(PAGE);
+            }}
+            placeholder="Search by name, number, email or audience"
+            className="pl-9"
+            aria-label="Search contacts"
+          />
+          {term && (
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+              {shown.length} of {contacts.length}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Table */}
       <div className="border border-border rounded-xl bg-card overflow-hidden">
         <Table>
@@ -148,6 +197,7 @@ export function ContactTable({
               <TableHead className="px-4 py-2.5 text-xs font-semibold">
                 Phone Number
               </TableHead>
+              {hasAudiences && <TableHead className="px-4 py-2.5 text-xs font-semibold">Audiences</TableHead>}
               <TableHead className="px-4 py-2.5 text-xs font-semibold">Created</TableHead>
               {onToggleAiReply && (
                 <TableHead className="px-4 py-2.5 text-xs font-semibold text-center">
@@ -157,17 +207,17 @@ export function ContactTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {contacts.length === 0 ? (
+            {shown.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell
                   colSpan={columns}
                   className="px-4 py-10 text-center text-sm text-muted-foreground"
                 >
-                  {emptyMessage || "No WhatsApp contacts found."}
+                  {term ? "Nobody matches that search." : emptyMessage || "No WhatsApp contacts found."}
                 </TableCell>
               </TableRow>
             ) : (
-              contacts.map((contact) => {
+              visible.map((contact) => {
                 const isLoading = loadingToggles.has(contact.id);
                 
                 return (
@@ -185,12 +235,31 @@ export function ContactTable({
                       <span className="font-medium text-foreground text-sm">
                         {contact.name || "—"}
                       </span>
+                      {contact.email && <span className="block text-xs text-muted-foreground">{contact.email}</span>}
                     </TableCell>
                     <TableCell className="px-4 py-2.5">
                       <span className="font-mono text-xs text-muted-foreground">
                         {contact.phone_number}
                       </span>
                     </TableCell>
+                    {hasAudiences && (
+                      <TableCell className="px-4 py-2.5">
+                        <div className="flex flex-wrap justify-center gap-1">
+                          {(contact.audiences ?? []).length === 0 ? (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          ) : (
+                            (contact.audiences ?? []).map((a) => (
+                              <span key={a} className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                {a}
+                              </span>
+                            ))
+                          )}
+                          {contact.subscription_status === "unsubscribed" && (
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-500/15 dark:text-red-300">Unsubscribed</span>
+                          )}
+                        </div>
+                      </TableCell>
+                    )}
                     <TableCell className="px-4 py-2.5">
                       <span className="text-xs text-muted-foreground">
                         {formatTs(contact.created_at || null) || "—"}
@@ -215,6 +284,14 @@ export function ContactTable({
             )}
           </TableBody>
         </Table>
+        {shown.length > visible.length && (
+          <div className="flex items-center justify-center gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+            Showing {visible.length} of {shown.length}
+            <Button variant="outline" size="sm" onClick={() => setLimit((n) => n + PAGE * 5)}>
+              Show more
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
