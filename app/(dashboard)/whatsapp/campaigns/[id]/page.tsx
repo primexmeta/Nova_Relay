@@ -1,4 +1,7 @@
-import { getWhatsAppCampaignDetails } from "@/app/whatsapp-actions"
+import { getWhatsAppCampaignDetails, getWhatsAppCampaignPollResults } from "@/app/whatsapp-actions"
+import { CampaignPollResults } from "@/components/campaign-poll-results"
+import { TemplateItemBubble } from "@/components/templates/template-item-bubble"
+import { isTemplateType } from "@/lib/templates/message-types"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { WhatsAppCampaignStatus } from "@/components/whatsapp-campaign-status"
@@ -31,7 +34,11 @@ export default async function WhatsAppCampaignDetailPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
-  const { campaign, stats, logs } = await getWhatsAppCampaignDetails(id)
+  const [{ campaign, stats, logs }, pollResults] = await Promise.all([getWhatsAppCampaignDetails(id), getWhatsAppCampaignPollResults(id)])
+  const templateType = isTemplateType(campaign.whatsapp_templates?.message_type) ? campaign.whatsapp_templates.message_type : 'text'
+  const templateItem = templateType !== 'text' && campaign.whatsapp_templates?.payload && typeof campaign.whatsapp_templates.payload === 'object'
+    ? (campaign.whatsapp_templates.payload as Record<string, unknown>)
+    : null
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -242,7 +249,7 @@ export default async function WhatsAppCampaignDetailPage({
       </div>
 
       {/* Message Template Preview */}
-      {campaign.whatsapp_templates?.message_body && (
+      {(campaign.whatsapp_templates?.message_body || templateItem) && (
         <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
           <div className="px-6 py-5 border-b border-border bg-gradient-to-r from-gray-50/50 to-transparent">
             <div className="flex items-center gap-3">
@@ -256,14 +263,23 @@ export default async function WhatsAppCampaignDetailPage({
             <div className="relative max-w-md">
               <div className="absolute -left-3 top-0 bottom-0 w-1 bg-gradient-to-b from-[#25D366] to-[#128C7E] rounded-full"></div>
               <div className="p-5 bg-gradient-to-br from-[#25D366]/5 to-transparent rounded-xl border border-[#25D366]/10">
-                <p className="text-sm whitespace-pre-wrap text-foreground leading-relaxed">
-                  {campaign.whatsapp_templates.message_body}
-                </p>
+                {campaign.whatsapp_templates?.message_body && (
+                  <p className="text-sm whitespace-pre-wrap text-foreground leading-relaxed">
+                    {campaign.whatsapp_templates.message_body}
+                  </p>
+                )}
+                {templateItem && (
+                  <div className={`max-w-xs bg-white rounded-lg shadow-sm overflow-hidden ${campaign.whatsapp_templates?.message_body ? 'mt-4' : ''}`}>
+                    <TemplateItemBubble type={templateType} payload={templateItem} time="" />
+                  </div>
+                )}
               </div>
             </div>
           </div>
         </div>
       )}
+
+      {pollResults && <CampaignPollResults results={pollResults} />}
 
       {/* Sending Log */}
       <div className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">

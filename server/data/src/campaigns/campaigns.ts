@@ -77,7 +77,7 @@ export const getCampaignDetails = async (
     campaignId: string,
     opts: { logLimit?: number } = {}
 ): Promise<ServiceResult<{
-    campaign: CampaignRow & { whatsapp_audiences: { name: string } | null; whatsapp_templates: { name: string; message_body: string | null } | null };
+    campaign: CampaignRow & { whatsapp_audiences: { name: string } | null; whatsapp_templates: { name: string; message_body: string | null; message_type: string | null; payload: unknown } | null };
     stats: CampaignStats;
     logs: (SendingLogRow & { whatsapp_contacts: { phone_number: string; name: string | null } | null })[];
 }>> => {
@@ -86,7 +86,7 @@ export const getCampaignDetails = async (
     const row = found.data;
     const [{ data: audience }, { data: template }, { data: logRows, error: logError }] = await Promise.all([
         row.audience_id ? db().from("whatsapp_audiences").select("name").eq("id", row.audience_id).maybeSingle() : Promise.resolve({ data: null }),
-        row.template_id ? db().from("whatsapp_templates").select("name, message_body").eq("id", row.template_id).maybeSingle() : Promise.resolve({ data: null }),
+        row.template_id ? db().from("whatsapp_templates").select("name, message_body, message_type, payload").eq("id", row.template_id).maybeSingle() : Promise.resolve({ data: null }),
         db().from("whatsapp_sending_log").select("*").eq("campaign_id", campaignId).order("created_at", { ascending: false }),
     ]);
     if (logError) return errResult("internal", logError.message);

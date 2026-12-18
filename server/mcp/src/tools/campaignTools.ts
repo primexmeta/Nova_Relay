@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { defineTool } from "../helpers";
 import { listTemplates, getTemplate, createTemplate, updateTemplate, deleteTemplate } from "../../../data/src/templates/templates";
+import { getCampaignPollResults } from "../../../data/src/campaigns/pollVotes";
+import { errResult, okResult } from "../../../config/src/apiResult";
 import { saveMediaFromUrl } from "../../../data/src/media/media";
 import {
     listCampaignsWithStats,
@@ -35,7 +37,18 @@ export const registerCampaignTools = (server: McpServer): void => {
     const templateFields = {
         description: z.string().max(1000).nullable().optional(),
         message_body: z.string().max(65536).nullable().optional().describe("Text with {{name}}, {{company_name}} or custom-field placeholders"),
-        media_url: z.string().max(2000).nullable().optional().describe("A /files/... URL from crm_upload_media, or a public https URL"),
+        media_url: z.string().max(2000).nullable().optional().describe("A /files/... URL from crm_upload_media, or a public https URL (text templates only)"),
+        message_type: z
+            .enum(["text", "poll", "event", "location", "contact"])
+            .optional()
+            .describe("text (default) = message_body with optional media. poll, event, location, contact = sends message_body first (if any), then the item in payload"),
+        payload: z
+            .record(z.string(), z.unknown())
+            .nullable()
+            .optional()
+            .describe(
+                'For poll: {question, options: ["2-12 options"], allow_multiple?}. event: {name, start (ISO date-time), end?, description?, location?, call?: "none"|"voice"|"video"}. location: {latitude, longitude, name?, address?, url?}. contact: {name, phone (with country code), company?, email?}',
+            ),
     };
 
     defineTool(server, {
@@ -89,6 +102,17 @@ export const registerCampaignTools = (server: McpServer): void => {
         description: "A campaign with its audience and template names, stats and its sending log (newest first, each row with the recipient).",
         inputSchema: { campaign_id: z.string(), log_limit: z.number().int().min(0).max(5000).optional().describe("Log rows to return, default 200") },
         handler: ({ campaign_id, log_limit }) => getCampaignDetails(campaign_id, { logLimit: log_limit ?? 200 }),
+    });
+
+    defineTool(server, {
+        name: "crm_get_campaign_poll_results",
+        title: "Get a campaign's poll results",
+        description: "Votes on the poll a campaign sent: each option with its count, how many people voted, and the latest voters.",
+        inputSchema: { campaign_id: z.string() },
+        handler: async ({ campaign_id }) => {
+            const r = await getCampaignPollResults(campaign_id);
+            return r ? okResult(r) : errResult("not_found", "This campaign did not send a poll, or nobody has voted yet");
+        },
     });
 
     defineTool(server, {

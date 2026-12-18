@@ -535,6 +535,9 @@ export const initializeWhatsAppClient = (executablePath: string | undefined = re
             // only votes on polls we sent (FAQ menus in DMs, quiz/poll activities in groups)
             if (!parent?.fromMe || !parent.to || !vote.voter) return;
             const options = (vote.selectedOptions ?? []).map((o) => o.name);
+            // a poll a campaign sent: keep the answer for the campaign's results
+            const { recordCampaignPollVote } = await import("../../data/src/campaigns/pollVotes");
+            if (await recordCampaignPollVote(parent.id._serialized, parent.to, vote.voter, options)) return;
             await processWhatsAppPollVote(parent.to, parent.id._serialized, vote.voter, options);
         } catch (error) {
             log.error(`Error handling poll vote: ${error instanceof Error ? error.message : String(error)}`);

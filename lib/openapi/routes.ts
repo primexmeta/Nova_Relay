@@ -43,6 +43,9 @@ const b = (name: string, description?: string, required = false): Field => ({ na
 const a = (name: string, description?: string, required = false): Field => ({ name, type: "array", required, description })
 const o = (name: string, description?: string, required = false): Field => ({ name, type: "object", required, description })
 
+const TEMPLATE_PAYLOAD_NOTES =
+  'With a message_type other than text, message_body (if any) is sent first as its own message, then the item. payload for poll: {"question", "options": [2-12], "allow_multiple"}; event: {"name", "start" (ISO date-time), "end", "description", "location", "call": "none"|"voice"|"video"}; location: {"latitude", "longitude", "name", "address", "url"}; contact: {"name", "phone" (with country code), "company", "email"}.'
+
 const limit = i("limit", "Page size")
 const offset = i("offset", "Rows to skip")
 const page = [i("page", "Page number, from 1"), i("page_size", "1-200")]
@@ -183,8 +186,8 @@ export const ROUTES: RouteDoc[] = [
   // Templates and media
   { method: "GET", path: "/v1/templates", tag: "Templates", summary: "List templates", scope: "read" },
   { method: "GET", path: "/v1/templates/:id", tag: "Templates", summary: "One template", scope: "read" },
-  { method: "POST", path: "/v1/templates", tag: "Templates", summary: "Create a template", scope: "write", body: [S("name"), s("description"), s("message_body"), s("media_url")] },
-  { method: "PATCH", path: "/v1/templates/:id", tag: "Templates", summary: "Update a template (only the fields given)", scope: "write", body: [s("name"), s("description"), s("message_body"), s("media_url")] },
+  { method: "POST", path: "/v1/templates", tag: "Templates", summary: "Create a template", scope: "write", body: [S("name"), s("description"), s("message_body"), s("media_url", "text templates only"), s("message_type", "text (default), poll, event, location or contact"), o("payload", "the poll, event, location or contact card; see the notes")], notes: TEMPLATE_PAYLOAD_NOTES },
+  { method: "PATCH", path: "/v1/templates/:id", tag: "Templates", summary: "Update a template (only the fields given)", scope: "write", body: [s("name"), s("description"), s("message_body"), s("media_url"), s("message_type"), o("payload")], notes: TEMPLATE_PAYLOAD_NOTES },
   { method: "DELETE", path: "/v1/templates/:id", tag: "Templates", summary: "Delete a template", scope: "admin", deletes: true },
   {
     method: "POST", path: "/v1/media", tag: "Templates", summary: "Upload a file and get a /files/... URL", scope: "write", bodyType: "multipart",
@@ -194,6 +197,7 @@ export const ROUTES: RouteDoc[] = [
 
   // Campaigns
   { method: "GET", path: "/v1/campaigns", tag: "Campaigns", summary: "List campaigns with stats", scope: "read", query: [s("status"), limit] },
+  { method: "GET", path: "/v1/campaigns/:id/poll-results", tag: "Campaigns", summary: "Votes on the poll a campaign sent", scope: "read", notes: "404 when the campaign did not send a poll and nobody voted." },
   { method: "GET", path: "/v1/campaigns/:id", tag: "Campaigns", summary: "Campaign details, stats and send log", scope: "read", query: [i("log_limit")] },
   { method: "POST", path: "/v1/campaigns/preflight", tag: "Campaigns", summary: "Check an audience before scheduling", scope: "read", body: [S("audience_id"), S("template_id")], notes: "Reports how many contacts would be sent to and how many are opted out." },
   {

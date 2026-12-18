@@ -265,7 +265,7 @@ export const TABLES: Table[] = [
     },
     {
         name: "whatsapp_templates",
-        comment: "A reusable campaign message: body text with {{placeholders}} and an optional media attachment URL.",
+        comment: "A reusable campaign message: body text with {{placeholders}} and an optional media attachment URL, or a poll, event, location or contact card (message_type + payload; the body is then sent first, as its own message).",
         columns: {
             id,
             name: { type: "text", notNull: true },
@@ -273,6 +273,8 @@ export const TABLES: Table[] = [
             message_body: { type: "text" },
             status: { type: "text", default: "draft" },
             media_url: { type: "text" },
+            message_type: { type: "text", notNull: true, default: "text" },
+            payload: { type: "json" },
             created_at: nowNN,
             updated_at: nowNN,
         },
@@ -332,6 +334,7 @@ export const TABLES: Table[] = [
             campaign_id: { type: "uuid", notNull: true, references: { table: "whatsapp_campaigns", column: "id", onDelete: "cascade" } },
             group_id: { type: "bigint", notNull: true, references: { table: "whatsapp_groups", column: "id", onDelete: "cascade" } },
             status: { type: "text", notNull: true, default: "pending", oneOf: ["pending", "sent", "failed", "delivered"] },
+            message_id: { type: "text" },
             created_at: nowNN,
             updated_at: nowNN,
         },
@@ -340,6 +343,21 @@ export const TABLES: Table[] = [
             { name: "whatsapp_group_sending_log_group_idx", columns: ["group_id"] },
             { name: "whatsapp_group_sending_log_pending_idx", columns: ["campaign_id", "created_at"], where: "status = 'pending'" },
         ],
+    },
+    {
+        name: "campaign_poll_votes",
+        comment: "Answers to a poll sent by a campaign: one row per voter and poll message (a voter who changes their vote updates it; an empty options list means they took it back).",
+        columns: {
+            id,
+            campaign_id: { type: "uuid", notNull: true, references: { table: "whatsapp_campaigns", column: "id", onDelete: "cascade" } },
+            message_id: { type: "text", notNull: true },
+            chat_id: { type: "text", notNull: true },
+            voter: { type: "text", notNull: true },
+            options: { type: "json" },
+            updated_at: nowNN,
+        },
+        uniques: [["message_id", "voter"]],
+        indexes: [{ name: "campaign_poll_votes_campaign_idx", columns: ["campaign_id"] }],
     },
 
     // ── outbox / message history, live inbox, summaries ────────────────────────────────────────────────────────────

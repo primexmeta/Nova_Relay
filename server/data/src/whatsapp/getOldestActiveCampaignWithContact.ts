@@ -74,6 +74,8 @@ export interface WhatsappTemplate {
     message_body: string | null;
     status: string | null;
     media_url: string | null;
+    message_type?: string | null;
+    payload?: unknown;
     created_at: string;
     updated_at: string;
     description: string | null;

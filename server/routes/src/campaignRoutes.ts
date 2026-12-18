@@ -1,7 +1,8 @@
 import { Router, type Request, type Response } from "express";
 import { requireAuth } from "../../config/src/jwt";
 import { sendError } from "../../config/src/scopes";
-import { sendResult } from "../../config/src/apiResult";
+import { okResult, sendResult } from "../../config/src/apiResult";
+import { getCampaignPollResults } from "../../data/src/campaigns/pollVotes";
 import { qInt, qStr } from "./queryParams";
 import {
     listCampaignsWithStats,
@@ -39,6 +40,13 @@ router.post("/preflight", requireAuth("read"), async (req: Request, res: Respons
 });
 
 /** GET /campaigns/:id?log_limit=  details, stats and the sending log */
+/** GET /campaigns/:id/poll-results  votes on the poll the campaign sent */
+router.get("/:id/poll-results", requireAuth("read"), async (req: Request, res: Response) => {
+    const results = await getCampaignPollResults(String(req.params.id));
+    if (!results) return sendError(res, 404, "not_found", "This campaign did not send a poll, or nobody has voted yet");
+    sendResult(res, okResult(results));
+});
+
 router.get("/:id", requireAuth("read"), async (req: Request, res: Response) => {
     const logLimit = qInt(req, "log_limit");
     if (logLimit === "bad" || (logLimit !== undefined && (logLimit < 0 || logLimit > 5000))) return sendError(res, 400, "invalid_input", "log_limit must be 0-5000");

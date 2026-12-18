@@ -8,7 +8,8 @@ import {
     updateGroupSendingLogStatus,
     getWhatsappLogs
 } from "../../data";
-import { automatedSend, getIsClientReady, getWhatsAppClient, log, mediaFromUrl, sendMessageWithRetry } from "../../config";
+import { getIsClientReady, getWhatsAppClient, log, sendMessageWithRetry } from "../../config";
+import { sendTemplate } from "./templateMessage";
 import { replaceTemplateVariables, formatPhoneNumber } from "./templateUtils";
 import { updateDelayRange } from "./schedulerState";
 
@@ -82,28 +83,15 @@ export const task = async (): Promise<void> => {
         const { group, groupSendingLog } = oldestCampaign;
 
         try {
-            // Prepare message body (no variable replacement for groups)
-            const messageBody = template.message_body || "";
-
             log.message(`Sending to group ${group.group_name} (${group.group_id})`);
 
-            // Send message with or without media to group
-            if (template.media_url) {
-                const media = await mediaFromUrl(template.media_url);
-                await sendMessageWithRetry(whatsappClient, group.group_id, media, {
-                    caption: messageBody || undefined,
-                    sendSeen: false
-                });
-            } else {
-                await sendMessageWithRetry(whatsappClient, group.group_id, messageBody, {
-                    sendSeen: false
-                });
-            }
+            // text (with media), or a poll / event / location / contact card; no {{placeholders}} for groups
+            const sentMessage = await sendTemplate(whatsappClient, group.group_id, template);
 
             log.success(`Message sent to group ${group.group_name}`);
 
-            // Update group sending log status to "sent"
-            const updateResult = await updateGroupSendingLogStatus(groupSendingLog.id, "sent");
+            // Update group sending log status to "sent" (the message id lets poll votes find the campaign)
+            const updateResult = await updateGroupSendingLogStatus(groupSendingLog.id, "sent", sentMessage?.id?._serialized);
 
             if (updateResult.success) {
                 log.database(`Group sending log ${groupSendingLog.id} marked as sent`);
@@ -162,29 +150,14 @@ export const task = async (): Promise<void> => {
         const { contact, sendingLog } = oldestCampaign;
 
         try {
-            // Prepare message body
-            let messageBody = template.message_body || "";
-            messageBody = replaceTemplateVariables(messageBody, contact);
-
             // Format phone number for WhatsApp
             const phoneNumber = formatPhoneNumber(contact.phone_number);
 
             log.message(`Sending to ${contact.name} (${contact.phone_number})`);
 
-            // Send message with or without media
-            let sentMessage;
-            if (template.media_url) {
-                const media = await mediaFromUrl(template.media_url);
-                // a campaign is not a person replying: marked so it does not pause the bot in this chat
-                sentMessage = await automatedSend(messageBody, () => sendMessageWithRetry(whatsappClient, phoneNumber, media, {
-                    caption: messageBody || undefined,
-                    sendSeen: false
-                }));
-            } else {
-                sentMessage = await automatedSend(messageBody, () => sendMessageWithRetry(whatsappClient, phoneNumber, messageBody, {
-                    sendSeen: false
-                }));
-            }
+            // text (with media), or a poll / event / location / contact card, with {{placeholders}} filled in. Marked
+            // as automated inside sendTemplate: a campaign is not a person replying, so it does not pause the bots.
+            const sentMessage = await sendTemplate(whatsappClient, phoneNumber, template, (s) => replaceTemplateVariables(s, contact));
 
             log.success(`Message sent to ${contact.name}`);
 

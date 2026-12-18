@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import { requireOwner } from "@/lib/require-user"
 import { listAudiences, getAudience, createAudience, listAudienceContacts, createAudienceContact, importAudienceContacts, updateAudienceContact, deleteAudienceContacts, unsubscribeAudienceContacts, contactsMessage } from '@/server/data/src/audiences/audiences'
 import { listTemplates, getTemplate, createTemplate, updateTemplate } from '@/server/data/src/templates/templates'
+import { getCampaignPollResults } from '@/server/data/src/campaigns/pollVotes'
 import { saveMedia, MEDIA_MAX_BYTES, MEDIA_TYPES } from '@/server/data/src/media/media'
 import { listCampaignsWithStats, getCampaignDetails, scheduleCampaign, checkAudienceForCampaign, setCampaignStatus, resendCampaign, CAMPAIGN_STATUSES, type CampaignStats } from '@/server/data/src/campaigns/campaigns'
 
@@ -42,6 +43,8 @@ export type WhatsAppTemplate = {
     message_body: string
     status: string
     media_url: string | null
+    message_type: string
+    payload: unknown
     created_at: string
     updated_at: string
 }
@@ -202,6 +205,27 @@ export async function getWhatsAppTemplateById(id: string) {
     return result.data as WhatsAppTemplate
 }
 
+/** message_type and payload (a JSON string) from the template form; left out when the form did not send them. */
+function templateTypeFields(formData: FormData): { message_type?: string; payload?: unknown } {
+    const type = formData.get('message_type')
+    if (typeof type !== 'string' || !type) return {}
+    const raw = formData.get('payload')
+    let payload: unknown = null
+    if (typeof raw === 'string' && raw) {
+        try {
+            payload = JSON.parse(raw)
+        } catch {
+            payload = raw
+        }
+    }
+    return { message_type: type, payload }
+}
+
+export async function getWhatsAppCampaignPollResults(campaignId: string) {
+    await requireOwner()
+    return getCampaignPollResults(campaignId)
+}
+
 export async function createWhatsAppTemplate(formData: FormData) {
     await requireOwner()
     const result = await createTemplate({
@@ -209,6 +233,7 @@ export async function createWhatsAppTemplate(formData: FormData) {
         description: formData.get('description') as string,
         message_body: formData.get('message_body') as string,
         media_url: formData.get('media_url') as string,
+        ...templateTypeFields(formData),
     })
     if (result.error !== undefined) return { error: result.message }
 
@@ -224,6 +249,7 @@ export async function updateWhatsAppTemplate(id: string, formData: FormData) {
         description: (formData.get('description') as string) || null,
         message_body: (formData.get('message_body') as string) || null,
         media_url: (formData.get('media_url') as string) || null,
+        ...templateTypeFields(formData),
     })
     if (result.error !== undefined) return { error: result.message }
 

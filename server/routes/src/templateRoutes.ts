@@ -21,6 +21,11 @@ const readFields = (body: Record<string, unknown>): TemplateInput | string => {
         if (v !== null && typeof v !== "string") return `${key} must be a string or null`;
         out[key] = v as string | null;
     }
+    if (body.message_type !== undefined) {
+        if (typeof body.message_type !== "string") return "message_type must be a string";
+        out.message_type = body.message_type;
+    }
+    if (body.payload !== undefined) out.payload = body.payload;
     return out;
 };
 
@@ -32,7 +37,7 @@ router.get("/:id", requireAuth("read"), async (req: Request, res: Response) => {
     sendResult(res, await getTemplate(String(req.params.id)));
 });
 
-/** POST /templates  { name, description?, message_body?, media_url? } */
+/** POST /templates  { name, description?, message_body?, media_url?, message_type?, payload? } */
 router.post("/", requireAuth("write"), async (req: Request, res: Response) => {
     const fields = readFields(req.body ?? {});
     if (typeof fields === "string") return sendError(res, 400, "invalid_input", fields);

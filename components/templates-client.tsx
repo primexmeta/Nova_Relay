@@ -15,8 +15,21 @@ import {
     Image as ImageIcon,
     Video,
     File,
-    MessageSquare
+    MessageSquare,
+    BarChart3,
+    CalendarDays,
+    MapPin,
+    Contact
 } from "lucide-react"
+import { TEMPLATE_TYPE_LABELS, isTemplateType, templateSummary, type TemplateType } from "@/lib/templates/message-types"
+
+const TYPE_ICONS: Record<TemplateType, typeof MessageSquare> = {
+    text: MessageSquare,
+    poll: BarChart3,
+    event: CalendarDays,
+    location: MapPin,
+    contact: Contact,
+}
 
 type Template = {
     id: string
@@ -25,6 +38,8 @@ type Template = {
     message_body: string
     media_url: string | null
     media_type?: string | null
+    message_type?: string | null
+    payload?: unknown
     status: string
     created_at: string
 }
@@ -175,8 +190,11 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
                         const colorScheme = cardColors[index % cardColors.length]
                         const statusStyle = getStatusStyle(template.status || 'draft')
                         const MediaIcon = getMediaIcon(template.media_type)
-                        const messagePreview = template.message_body
-                            ? template.message_body.slice(0, 60) + (template.message_body.length > 60 ? '...' : '')
+                        const type: TemplateType = isTemplateType(template.message_type) ? template.message_type : 'text'
+                        const TypeIcon = TYPE_ICONS[type]
+                        const rawPreview = type === 'text' ? template.message_body : templateSummary(type, template.payload, template.message_body)
+                        const messagePreview = rawPreview
+                            ? rawPreview.slice(0, 60) + (rawPreview.length > 60 ? '...' : '')
                             : 'No message content'
 
                         return (
@@ -193,7 +211,7 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
                                         {/* Header Row */}
                                         <div className="flex items-start justify-between mb-3">
                                             <div className={`h-10 w-10 rounded-xl ${colorScheme.light} border flex items-center justify-center group-hover:scale-110 transition-transform duration-300`}>
-                                                <MessageSquare className={`h-5 w-5 ${colorScheme.text}`} />
+                                                <TypeIcon className={`h-5 w-5 ${colorScheme.text}`} />
                                             </div>
                                             <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusStyle.bg} ${statusStyle.text}`}>
                                                 <div className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`}></div>
@@ -208,7 +226,8 @@ export function TemplatesClient({ templates: initialTemplates }: { templates: Te
 
                                         {/* Message Preview */}
                                         <div className="bg-gray-50/80 rounded-lg p-2.5 mb-3 min-h-[60px]">
-                                            <p className="text-xs text-muted-foreground line-clamp-2">
+                                            <p className="text-xs text-muted-foreground line-clamp-2" suppressHydrationWarning>
+                                                {type !== 'text' && <span className="font-medium text-foreground">{TEMPLATE_TYPE_LABELS[type]}: </span>}
                                                 {messagePreview}
                                             </p>
                                         </div>

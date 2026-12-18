@@ -14,6 +14,8 @@ const template = `{
   "message_body": "Hi {{name}}, enjoy 20% off this Diwali. Show this message at the counter.",
   "status": "draft",
   "media_url": "/files/whatsapp-media/templates/1765792800000-6d1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b-diwali.png",
+  "message_type": "text",
+  "payload": null,
   "created_at": "2026-12-10T09:30:00.000Z",
   "updated_at": "2026-12-10T09:30:00.000Z"
 }`
@@ -396,6 +398,11 @@ export const EXAMPLES: ExampleMap = {
         when: "media_url is neither an http(s) URL nor a /files/... URL.",
         body: `{\n  "error": "invalid_input",\n  "message": "media_url must be an http(s) URL or a /files/... URL from POST /v1/media"\n}`,
       },
+      {
+        status: 400,
+        when: 'A poll, event, location or contact template whose payload is missing or incomplete, e.g. {"message_type": "poll", "payload": {"question": "Which flavour?", "options": ["Mango"]}}.',
+        body: `{\n  "error": "invalid_input",\n  "message": "The poll needs at least 2 options"\n}`,
+      },
     ],
   },
 
@@ -533,6 +540,34 @@ export const EXAMPLES: ExampleMap = {
         status: 400,
         when: "status is not a known campaign status.",
         body: `{\n  "error": "invalid_input",\n  "message": "status must be one of active, inactive, completed, paused, scheduled"\n}`,
+      },
+    ],
+  },
+
+  "GET /v1/campaigns/:id/poll-results": {
+    params: { id: CAMPAIGN_ID },
+    responses: [
+      {
+        status: 200,
+        when: "Each option with its votes, the number of voters and the latest votes.",
+        body: `{
+  "question": "Which flavour should we bake for Saturday?",
+  "allow_multiple": false,
+  "options": [
+    { "name": "Pistachio", "votes": 14 },
+    { "name": "Mango", "votes": 9 },
+    { "name": "Chocolate", "votes": 21 }
+  ],
+  "voters": 44,
+  "recent": [
+    { "voter": "15552000100@c.us", "chat_id": "15552000100@c.us", "options": ["Chocolate"], "updated_at": "2026-12-16T11:20:00.000Z" }
+  ]
+}`,
+      },
+      {
+        status: 404,
+        when: "The campaign's template is not a poll and nobody voted.",
+        body: `{\n  "error": "not_found",\n  "message": "This campaign did not send a poll, or nobody has voted yet"\n}`,
       },
     ],
   },

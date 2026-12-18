@@ -2,14 +2,26 @@
 
 import { useState, useEffect } from "react"
 import { Wifi, Battery, Signal } from "lucide-react"
+import type { TemplateType } from "@/lib/templates/message-types"
+import { TemplateItemBubble } from "./templates/template-item-bubble"
 
 type WhatsAppPreviewProps = {
     message: string
     mediaUrl?: string | null
     senderName?: string
+    /** a poll, event, location or contact card sent after the message */
+    item?: { type: TemplateType; payload: Record<string, unknown> } | null
 }
 
-export function WhatsAppPhonePreview({ message, mediaUrl, senderName = "Nova Relay" }: WhatsAppPreviewProps) {
+const fillSample = (text: string) =>
+    text
+        .replace(/\{\{name\}\}/gi, "John")
+        .replace(/\{\{company_name\}\}/gi, "Acme Inc")
+        .replace(/\{\{phone_number\}\}/gi, "+1234567890")
+        .replace(/\{\{first_name\}\}/gi, "John")
+        .replace(/\{\{last_name\}\}/gi, "Doe")
+
+export function WhatsAppPhonePreview({ message, mediaUrl, senderName = "Nova Relay", item }: WhatsAppPreviewProps) {
     const [currentTime, setCurrentTime] = useState("")
     const [messageTime, setMessageTime] = useState("")
 
@@ -25,12 +37,8 @@ export function WhatsAppPhonePreview({ message, mediaUrl, senderName = "Nova Rel
     }, [])
 
     // Process message for preview (replace placeholders with sample data)
-    const processedMessage = message
-        .replace(/\{\{name\}\}/gi, "John")
-        .replace(/\{\{company_name\}\}/gi, "Acme Inc")
-        .replace(/\{\{phone_number\}\}/gi, "+1234567890")
-        .replace(/\{\{first_name\}\}/gi, "John")
-        .replace(/\{\{last_name\}\}/gi, "Doe")
+    const processedMessage = fillSample(message)
+    const special = item && item.type !== "text" ? item : null
 
     const isImageUrl = mediaUrl && mediaUrl.match(/\.(jpg|jpeg|png|gif|webp)$/i)
 
@@ -87,7 +95,8 @@ export function WhatsAppPhonePreview({ message, mediaUrl, senderName = "Nova Rel
                                 </div>
                             </div>
 
-                            {/* Message Bubble */}
+                            {/* Message Bubble (with a poll / event / card the text is optional and goes first) */}
+                            {(!special || processedMessage) && (
                             <div className="flex justify-start">
                                 <div className="relative max-w-[85%] bg-white rounded-lg rounded-tl-none shadow-sm overflow-hidden">
                                     {/* Media Preview */}
@@ -138,6 +147,15 @@ export function WhatsAppPhonePreview({ message, mediaUrl, senderName = "Nova Rel
                                     )}
                                 </div>
                             </div>
+                            )}
+
+                            {special && (
+                                <div className="flex justify-start">
+                                    <div className="relative max-w-[85%] bg-white rounded-lg rounded-tl-none shadow-sm overflow-hidden">
+                                        <TemplateItemBubble type={special.type} payload={special.payload} time={messageTime} fill={fillSample} />
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
 

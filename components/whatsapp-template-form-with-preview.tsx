@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Loader2, Save, Upload, Image as ImageIcon, FileText, X } from "lucide-react"
 import { WhatsAppPhonePreview } from "./whatsapp-phone-preview"
+import { TemplateTypeFields, TemplateTypePicker, draftFromPayload, draftToPayload, emptyDraft, type Draft } from "./templates/template-type-fields"
+import { TEMPLATE_TYPE_LABELS, isTemplateType, type TemplateType } from "@/lib/templates/message-types"
 
 type WhatsAppTemplate = {
     id?: string
@@ -17,6 +19,8 @@ type WhatsAppTemplate = {
     description?: string | null
     message_body: string
     media_url?: string | null
+    message_type?: string | null
+    payload?: unknown
 }
 
 export function WhatsAppTemplateFormWithPreview({
@@ -30,7 +34,19 @@ export function WhatsAppTemplateFormWithPreview({
     const [isUploading, setIsUploading] = useState(false)
     const [uploadedUrl, setUploadedUrl] = useState(template?.media_url || '')
     const [messageBody, setMessageBody] = useState(template?.message_body || '')
+    const initialType: TemplateType = isTemplateType(template?.message_type) ? template.message_type : 'text'
+    const [type, setType] = useState<TemplateType>(initialType)
+    const [draft, setDraft] = useState<Draft>(() => draftFromPayload(initialType, template?.payload))
     const router = useRouter()
+
+    function changeType(next: TemplateType) {
+        if (next === type) return
+        setType(next)
+        // coming back to the saved type brings its details back; otherwise start empty
+        setDraft(next === initialType ? draftFromPayload(next, template?.payload) : emptyDraft(next))
+    }
+
+    const itemLabel = TEMPLATE_TYPE_LABELS[type].toLowerCase()
 
     async function handleFileUpload(file: File) {
         if (!file) return
@@ -69,9 +85,13 @@ export function WhatsAppTemplateFormWithPreview({
     }
 
     async function handleSubmit(formData: FormData) {
-        if (uploadedUrl) {
+        if (uploadedUrl && type === 'text') {
             formData.set('media_url', uploadedUrl)
+        } else if (type !== 'text') {
+            formData.set('media_url', '')
         }
+        formData.set('message_type', type)
+        formData.set('payload', type === 'text' ? '' : JSON.stringify(draftToPayload(type, draft)))
 
         startTransition(async () => {
             let result
@@ -90,13 +110,21 @@ export function WhatsAppTemplateFormWithPreview({
         })
     }
 
+    const previewItem = type === 'text' ? null : { type, payload: { ...draft, ...draftToPayload(type, draft), options: type === 'poll' ? draft.options : undefined } }
+
     const isImageUrl = uploadedUrl && uploadedUrl.match(/\.(jpg|jpeg|png|gif|webp)$/i)
 
     return (
         <div className="grid gap-6 lg:grid-cols-2">
             {/* Left: Form */}
             <div className="bg-card rounded-xl border border-border/60 overflow-hidden">
-                <form action={handleSubmit}>
+                {/* onSubmit, not action: a form action resets the fields, which loses the owner's typing when the save fails */}
+                <form
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        void handleSubmit(new FormData(e.currentTarget))
+                    }}
+                >
                     <div className="p-4 sm:p-5 space-y-5">
                         {/* Template Name */}
                         <div className="space-y-1.5">
@@ -129,19 +157,27 @@ export function WhatsAppTemplateFormWithPreview({
                             />
                         </div>
 
+                        <TemplateTypePicker value={type} onChange={changeType} disabled={isPending} />
+
+                        {type !== 'text' && <TemplateTypeFields type={type} draft={draft} onChange={setDraft} disabled={isPending} />}
+
                         {/* Message Body */}
                         <div className="space-y-1.5">
                             <Label htmlFor="message_body" className="text-sm font-medium">
-                                Message Body <span className="text-red-500">*</span>
+                                {type === 'text' ? (
+                                    <>Message Body <span className="text-red-500">*</span></>
+                                ) : (
+                                    <>Message before the {itemLabel} <span className="text-xs text-muted-foreground">(optional, sent first)</span></>
+                                )}
                             </Label>
                             <Textarea
                                 id="message_body"
                                 name="message_body"
-                                placeholder="Hi {{name}}, welcome to {{company_name}}! 🎉"
+                                placeholder={type === 'text' ? "Hi {{name}}, welcome to {{company_name}}! 🎉" : "Hi {{name}}, quick question for you 👇"}
                                 value={messageBody}
                                 onChange={(e) => setMessageBody(e.target.value)}
                                 disabled={isPending}
-                                rows={5}
+                                rows={type === 'text' ? 5 : 3}
                                 className="font-mono text-sm resize-none"
                             />
                             <p className="text-[10px] text-muted-foreground">
@@ -149,7 +185,8 @@ export function WhatsAppTemplateFormWithPreview({
                             </p>
                         </div>
 
-                        {/* Media Attachment */}
+                        {/* Media Attachment (plain messages only) */}
+                        {type === 'text' && (
                         <div className="space-y-3">
                             <Label className="text-sm font-medium">Media Attachment</Label>
 
@@ -207,6 +244,7 @@ export function WhatsAppTemplateFormWithPreview({
                                 </div>
                             )}
                         </div>
+                        )}
                     </div>
 
                     {/* Footer */}
@@ -238,7 +276,8 @@ export function WhatsAppTemplateFormWithPreview({
                 <div className="sticky top-24">
                     <WhatsAppPhonePreview
                         message={messageBody}
-                        mediaUrl={uploadedUrl || null}
+                        mediaUrl={type === 'text' ? uploadedUrl || null : null}
+                        item={previewItem}
                     />
                 </div>
             </div>
@@ -250,7 +289,8 @@ export function WhatsAppTemplateFormWithPreview({
                     <div className="flex justify-center">
                         <WhatsAppPhonePreview
                             message={messageBody}
-                            mediaUrl={uploadedUrl || null}
+                            mediaUrl={type === 'text' ? uploadedUrl || null : null}
+                            item={previewItem}
                         />
                     </div>
                 </div>

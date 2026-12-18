@@ -36,8 +36,10 @@ Link your WhatsApp number by QR code, then run everything from one dashboard:
 - **Contacts and audiences**: import from a spreadsheet, group into audiences, export. A default **General** audience
   fills in by itself with everyone on your WhatsApp (saved contacts, chats and every other audience). On Contacts, tick
   people and press **Create audience** to make a new audience or a new WhatsApp group from them.
-- **Templates**: reusable messages with variables and a phone preview.
-- **Campaigns**: send a template to an audience or to groups, paced with random delays, and follow every send.
+- **Templates**: reusable messages with variables and a phone preview: text with an image or document, or a **poll**,
+  an **event**, a **location** or a **contact card** (with an optional message sent before it).
+- **Campaigns**: send a template to an audience or to groups, paced with random delays, and follow every send. A poll
+  campaign shows its votes per option.
 - **Automations**: 21 cards you switch on: AI replies, FAQ, commands, conditions, group welcome, automod,
   hate-speech moderation, translation, lead capture, sentiment tags, business hours, bookings, support tickets,
   feedback, drip campaigns, re-engagement, giveaways, quizzes and polls, invite tracking, scheduled actions and a

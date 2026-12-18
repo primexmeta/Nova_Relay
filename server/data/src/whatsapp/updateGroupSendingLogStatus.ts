@@ -15,12 +15,13 @@ export interface UpdateGroupSendingLogResult {
  */
 export const updateGroupSendingLogStatus = async (
     logId: number,
-    status: ContactStatus
+    status: ContactStatus,
+    messageId?: string
 ): Promise<UpdateGroupSendingLogResult> => {
     try {
         const { error } = await db
             .from("whatsapp_group_sending_log")
-            .update({ status })
+            .update(messageId ? { status, message_id: messageId } : { status })
             .eq("id", logId);
 
         if (error) {
