@@ -10,6 +10,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Phone, Building, Link, Trash2, UserX, Loader2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { Checkbox } from "@/components/ui/checkbox"
+
+/** Where a contact came from, in words (the General audience fills itself from these). */
+const SOURCE_LABEL: Record<string, string> = {
+  whatsapp_contacts: "Phone contacts",
+  whatsapp_chat: "WhatsApp chat",
+  contacts_page: "Contacts page",
+  audience: "Another audience",
+}
+const emailOf = (c: WhatsAppContact): string | null => {
+  const e = c.custom_fields?.email
+  return typeof e === "string" && e.includes("@") ? e : null
+}
 import {
   Dialog,
   DialogContent,
@@ -163,6 +175,7 @@ export function WhatsAppContactsTable({ contacts }: { contacts: WhatsAppContact[
                 </TableCell>
                 <TableCell className="py-2.5 text-sm font-medium">
                   {contact.name || <span className="text-muted-foreground/50">—</span>}
+                  {emailOf(contact) && <div className="text-xs font-normal text-muted-foreground truncate max-w-56">{emailOf(contact)}</div>}
                 </TableCell>
                 <TableCell className="py-2.5 text-sm">
                   {contact.company_name ? (
@@ -178,7 +191,7 @@ export function WhatsAppContactsTable({ contacts }: { contacts: WhatsAppContact[
                   {contact.source ? (
                     <div className="flex items-center gap-1.5 text-muted-foreground">
                       <Link className="h-3.5 w-3.5" />
-                      <span>{contact.source}</span>
+                      <span>{SOURCE_LABEL[contact.source] ?? contact.source}</span>
                     </div>
                   ) : (
                     <span className="text-muted-foreground/50">—</span>

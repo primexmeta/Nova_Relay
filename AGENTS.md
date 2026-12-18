@@ -79,6 +79,7 @@ All optional, in `.env.local` (copy from `.env.example`). The ones an agent may 
 | `TRUST_PROXY` | unset | `1` behind Caddy or nginx. |
 | `CHROME_PATH` | downloaded Chrome | A specific Chrome or Chromium. |
 | `DEV_LOGIN` | unset | `1` adds a "Dev sign-in" button in development (ignored in production). |
+| `UPDATE_CHECK` | on | `0` stops the 6-hourly GitHub check behind the dashboard's "update available" strip (`lib/update-check.ts`). |
 
 ## Server deployment (when the user asks for it)
 

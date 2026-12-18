@@ -53,7 +53,10 @@ export default async function WhatsAppAudienceDetailPage({
               <Users className="h-5 w-5 text-white" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white truncate">{audience.name}</h1>
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white truncate flex items-center gap-2">
+                {audience.name}
+                {audience.is_default && <span className="text-[10px] font-semibold uppercase tracking-wide rounded-full bg-white/20 px-2 py-0.5">Default</span>}
+              </h1>
               <p className="text-white/80 text-sm truncate">{audience.description || 'No description'}</p>
             </div>
           </div>

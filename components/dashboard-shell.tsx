@@ -6,15 +6,19 @@ import { ArrowRight, Smartphone } from "lucide-react";
 import { SidebarNav, type ShellUser } from "@/components/sidebar-nav";
 import { TopNavbar } from "@/components/top-navbar";
 import { DataRefreshBoundary } from "@/components/data-refresh";
+import { UpdateBanner } from "@/components/update-banner";
+import type { UpdateStatus } from "@/lib/update-check";
 
 type DashboardShellProps = {
   children: React.ReactNode;
   user: ShellUser;
   /** no WhatsApp number has ever been linked: show a reminder to scan the QR code */
   whatsappNeverLinked?: boolean;
+  /** the last "is there a newer Nova Relay" check (lib/update-check.ts) */
+  update?: UpdateStatus | null;
 };
 
-export function DashboardShell({ children, user, whatsappNeverLinked = false }: DashboardShellProps) {
+export function DashboardShell({ children, user, whatsappNeverLinked = false, update = null }: DashboardShellProps) {
   const pathname = usePathname();
   const remind = whatsappNeverLinked && !pathname.startsWith("/whatsapp/connect");
   return (
@@ -25,6 +29,7 @@ export function DashboardShell({ children, user, whatsappNeverLinked = false }: 
 
       <div className="app-main flex-1 flex flex-col min-h-screen w-full">
         <TopNavbar user={user} />
+        <UpdateBanner status={update} />
 
         {remind && (
           <Link

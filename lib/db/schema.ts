@@ -204,7 +204,12 @@ export const TABLES: Table[] = [
     {
         name: "whatsapp_audiences",
         comment: "A named list campaigns are sent to: either phone contacts (whatsapp_audience_contacts) or WhatsApp groups.",
-        columns: { id, name: { type: "text", notNull: true }, description: { type: "text" }, is_group: { type: "bool", default: false }, created_at: nowNN },
+        columns: {
+            id, name: { type: "text", notNull: true }, description: { type: "text" }, is_group: { type: "bool", default: false },
+            // the "General" audience every install has: everyone on this WhatsApp, filled by server/data/src/audiences/general.ts
+            is_default: { type: "bool", notNull: true, default: false },
+            created_at: nowNN,
+        },
         indexes: [{ name: "whatsapp_audiences_created_idx", columns: ["created_at desc"] }],
     },
     {

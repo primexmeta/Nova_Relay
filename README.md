@@ -30,7 +30,9 @@ Link your WhatsApp number by QR code, then run everything from one dashboard:
 
 - **Inbox**: answer chats live, with media, voice notes, replies, reactions and group chats, in a WhatsApp Web layout
   (light and dark, like WhatsApp). Your earlier chats are imported from the phone.
-- **Contacts and audiences**: import from a spreadsheet, group into audiences, export.
+- **Contacts and audiences**: import from a spreadsheet, group into audiences, export. A default **General** audience
+  fills in by itself with everyone on your WhatsApp (saved contacts, chats and every other audience). On Contacts, tick
+  people and press **Create audience** to make a new audience or a new WhatsApp group from them.
 - **Templates**: reusable messages with variables and a phone preview.
 - **Campaigns**: send a template to an audience or to groups, paced with random delays, and follow every send.
 - **Automations**: 21 cards you switch on: AI replies, FAQ, commands, conditions, group welcome, automod,
@@ -265,6 +267,7 @@ you need. `.env.local` wins over `.env`; real environment variables win over bot
 | `CHROME_PATH` | downloaded Chrome | Use a specific Chrome or Chromium for WhatsApp. |
 | `FFMPEG_PATH` | `ffmpeg` | Optional: turns inbox recordings into real WhatsApp voice notes. |
 | `DATABASE_URL` | SQLite | Optional: a Postgres URL instead of the SQLite file. |
+| `UPDATE_CHECK` | on | `0` stops the 6-hourly check on GitHub for a newer version. |
 
 Every setting, with an explanation, is in [`.env.example`](.env.example).
 
@@ -347,6 +350,11 @@ set Cloudflare's SSL mode to **Full (strict)**.
 Sign-in cookies are https-only in production. `INSECURE_COOKIES=1` allows plain http, but https is the real fix.
 
 ## Updating
+
+The dashboard tells you when there is a newer version: the server compares your copy with this repository's `main`
+branch on GitHub every 6 hours, shows an **update available** strip under the top bar, and lists the command for your
+install on **System Settings > Updates** (with a **Check now** button). It never updates anything by itself. Set
+`UPDATE_CHECK=0` to turn the check off.
 
 Back up `DATA_DIR` first (see [Data and backups](#data-and-backups)). Your data and WhatsApp login are kept; new
 tables and columns are added on start.

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ArrowUpRight,
   Users,
+  UsersRound,
   FileText,
   LogOut,
   Settings,
@@ -46,23 +47,63 @@ interface SidebarNavProps {
   /** the phone drawer: always full width, no collapse button */
   mobile?: boolean;
 }
-const whatsappLinks: NavLink[] = [
-  { href: "/whatsapp", label: "Overview", icon: LayoutDashboard },
-  { href: "/whatsapp/inbox", label: "Inbox", icon: Inbox },
-  { href: "/whatsapp/contact", label: "Contacts", icon: Users },
-  { href: "/whatsapp/campaigns", label: "Campaigns", icon: TrendingUp },
-  { href: "/whatsapp/connect", label: "Connect", icon: Link2 },
-  { href: "/whatsapp/audiences", label: "Audiences", icon: Users },
-  { href: "/whatsapp/groups", label: "Groups", icon: MessagesSquare },
-  { href: "/whatsapp/templates", label: "Templates", icon: FileText },
-  { href: "/whatsapp/automation", label: "Automation", icon: Bot },
-  { href: "/whatsapp/webhook-automation", label: "Webhook Automation", icon: Webhook },
-  { href: "/whatsapp/settings", label: "Settings", icon: Settings },
-  { href: "/ai-settings", label: "AI", icon: BrainCircuit },
-  { href: "/whatsapp-api/documentation", label: "API", icon: Code2 },
-  { href: "/logs/whatsapp", label: "WhatsApp Logs", icon: MessageCircle },
-  { href: "/logs/ai", label: "AI Logs", icon: ClipboardList },
-  { href: "/mcp", label: "MCP", icon: Sparkles },
+type NavGroup = { label: string | null; links: NavLink[]; bottom?: boolean };
+
+// Everyday work first, then setup; logs and the developer tools sit at the bottom.
+const navGroups: NavGroup[] = [
+  {
+    label: null,
+    links: [
+      { href: "/whatsapp", label: "Overview", icon: LayoutDashboard },
+      { href: "/whatsapp/inbox", label: "Inbox", icon: Inbox },
+    ],
+  },
+  {
+    label: "People",
+    links: [
+      { href: "/whatsapp/contact", label: "Contacts", icon: Users },
+      { href: "/whatsapp/audiences", label: "Audiences", icon: UsersRound },
+      { href: "/whatsapp/groups", label: "Groups", icon: MessagesSquare },
+    ],
+  },
+  {
+    label: "Marketing",
+    links: [
+      { href: "/whatsapp/campaigns", label: "Campaigns", icon: TrendingUp },
+      { href: "/whatsapp/templates", label: "Templates", icon: FileText },
+    ],
+  },
+  {
+    label: "Automate",
+    links: [
+      { href: "/ai-settings", label: "AI", icon: BrainCircuit },
+      { href: "/whatsapp/automation", label: "Automation", icon: Bot },
+      { href: "/whatsapp/webhook-automation", label: "Webhook Automation", icon: Webhook },
+    ],
+  },
+  {
+    label: "Setup",
+    links: [
+      { href: "/whatsapp/connect", label: "Connect", icon: Link2 },
+      { href: "/whatsapp/settings", label: "Settings", icon: Settings },
+    ],
+  },
+  {
+    label: "Logs",
+    bottom: true,
+    links: [
+      { href: "/logs/whatsapp", label: "WhatsApp Logs", icon: MessageCircle },
+      { href: "/logs/ai", label: "AI Logs", icon: ClipboardList },
+    ],
+  },
+  {
+    label: "Developers",
+    bottom: true,
+    links: [
+      { href: "/mcp", label: "MCP", icon: Sparkles },
+      { href: "/whatsapp-api/documentation", label: "API", icon: Code2 },
+    ],
+  },
 ];
 
 
@@ -146,24 +187,36 @@ export function SidebarNav({
 
       {/* Navigation */}
       <div className="sidebar-nav-scroll">
-        <div className="sidebar-nav-sections sidebar-links-inner">
-          {whatsappLinks.map((link) => {
-            const active = isActive(link.href);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`sidebar-link ${active ? "sidebar-link-active" : ""}`}
-                title={iconsOnly ? link.label : undefined}
-                aria-label={iconsOnly ? link.label : undefined}
-                aria-current={active ? "page" : undefined}
-              >
-                {active && <span className="sidebar-link-indicator" />}
-                <link.icon className="sidebar-link-icon" />
-                <span className="sidebar-link-label">{link.label}</span>
-              </Link>
-            );
-          })}
+        <div className="sidebar-nav-sections">
+          {navGroups.map((group, i) => (
+            <div
+              key={group.label ?? "main"}
+              className={`sidebar-group ${group.bottom && !navGroups[i - 1]?.bottom ? "sidebar-group-bottom" : ""} ${i > 0 ? "sidebar-group-divided" : ""}`}
+              role="group"
+              aria-label={group.label ?? "Main"}
+            >
+              {group.label && <div className="sidebar-group-label">{group.label}</div>}
+              <div className="sidebar-links-inner">
+                {group.links.map((link) => {
+                  const active = isActive(link.href);
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      className={`sidebar-link ${active ? "sidebar-link-active" : ""}`}
+                      title={iconsOnly ? link.label : undefined}
+                      aria-label={iconsOnly ? link.label : undefined}
+                      aria-current={active ? "page" : undefined}
+                    >
+                      {active && <span className="sidebar-link-indicator" />}
+                      <link.icon className="sidebar-link-icon" />
+                      <span className="sidebar-link-label">{link.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
 
       </div>

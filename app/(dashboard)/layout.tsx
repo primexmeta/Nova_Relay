@@ -3,6 +3,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { getUser } from "@/lib/auth.actions";
 import { redirect } from "next/navigation";
 import { getSetupState, needsOnboarding } from "@/lib/onboarding";
+import { getUpdateStatus } from "@/lib/update-check";
 
 // Dashboard pages read the sign-in cookie and live data, so they are always
 // rendered per request, never prerendered at build time.
@@ -22,7 +23,7 @@ export default async function DashboardLayout ({
     if (setup && needsOnboarding(setup)) redirect("/welcome");
     return (
         <SidebarProvider>
-            <DashboardShell user={user} whatsappNeverLinked={setup ? !setup.whatsappLinked : false}>{children}</DashboardShell>
+            <DashboardShell user={user} whatsappNeverLinked={setup ? !setup.whatsappLinked : false} update={getUpdateStatus()}>{children}</DashboardShell>
         </SidebarProvider>
     );
 }

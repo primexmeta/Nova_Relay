@@ -10,6 +10,8 @@ export interface AudienceRow {
     name: string;
     description: string | null;
     is_group: boolean;
+    /** the General audience: everyone on this WhatsApp, kept filled by the app; it cannot be deleted */
+    is_default?: boolean;
     created_at: string;
 }
 
@@ -62,7 +64,10 @@ export const getAudience = async (id: string): Promise<ServiceResult<AudienceRow
 export const listAudiences = async (opts: { withCounts?: boolean } = {}): Promise<ServiceResult<AudienceWithCount[]>> => {
     const { data, error } = await db().from("whatsapp_audiences").select("*").order("created_at", { ascending: false });
     if (error) return errResult("internal", error.message);
-    const rows = (data ?? []) as AudienceRow[];
+    // General first, then newest first
+    const rows = ((data ?? []) as AudienceRow[])
+        .map((a) => ({ ...a, is_default: Boolean(a.is_default) }))
+        .sort((a, b) => Number(b.is_default) - Number(a.is_default));
     if (!opts.withCounts) return okResult(rows.map((a) => ({ ...a, is_group: Boolean(a.is_group), contact_count: 0 })));
     const out: AudienceWithCount[] = [];
     for (const a of rows) {
@@ -90,6 +95,7 @@ export const createAudience = async (input: { name: string; description?: string
 export const deleteAudience = async (id: string): Promise<ServiceResult<{ id: string; deleted: true }>> => {
     const found = await getAudience(id);
     if (found.error !== undefined) return found;
+    if (found.data.is_default) return errResult("invalid_input", "General is the default audience and cannot be deleted. You can remove people from it.");
     const { error } = await db().from("whatsapp_audiences").delete().eq("id", id);
     if (error) return errResult("internal", error.message);
     return okResult({ id, deleted: true });

@@ -37,6 +37,7 @@ type Audience = {
     name: string
     description: string | null
     is_group: boolean
+    is_default?: boolean
     created_at: string
 }
 
@@ -289,6 +290,11 @@ export function AudiencesClient({ audiences: initialAudiences }: { audiences: Au
                                                 <Users className={`h-5 w-5 ${colorScheme.text}`} />
                                             </div>
                                             <div className="flex items-center gap-1.5">
+                                                {audience.is_default && (
+                                                    <div className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary text-primary-foreground" title="Everyone on your WhatsApp. Fills in by itself.">
+                                                        Default
+                                                    </div>
+                                                )}
                                                 {audience.is_group && (
                                                     <div className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-linear-to-r from-[#25D366] to-[#25D366] text-white border border-[#25D366]/20">
                                                         Groups

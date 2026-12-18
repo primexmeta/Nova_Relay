@@ -11,7 +11,8 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Plus, MessageCircle } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Plus, MessageCircle, ListPlus } from "lucide-react";
 import { formatTs } from "@/components/log-table";
 
 export interface BaseContact {
@@ -36,6 +37,11 @@ interface ContactTableProps {
   onAddContact?: () => void;
   onToggleAiReply?: (contactId: string, enabled: boolean) => Promise<void>;
   emptyMessage?: string;
+  /** shows tick boxes and a "Create audience" button; gets the ticked contacts (empty = none ticked) */
+  onCreateAudience?: (selected: WhatsAppContact[]) => void;
+  /** the ticked ids, when the parent keeps them */
+  selectedIds?: Set<string>;
+  onSelectedIdsChange?: (ids: Set<string>) => void;
 }
 
 export function ContactTable({
@@ -43,8 +49,26 @@ export function ContactTable({
   onAddContact,
   onToggleAiReply,
   emptyMessage,
+  onCreateAudience,
+  selectedIds,
+  onSelectedIdsChange,
 }: ContactTableProps) {
   const [loadingToggles, setLoadingToggles] = useState<Set<string>>(new Set());
+  const [ownSelected, setOwnSelected] = useState<Set<string>>(new Set());
+  const selected = selectedIds ?? ownSelected;
+  const setSelected = onSelectedIdsChange ?? setOwnSelected;
+  const selectable = Boolean(onCreateAudience);
+  const allTicked = contacts.length > 0 && contacts.every((c) => selected.has(c.id));
+  const someTicked = !allTicked && contacts.some((c) => selected.has(c.id));
+  const toggleAll = () => setSelected(allTicked ? new Set() : new Set(contacts.map((c) => c.id)));
+  const toggleOne = (id: string) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelected(next);
+  };
+  const pickedCount = contacts.filter((c) => selected.has(c.id)).length;
+  const columns = 3 + (onToggleAiReply ? 1 : 0) + (selectable ? 1 : 0);
 
 
   const handleToggle = async (contactId: string, currentValue: boolean) => {
@@ -79,6 +103,18 @@ export function ContactTable({
               </p>
             </div>
           </div>
+          <div className="flex items-center gap-2">
+          {onCreateAudience && (
+            <Button
+              onClick={() => onCreateAudience(contacts.filter((c) => selected.has(c.id)))}
+              className="bg-white/15 text-white border border-white/40 hover:bg-white/25"
+              size="sm"
+              disabled={contacts.length === 0}
+            >
+              <ListPlus className="h-4 w-4 mr-1.5" />
+              {pickedCount ? `Create audience (${pickedCount})` : "Create audience"}
+            </Button>
+          )}
           {onAddContact && (
             <Button
               onClick={onAddContact}
@@ -89,6 +125,7 @@ export function ContactTable({
               Add Contact
             </Button>
           )}
+          </div>
         </div>
       </div>
 
@@ -97,6 +134,16 @@ export function ContactTable({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
+              {selectable && (
+                <TableHead className="table-select-cell w-10 px-4 py-2.5">
+                  <Checkbox
+                    checked={allTicked ? true : someTicked ? "indeterminate" : false}
+                    onCheckedChange={toggleAll}
+                    aria-label="Pick all contacts"
+                    disabled={contacts.length === 0}
+                  />
+                </TableHead>
+              )}
               <TableHead className="px-4 py-2.5 text-xs font-semibold">Name</TableHead>
               <TableHead className="px-4 py-2.5 text-xs font-semibold">
                 Phone Number
@@ -113,7 +160,7 @@ export function ContactTable({
             {contacts.length === 0 ? (
               <TableRow className="hover:bg-transparent">
                 <TableCell
-                  colSpan={onToggleAiReply ? 4 : 3}
+                  colSpan={columns}
                   className="px-4 py-10 text-center text-sm text-muted-foreground"
                 >
                   {emptyMessage || "No WhatsApp contacts found."}
@@ -124,7 +171,16 @@ export function ContactTable({
                 const isLoading = loadingToggles.has(contact.id);
                 
                 return (
-                  <TableRow key={contact.id}>
+                  <TableRow key={contact.id} data-state={selected.has(contact.id) ? "selected" : undefined}>
+                    {selectable && (
+                      <TableCell className="table-select-cell w-10 px-4 py-2.5">
+                        <Checkbox
+                          checked={selected.has(contact.id)}
+                          onCheckedChange={() => toggleOne(contact.id)}
+                          aria-label={`Pick ${contact.name || contact.phone_number}`}
+                        />
+                      </TableCell>
+                    )}
                     <TableCell className="px-4 py-2.5">
                       <span className="font-medium text-foreground text-sm">
                         {contact.name || "—"}

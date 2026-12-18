@@ -4,6 +4,7 @@
 import { db, log } from "../config";
 import { digitsOf, type Channel } from "../channels/types";
 import { looksLikeBase64 } from "../../lib/inbox/message-text";
+import { addChatToGeneral } from "../data/src/audiences/general";
 
 export type Direction = "in" | "out";
 export type MessageType = "text" | "image" | "video" | "audio" | "document" | "sticker" | "location" | "other";
@@ -175,6 +176,8 @@ export const ensureConversation = async (channel: Channel, chatId: string, who: 
         log.error(`[Inbox] ensureConversation ${channel}/${chatId}: ${error.message}`);
         return null;
     }
+    // a person (not a group) joins the "General" audience the first time we see them
+    if (!isGroup && knownPhone) addChatToGeneral(knownPhone, realName(who.customName) || realName(who.name) || realName(who.pushName));
     return data as ConversationRow;
 };
 

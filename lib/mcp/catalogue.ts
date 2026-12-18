@@ -197,6 +197,7 @@ export const CATALOGUE: readonly CatalogueTool[] = [
   { name: "analytics_get_api_send_limit", title: "API send limit", group: "logs", level: "read", summary: "REST API and automation messages sent in the current window against the limit (whatsapp_api_settings), and whether it is hit." },
   { name: "analytics_get_campaign_send_limit", title: "Campaign send limit", group: "logs", level: "read", summary: "Campaign messages sent in the current window against the limit (whatsapp_settings), and whether it is hit." },
   { name: "analytics_list_auto_replies", title: "Automation replies", group: "logs", level: "read", summary: "Automatic replies sent (AI, FAQ, commands, flows, moderation...), newest first." },
+  { name: "wa_check_for_update", title: "Check for updates", group: "settings", level: "read", summary: "Whether a newer Nova Relay is out on GitHub, and the command to update." },
   { name: "wa_get_branding", title: "Get branding", group: "settings", level: "read", summary: "Business name, support email, logo and colours from the Settings page." },
   { name: "analytics_list_sent_messages", title: "Sent messages log", group: "logs", level: "read", summary: "Every message the number sent, from any source, newest first." },
   { name: "analytics_list_queue", title: "Queued sends", group: "logs", level: "read", summary: "Messages queued by the API, MCP or the assistant, with status and send time." },

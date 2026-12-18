@@ -296,6 +296,9 @@ export const initializeWhatsAppClient = (executablePath: string | undefined = re
                             if (r.error === undefined) log.info(`[Inbox] chats imported from the phone: ${r.data.synced} of ${r.data.total}`);
                             else log.warning(`[Inbox] could not import chats from the phone: ${r.message}`);
                         })
+                        // then the "General" audience: the phone's saved contacts and everyone just imported
+                        .then(() => import("../../data/src/audiences/general"))
+                        .then(({ syncGeneralFromPhone }) => syncGeneralFromPhone(client))
                         .catch((e) => log.warning(`[Inbox] could not import chats from the phone: ${e instanceof Error ? e.message : e}`));
                 }, 15_000);
 

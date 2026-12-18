@@ -17,6 +17,8 @@ export type WhatsAppAudience = {
     name: string
     description: string | null
     is_group: boolean
+    /** the General audience: everyone on this WhatsApp, filled by the app; cannot be deleted */
+    is_default?: boolean
     created_at: string
 }
 

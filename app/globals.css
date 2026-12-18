@@ -197,6 +197,11 @@
   table td:not(:first-child) {
     text-align: center !important;
   }
+  /* a tick-box column first: the name after it is still the left-aligned first column */
+  table th.table-select-cell + th,
+  table td.table-select-cell + td {
+    text-align: left !important;
+  }
 }
 
 /* Custom scrollbar - minimal */
@@ -514,6 +519,22 @@
   background: var(--sidebar-hover-bg);
 }
 
+/* Link groups (People, Marketing, ...); logs and developer tools at the bottom */
+.sidebar-group-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted-fg-light);
+  padding: 8px 10px 1px;
+}
+
+.sidebar-group-bottom {
+  margin-top: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--sidebar-border-color);
+}
+
 /* Tools Section */
 .sidebar-tools-section {
   margin-top: 12px;
@@ -694,6 +715,7 @@
 :is(.sidebar-root-compact, html[data-sidebar=collapsed] .sidebar-root:not(.sidebar-root-mobile)) .sidebar-link-dot,
 :is(.sidebar-root-compact, html[data-sidebar=collapsed] .sidebar-root:not(.sidebar-root-mobile)) .sidebar-link-indicator,
 :is(.sidebar-root-compact, html[data-sidebar=collapsed] .sidebar-root:not(.sidebar-root-mobile)) .sidebar-tools-label,
+:is(.sidebar-root-compact, html[data-sidebar=collapsed] .sidebar-root:not(.sidebar-root-mobile)) .sidebar-group-label,
 :is(.sidebar-root-compact, html[data-sidebar=collapsed] .sidebar-root:not(.sidebar-root-mobile)) .sidebar-user-info,
 :is(.sidebar-root-compact, html[data-sidebar=collapsed] .sidebar-root:not(.sidebar-root-mobile)) .sidebar-logout-btn,
 :is(.sidebar-root-compact, html[data-sidebar=collapsed] .sidebar-root:not(.sidebar-root-mobile)) .sidebar-full-logo,
@@ -748,6 +770,12 @@ html[data-sidebar=collapsed] .app-aside {
   margin-left: 0;
   justify-content: center;
   padding: 8px 0;
+}
+
+:is(.sidebar-root-compact, html[data-sidebar=collapsed] .sidebar-root:not(.sidebar-root-mobile)) .sidebar-group-divided {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--sidebar-border-color);
 }
 
 :is(.sidebar-root-compact, html[data-sidebar=collapsed] .sidebar-root:not(.sidebar-root-mobile)) .sidebar-tools-section {

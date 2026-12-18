@@ -2,6 +2,8 @@ import { getSystemSettings, saveSystemSettings, uploadBrandingFile, deleteBrandi
 import { getWhatsAppApiSettings } from "@/app/whatsapp-actions";
 import { SystemSettingsForm } from "@/components/system-settings-form";
 import { Settings } from "lucide-react";
+import { UpdateCard } from "@/components/update-card";
+import { currentVersion, getUpdateStatus } from "@/lib/update-check";
 
 export default async function SystemSettingsPage() {
     const settings = await getSystemSettings();
@@ -52,6 +54,8 @@ export default async function SystemSettingsPage() {
                     />
                 </div>
             </div>
+
+            <UpdateCard initial={getUpdateStatus()} version={currentVersion()} />
         </div>
     );
 }

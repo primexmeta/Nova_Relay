@@ -1,6 +1,8 @@
 import { verifyDatabase, startWhatsAppSession, log, getIsClientReady, getWhatsAppClient } from "./config";
 import { dataDir } from "../lib/db/paths";
 import { startContactRefresh } from "./inbox";
+import { startGeneralSync } from "./data/src/audiences/general";
+import { startUpdateCheck } from "../lib/update-check";
 import { clearThumbnailBodies } from "./inbox/store";
 import { initRandomScheduler } from "./helpers";
 import { startAutomationTicker } from "./automations/ticker";
@@ -43,6 +45,10 @@ export const startServices = async (): Promise<boolean> => {
     startAutomationTicker();
     // inbox: keep contact names and profile photos in step with WhatsApp
     startContactRefresh(() => (getIsClientReady() ? getWhatsAppClient() : null));
+    // the default "General" audience: made on first start, kept filled with everyone on this WhatsApp
+    startGeneralSync(() => (getIsClientReady() ? getWhatsAppClient() : null));
+    // "Update available": compare with the public repo on GitHub every 6 hours (UPDATE_CHECK=0 turns it off)
+    startUpdateCheck();
     log.success("Server startup complete!");
     log.header("");
     return true;

@@ -13,6 +13,7 @@ import {
     listQueuedSends,
 } from "../../../data/src/logs/logs";
 import { getAiSettings, getLogGroups, getSystemBranding } from "../../../data/src/settings/settings";
+import { checkForUpdate, getUpdateStatus } from "../../../../lib/update-check";
 
 /**
  * Analytics MCP tools: send limits, automation replies, campaign sending log, AI calls and cost, AI status and the
@@ -66,6 +67,14 @@ export const registerAnalyticsTools = (server: McpServer): void => {
         description: "The business name, support email, logo, favicon and colours set on the Settings page (no webhook secrets).",
         inputSchema: {},
         handler: () => getSystemBranding(),
+    });
+
+    defineTool(server, {
+        name: "wa_check_for_update",
+        title: "Check for updates",
+        description: "Whether a newer Nova Relay is out on GitHub (main branch): this install's version and commit, the latest one, how many commits behind, and the command to update. Set refresh to ask GitHub now instead of using the last check (the server checks every 6 hours).",
+        inputSchema: { refresh: z.boolean().optional().describe("Ask GitHub now") },
+        handler: async ({ refresh }) => (refresh ? await checkForUpdate() : getUpdateStatus() ?? (await checkForUpdate())),
     });
 
     defineTool(server, {
